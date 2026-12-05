@@ -1,6 +1,11 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using System;
+using Microsoft.AspNetCore.Mvc;
+using IMS.Models.Common;
 using IMS.Models.Common.Dropdown;
 using IMS.Services.Interfaces;
+using IMS.Web.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace IMS.Controllers
 {
@@ -11,10 +16,12 @@ namespace IMS.Controllers
     public class DropdownController : Controller
     {
         private readonly IDropdownService _dropdownService;
+        private readonly ILogger<DropdownController> _logger;
 
-        public DropdownController(IDropdownService dropdownService)
+        public DropdownController(IDropdownService dropdownService, ILogger<DropdownController>? logger = null)
         {
             _dropdownService = dropdownService;
+            _logger = logger ?? NullLogger<DropdownController>.Instance;
         }
 
         /// <summary>
@@ -61,13 +68,9 @@ namespace IMS.Controllers
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "Error loading dropdown for {EntityType}", entityType);
                 Response.StatusCode = 500;
-
-                return Json(new
-                {
-                    Success = false,
-                    Message = ex.Message
-                });
+                return Json(ApiAlertResponse.Fail(AlertMessages.Failed));
             }
         }
     }

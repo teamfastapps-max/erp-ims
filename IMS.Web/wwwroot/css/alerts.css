@@ -1,0 +1,135 @@
+/* IMS Unified Alert Container & Theme-Aware Notifications */
+.ims-alert-region {
+    position: fixed;
+    top: 1.15rem;
+    right: 1.15rem;
+    z-index: 2050;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    max-width: 420px;
+    width: calc(100vw - 2rem);
+    pointer-events: none;
+}
+
+.ims-alert-card {
+    pointer-events: auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+    border-radius: 0.65rem;
+    border: 1px solid transparent;
+    border-left-width: 4px;
+    background-color: var(--bs-body-bg, #ffffff);
+    color: var(--bs-body-color, #1e293b);
+    box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.18), 0 4px 10px -2px rgba(15, 23, 42, 0.08);
+    animation: imsAlertSlideIn 0.2s ease-out forwards;
+    position: relative;
+    overflow: hidden;
+}
+
+.ims-alert-card.ims-alert-success {
+    border-color: #bbf7d0;
+    border-left-color: #16a34a;
+    background: #f0fdf4;
+    color: #14532d;
+}
+
+.ims-alert-card.ims-alert-warning {
+    border-color: #fde68a;
+    border-left-color: #d97706;
+    background: #fffbeb;
+    color: #78350f;
+}
+
+.ims-alert-card.ims-alert-error {
+    border-color: #fecaca;
+    border-left-color: #dc2626;
+    background: #fef2f2;
+    color: #7f1d1d;
+}
+
+.ims-alert-card.ims-alert-info {
+    border-color: #bfdbfe;
+    border-left-color: #2563eb;
+    background: #eff6ff;
+    color: #1e3a8a;
+}
+
+[data-bs-theme="dark"] .ims-alert-card.ims-alert-success { background: #052e16; border-color: #166534; color: #dcfce7; }
+[data-bs-theme="dark"] .ims-alert-card.ims-alert-warning { background: #451a03; border-color: #92400e; color: #fef3c7; }
+[data-bs-theme="dark"] .ims-alert-card.ims-alert-error   { background: #450a0a; border-color: #991b1b; color: #fee2e2; }
+[data-bs-theme="dark"] .ims-alert-card.ims-alert-info    { background: #172554; border-color: #1e40af; color: #dbeafe; }
+
+.ims-alert-icon {
+    font-size: 1.2rem;
+    line-height: 1.2;
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+}
+
+.ims-alert-success .ims-alert-icon { color: #16a34a; }
+.ims-alert-warning .ims-alert-icon { color: #d97706; }
+.ims-alert-error   .ims-alert-icon { color: #dc2626; }
+.ims-alert-info    .ims-alert-icon { color: #2563eb; }
+
+.ims-alert-body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ims-alert-title {
+    font-weight: 700;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    margin-bottom: 0.15rem;
+}
+
+.ims-alert-msg {
+    font-size: 0.84rem;
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.ims-alert-close {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    opacity: 0.65;
+    padding: 0.15rem 0.35rem;
+    border-radius: 0.3rem;
+    cursor: pointer;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.ims-alert-close:hover,
+.ims-alert-close:focus-visible {
+    opacity: 1;
+    outline: 2px solid currentColor;
+}
+
+.ims-alert-closing {
+    animation: imsAlertFadeOut 0.18s ease-in forwards;
+}
+
+@keyframes imsAlertSlideIn {
+    from { opacity: 0; transform: translateX(18px); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes imsAlertFadeOut {
+    from { opacity: 1; transform: translateX(0); }
+    to   { opacity: 0; transform: translateX(18px); }
+}
+
+@media (max-width: 576px) {
+    .ims-alert-region {
+        top: 0.75rem;
+        right: 0.75rem;
+        left: 0.75rem;
+        width: auto;
+        max-width: none;
+    }
+}

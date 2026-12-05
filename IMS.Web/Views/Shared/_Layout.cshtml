@@ -26,6 +26,7 @@
     <link rel="stylesheet" href="~/css/datepicker.css" asp-append-version="true" />
 
     <link rel="stylesheet" href="~/css/students.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/alerts.css" asp-append-version="true" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
     <!-- Select2 CSS -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
@@ -75,6 +76,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
     <!-- Select2 JS -->
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="~/js/common/alerts.js" asp-append-version="true"></script>
+    @await Html.PartialAsync("_GlobalAlertFlash")
     <script src="~/js/header-notifications.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

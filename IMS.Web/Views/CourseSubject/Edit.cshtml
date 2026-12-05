@@ -53,52 +53,16 @@
                     type: "POST",
                     data: formData,
                     success: function (r) {
-                        if (r.success) {
-                            if (window.toastr) {
-                                toastr.success(r.message || "Updated successfully.");
-                            } else {
-                                alert(r.message || "Updated successfully.");
-                            }
+                        if (IMSAlert.handleResponse(r, "Updated successfully.", "#csEditForm")) {
                             setTimeout(function () {
                                 window.location.href = "/CourseSubject/Index";
                             }, 700);
                         } else {
-                            if (window.toastr) {
-                                toastr.error(r.message || "Failed to update.");
-                            }
-
-                            if (r.errors) {
-                                var firstInvalid = null;
-                                $.each(r.errors, function (field, msg) {
-                                    var cleanField = field.replace(/^model\./i, '');
-                                    var $input = $form.find("[name='" + cleanField + "'], #" + cleanField);
-                                    if ($input.length) {
-                                        $input.addClass("is-invalid");
-                                        var $errDiv = $form.find(".field-error[data-for='" + cleanField + "']");
-                                        if ($errDiv.length) {
-                                            $errDiv.html(msg);
-                                        } else {
-                                            $input.after('<div class="invalid-feedback d-block">' + msg + '</div>');
-                                        }
-                                        if (!firstInvalid) firstInvalid = $input;
-                                    }
-                                });
-
-                                if (firstInvalid) {
-                                    firstInvalid.focus();
-                                }
-                            }
-
                             $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Subject Mapping');
                         }
                     },
                     error: function (xhr) {
-                        var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : "Request failed. Please try again.";
-                        if (window.toastr) {
-                            toastr.error(msg);
-                        } else {
-                            alert(msg);
-                        }
+                        IMSAlert.handleAjaxError(xhr, "#csEditForm");
                         $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Subject Mapping');
                     }
                 });

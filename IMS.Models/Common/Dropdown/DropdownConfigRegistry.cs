@@ -139,7 +139,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "AY_Id",
             TextColumn = "AY_Name",
             CodeColumn = "AY_Code",
-            ActiveColumn = null,
+            ActiveColumn = "AY_IsActive",
             OrderByColumn = "AY_Name"
         },
 
@@ -174,7 +174,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "SB_Id",
             TextColumn = "SB_Name",
             CodeColumn = "SB_Code",
-            ActiveColumn = null,
+            ActiveColumn = "SB_IsActive",
             OrderByColumn = "SB_Name"
         },
 
@@ -225,7 +225,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "D_Id",
             TextColumn = "D_Name",
             CodeColumn = "D_Code",
-            ActiveColumn = null,
+            ActiveColumn = "D_IsActive",
             OrderByColumn = "D_Name"
         },
 
@@ -242,7 +242,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "DS_Id",
             TextColumn = "DS_Name",
             CodeColumn = "DS_Code",
-            ActiveColumn = null,
+            ActiveColumn = "DS_IsActive",
             OrderByColumn = "DS_Name"
         },
 
@@ -259,7 +259,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "ET_Id",
             TextColumn = "ET_Name",
             CodeColumn = "ET_Code",
-            ActiveColumn = null,
+            ActiveColumn = "ET_IsActive",
             OrderByColumn = "ET_Name"
         },
 
@@ -276,7 +276,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "EC_Id",
             TextColumn = "EC_Name",
             CodeColumn = "EC_Code",
-            ActiveColumn = null,
+            ActiveColumn = "EC_IsActive",
             OrderByColumn = "EC_Name"
         },
 
@@ -293,7 +293,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "FC_Id",
             TextColumn = "FC_Name",
             CodeColumn = "FC_Code",
-            ActiveColumn = null,
+            ActiveColumn = "FC_IsActive",
             OrderByColumn = "FC_Name"
         },
 
@@ -326,7 +326,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "V_Id",
             TextColumn = "V_Name",
             CodeColumn = "V_Code",
-            ActiveColumn = null,
+            ActiveColumn = "V_IsActive",
             OrderByColumn = "V_Name"
         },
 
@@ -343,7 +343,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "CR_Id",
             TextColumn = "CR_Name",
             CodeColumn = "CR_Code",
-            ActiveColumn = null,
+            ActiveColumn = "CR_IsActive",
             OrderByColumn = "CR_Name"
         },
 
@@ -394,7 +394,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "GS_Id",
             TextColumn = "GS_Name",
             CodeColumn = "GS_Code",
-            ActiveColumn = null,
+            ActiveColumn = "GS_IsActive",
             OrderByColumn = "GS_Name"
         },
 
@@ -411,7 +411,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "DT_Id",
             TextColumn = "DT_Name",
             CodeColumn = "DT_Code",
-            ActiveColumn = null,
+            ActiveColumn = "DT_IsActive",
             OrderByColumn = "DT_Name"
         },
 

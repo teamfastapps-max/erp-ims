@@ -87,7 +87,7 @@
                 e.preventDefault();
                 var $row = $(this).closest(".fee-item-row");
                 if ($("#feeItemsContainer .fee-item-row").length <= 1) {
-                    if (window.toastr) toastr.warning("Fee structure must contain at least one item.");
+                    IMSAlert.warning("Fee structure must contain at least one item.");
                     return;
                 }
                 $row.remove();
@@ -109,22 +109,16 @@
                     type: "POST",
                     data: $form.serialize(),
                     success: function (r) {
-                        if (r.success) {
-                            if (window.toastr) toastr.success(r.message || "Fee structure saved successfully.");
+                        if (IMSAlert.handleResponse(r, "Fee structure saved successfully.", $form)) {
                             setTimeout(function () {
                                 window.location.href = "/Fees/Index";
                             }, 700);
                         } else {
-                            if (window.toastr) toastr.error(r.message || "Please correct the form errors.");
                             $btn.prop("disabled", false).html(originalText);
                         }
                     },
                     error: function (xhr) {
-                        var msg = "Request failed. Please try again.";
-                        if (xhr.responseJSON && xhr.responseJSON.message) {
-                            msg = xhr.responseJSON.message;
-                        }
-                        if (window.toastr) toastr.error(msg);
+                        IMSAlert.handleAjaxError(xhr, $form);
                         $btn.prop("disabled", false).html(originalText);
                     }
                 });
@@ -254,7 +248,7 @@
 
         var $rows = $("#feeItemsContainer .fee-item-row");
         if ($rows.length === 0) {
-            if (window.toastr) toastr.error("Please add at least one fee item.");
+            IMSAlert.warning("Please add at least one fee item.");
             valid = false;
         } else {
             $rows.each(function (idx) {
@@ -277,8 +271,8 @@
             });
         }
 
-        if (!valid && window.toastr) {
-            toastr.error("Please fill in all required fields.");
+        if (!valid) {
+            IMSAlert.warning(IMSAlert.messages.validation);
         }
         return valid;
     }
@@ -298,19 +292,16 @@
                     type: "POST",
                     data: { __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val() },
                     success: function (r) {
-                        if (r.success) {
-                            if (window.toastr) toastr.success(r.message || "Deleted.");
+                        if (IMSAlert.handleResponse(r, IMSAlert.messages.deleted("Fee Structure"))) {
                             setTimeout(function () {
                                 $("[id$='row-" + id + "']").fadeOut(300, function () { $(this).remove(); });
                             }, 500);
-                        } else {
-                            if (window.toastr) toastr.error(r.message || "Delete failed.");
                         }
                         $btn.prop("disabled", false).html("Delete");
                         $modal.modal("hide");
                     },
-                    error: function () {
-                        if (window.toastr) toastr.error("Request failed.");
+                    error: function (xhr) {
+                        IMSAlert.handleAjaxError(xhr);
                         $btn.prop("disabled", false).html("Delete");
                         $modal.modal("hide");
                     }
