@@ -1,14 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Data.SqlClient;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using IMS.Models.Common;
 using IMS.Models.ViewModels;
 using IMS.Services.Interfaces;
 using IMS.Helpers.Constants;
 using IMS.Web.Authorization;
+using IMS.Web.Extensions;
 
 namespace IMS.Web.Controllers
 {
@@ -118,24 +121,32 @@ namespace IMS.Web.Controllers
                     {
                         fieldErrors["CS_PassMarks"] = result.Message;
                     }
-                    return Json(new { success = false, message = result.Message, errors = fieldErrors });
+                    return this.JsonAlertWarning(result.Message ?? AlertMessages.Validation, isConflictOrValidation(result.Message), fieldErrors);
                 }
 
-                return Json(new { success = true, message = result.Message });
+                return this.JsonAlertSuccess(result.Message ?? AlertMessages.Created("Subject Mapping"));
+            }
+            catch (SqlException ex)
+            {
+                _logger.LogError(ex, "SQL error creating course subject");
+                if (ex.Message.Contains("UQ_CourseSubjects_CS_Course_SequenceNo", StringComparison.OrdinalIgnoreCase))
+                {
+                    var dupMsg = "This Sequence Number is already used for another subject in this course. Please choose a different sequence number.";
+                    return this.JsonAlertWarning(dupMsg, 409, new Dictionary<string, string> { ["CS_SequenceNo"] = dupMsg });
+                }
+                return this.JsonFromSqlException(ex, "Course Subject");
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error creating course subject");
-                var msg = ex.Message ?? "An error occurred while saving the subject.";
-                var fieldErrors = new Dictionary<string, string>();
-                if (msg.Contains("UQ_CourseSubjects_CS_Course_SequenceNo", StringComparison.OrdinalIgnoreCase))
-                {
-                    msg = "This Sequence Number is already used for another subject in this course. Please choose a different sequence number.";
-                    fieldErrors["CS_SequenceNo"] = msg;
-                }
-                return Json(new { success = false, message = msg, errors = fieldErrors });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
+
+        private static int isConflictOrValidation(string? msg) =>
+            !string.IsNullOrEmpty(msg) && (msg.Contains("already", StringComparison.OrdinalIgnoreCase) || msg.Contains("duplicate", StringComparison.OrdinalIgnoreCase))
+                ? 409
+                : 422;
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -143,7 +154,7 @@ namespace IMS.Web.Controllers
         public async Task<IActionResult> EditCourseSubject(CourseSubjectFormViewModel model)
         {
             if (CurrentTenantId == Guid.Empty)
-                return Json(new { success = false, message = "Your session has expired. Please log in again." });
+                return this.JsonAlertError("Your session has expired. Please log in again.", 401);
 
             if (!ModelState.IsValid)
             {
@@ -153,7 +164,7 @@ namespace IMS.Web.Controllers
                         k => k.Key,
                         v => v.Value!.Errors.First().ErrorMessage
                     );
-                return Json(new { success = false, message = "Please correct the highlighted fields.", errors });
+                return this.JsonAlertValidation(errors);
             }
 
             try
@@ -170,22 +181,25 @@ namespace IMS.Web.Controllers
                     {
                         fieldErrors["CS_PassMarks"] = result.Message;
                     }
-                    return Json(new { success = false, message = result.Message, errors = fieldErrors });
+                    return this.JsonAlertWarning(result.Message ?? AlertMessages.Validation, isConflictOrValidation(result.Message), fieldErrors);
                 }
 
-                return Json(new { success = true, message = result.Message });
+                return this.JsonAlertSuccess(result.Message ?? AlertMessages.Updated("Subject Mapping"));
+            }
+            catch (SqlException ex)
+            {
+                _logger.LogError(ex, "SQL error updating course subject");
+                if (ex.Message.Contains("UQ_CourseSubjects_CS_Course_SequenceNo", StringComparison.OrdinalIgnoreCase))
+                {
+                    var dupMsg = "This Sequence Number is already used for another subject in this course. Please choose a different sequence number.";
+                    return this.JsonAlertWarning(dupMsg, 409, new Dictionary<string, string> { ["CS_SequenceNo"] = dupMsg });
+                }
+                return this.JsonFromSqlException(ex, "Course Subject");
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error updating course subject");
-                var msg = ex.Message ?? "An error occurred while updating the subject.";
-                var fieldErrors = new Dictionary<string, string>();
-                if (msg.Contains("UQ_CourseSubjects_CS_Course_SequenceNo", StringComparison.OrdinalIgnoreCase))
-                {
-                    msg = "This Sequence Number is already used for another subject in this course. Please choose a different sequence number.";
-                    fieldErrors["CS_SequenceNo"] = msg;
-                }
-                return Json(new { success = false, message = msg, errors = fieldErrors });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 
@@ -195,16 +209,23 @@ namespace IMS.Web.Controllers
         public async Task<IActionResult> DeleteCourseSubject(Guid courseId, Guid subjectId)
         {
             if (CurrentTenantId == Guid.Empty)
-                return Json(new { success = false, message = "Your session has expired." });
+                return this.JsonAlertError("Your session has expired.", 401);
             try
             {
                 var result = await _service.DeleteAsync(courseId, subjectId, CurrentTenantId);
-                return Json(new { success = result.Success, message = result.Message });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? AlertMessages.Deleted("Subject Mapping"))
+                    : this.JsonAlertWarning(result.Message ?? AlertMessages.Failed, 409);
+            }
+            catch (SqlException ex)
+            {
+                _logger.LogError(ex, "SQL error deleting course subject");
+                return this.JsonFromSqlException(ex, "Course Subject");
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error deleting course subject");
-                return Json(new { success = false, message = ex.Message ?? "Something went wrong." });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
     }

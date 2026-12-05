@@ -25,11 +25,31 @@ namespace IMS.Web.Extensions
                 options.AccessDeniedPath = "/Home/AccessDenied";
                 options.Events = new CookieAuthenticationEvents
                 {
-                    // Runs on every authenticated request, before the controller executes.
-                    // If the access token stored in the cookie is at/near expiry, silently
-                    // exchange the refresh_token for a new pair via Keycloak's token
-                    // endpoint and re-issue the cookie - no redirect, no visible re-login.
-                    OnValidatePrincipal = async context => await TryRefreshTokenAsync(context, keycloak)
+                    OnValidatePrincipal = async context => await TryRefreshTokenAsync(context, keycloak),
+                    OnRedirectToLogin = async context =>
+                    {
+                        if (ControllerAlertExtensions.IsAjaxOrJsonRequest(context.Request))
+                        {
+                            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                            context.Response.ContentType = "application/json; charset=utf-8";
+                            await context.Response.WriteAsync(JsonSerializer.Serialize(
+                                IMS.Models.Common.ApiAlertResponse.Fail(IMS.Models.Common.AlertMessages.SessionExpired)));
+                            return;
+                        }
+                        context.Response.Redirect(context.RedirectUri);
+                    },
+                    OnRedirectToAccessDenied = async context =>
+                    {
+                        if (ControllerAlertExtensions.IsAjaxOrJsonRequest(context.Request))
+                        {
+                            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                            context.Response.ContentType = "application/json; charset=utf-8";
+                            await context.Response.WriteAsync(JsonSerializer.Serialize(
+                                IMS.Models.Common.ApiAlertResponse.Warn(IMS.Models.Common.AlertMessages.Forbidden)));
+                            return;
+                        }
+                        context.Response.Redirect(context.RedirectUri);
+                    }
                 };
             })
             .AddOpenIdConnect(options =>

@@ -47,6 +47,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseGlobalApiAlerts();
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();

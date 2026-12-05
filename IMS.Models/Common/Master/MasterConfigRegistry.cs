@@ -109,8 +109,8 @@ namespace IMS.Models.Common.Master
                 {
                     new MasterFieldConfig { ColumnName = "B_Name", PropertyName = "Name", DisplayName = "Branch Name", IsRequired = true, IsUnique = true, MaxLength = 200 },
                     new MasterFieldConfig { ColumnName = "B_Code", PropertyName = "Code", DisplayName = "Branch Code", IsRequired = true, IsUnique = true, MaxLength = 50 },
-                    new MasterFieldConfig { ColumnName = "B_Email", PropertyName = "Email", DisplayName = "Email", MaxLength = 255 },
-                    new MasterFieldConfig { ColumnName = "B_Phone", PropertyName = "Phone", DisplayName = "Phone", MaxLength = 30 },
+                    new MasterFieldConfig { ColumnName = "B_Email", PropertyName = "Email", DisplayName = "Email", MaxLength = 255, Format = "email" },
+                    new MasterFieldConfig { ColumnName = "B_Phone", PropertyName = "Phone", DisplayName = "Phone", MaxLength = 30, Format = "phone" },
                     new MasterFieldConfig { ColumnName = "B_AddressLine1", PropertyName = "AddressLine1", DisplayName = "Address Line 1", MaxLength = 255 },
                     new MasterFieldConfig { ColumnName = "B_AddressLine2", PropertyName = "AddressLine2", DisplayName = "Address Line 2", MaxLength = 255 },
                     new MasterFieldConfig { ColumnName = "B_City", PropertyName = "City", DisplayName = "City", MaxLength = 100 },
@@ -203,7 +203,9 @@ namespace IMS.Models.Common.Master
                         PropertyName = "Capacity",
                         DisplayName = "Seating Capacity",
                         FieldType = MasterFieldType.Number,
-                        IsRequired = true
+                        IsRequired = true,
+                        MinValue = 1,
+                        MaxValue = 5000
                     },
                     new MasterFieldConfig
                     {
@@ -238,8 +240,24 @@ namespace IMS.Models.Common.Master
                 {
                     new MasterFieldConfig { ColumnName = "P_Name", PropertyName = "Name", DisplayName = "Program Name", IsRequired = true, IsUnique = true, MaxLength = 200 },
                     new MasterFieldConfig { ColumnName = "P_Code", PropertyName = "Code", DisplayName = "Program Code", IsRequired = true, IsUnique = true, MaxLength = 50 },
-                    new MasterFieldConfig { ColumnName = "P_DurationValue", PropertyName = "DurationValue", DisplayName = "Duration Value", FieldType = MasterFieldType.Number },
-                    new MasterFieldConfig { ColumnName = "P_DurationUnit", PropertyName = "DurationUnit", DisplayName = "Duration Unit (e.g. Years, Months)", MaxLength = 20 },
+                    new MasterFieldConfig { ColumnName = "P_DurationValue", PropertyName = "DurationValue", DisplayName = "Duration Value", FieldType = MasterFieldType.Number, MinValue = 1, MaxValue = 100 },
+                    new MasterFieldConfig
+                    {
+                        ColumnName = "P_DurationUnit",
+                        PropertyName = "DurationUnit",
+                        DisplayName = "Duration Unit",
+                        FieldType = MasterFieldType.Dropdown,
+                        MaxLength = 20,
+                        DropdownOptions = new Dictionary<string, string>
+                        {
+                            { "years", "Years" },
+                            { "months", "Months" },
+                            { "semesters", "Semesters" },
+                            { "terms", "Terms" },
+                            { "weeks", "Weeks" },
+                            { "days", "Days" }
+                        }
+                    },
                     new MasterFieldConfig { ColumnName = "P_Description", PropertyName = "Description", DisplayName = "Description", FieldType = MasterFieldType.TextArea }
                 }
             },
@@ -295,9 +313,9 @@ namespace IMS.Models.Common.Master
                 {
                     new MasterFieldConfig { ColumnName = "SB_Name", PropertyName = "Name", DisplayName = "Subject Name", IsRequired = true, IsUnique = true, MaxLength = 200 },
                     new MasterFieldConfig { ColumnName = "SB_Code", PropertyName = "Code", DisplayName = "Subject Code", IsRequired = true, IsUnique = true, MaxLength = 50 },
-                    new MasterFieldConfig { ColumnName = "SB_Credits", PropertyName = "Credits", DisplayName = "Credits", FieldType = MasterFieldType.Number },
-                    new MasterFieldConfig { ColumnName = "SB_MaxMarks", PropertyName = "MaxMarks", DisplayName = "Maximum Marks", FieldType = MasterFieldType.Number },
-                    new MasterFieldConfig { ColumnName = "SB_PassMarks", PropertyName = "PassMarks", DisplayName = "Pass Marks", FieldType = MasterFieldType.Number },
+                    new MasterFieldConfig { ColumnName = "SB_Credits", PropertyName = "Credits", DisplayName = "Credits", FieldType = MasterFieldType.Number, MinValue = 0, MaxValue = 100 },
+                    new MasterFieldConfig { ColumnName = "SB_MaxMarks", PropertyName = "MaxMarks", DisplayName = "Maximum Marks", FieldType = MasterFieldType.Number, MinValue = 1, MaxValue = 1000 },
+                    new MasterFieldConfig { ColumnName = "SB_PassMarks", PropertyName = "PassMarks", DisplayName = "Pass Marks", FieldType = MasterFieldType.Number, MinValue = 0, MaxValue = 1000 },
                     new MasterFieldConfig { ColumnName = "SB_Description", PropertyName = "Description", DisplayName = "Description", FieldType = MasterFieldType.TextArea }
                 }
             },
@@ -525,7 +543,9 @@ namespace IMS.Models.Common.Master
                         PropertyName = "Value",
                         DisplayName = "Discount Value",
                         FieldType = MasterFieldType.Number,
-                        IsRequired = true
+                        IsRequired = true,
+                        MinValue = 0.01m,
+                        MaxValue = 1000000m
                     },
                     new MasterFieldConfig
                     {
@@ -702,7 +722,9 @@ namespace IMS.Models.Common.Master
                         PropertyName = "WeightagePercentage",
                         DisplayName = "Weightage %",
                         FieldType = MasterFieldType.Number,
-                        IsRequired = false
+                        IsRequired = false,
+                        MinValue = 0,
+                        MaxValue = 100
                     },
                     new MasterFieldConfig
                     {
@@ -722,7 +744,7 @@ namespace IMS.Models.Common.Master
                 TableName = "dbo.GradeScales_GS",
                 KeyColumn = "GS_Id",
                 DisplayName = "Grade Scale Master",
-                SoftDelete = true,
+                SoftDelete = false,
                 HasAuditColumns = true,
                 MenuOrder = 16,
                 GroupName = "Examinations & Grading",
@@ -769,8 +791,8 @@ namespace IMS.Models.Common.Master
                 {
                     new MasterFieldConfig { ColumnName = "V_Name", PropertyName = "Name", DisplayName = "Vendor Name", IsRequired = true, IsUnique = true, MaxLength = 200 },
                     new MasterFieldConfig { ColumnName = "V_Code", PropertyName = "Code", DisplayName = "Vendor Code", IsRequired = true, IsUnique = true, MaxLength = 50 },
-                    new MasterFieldConfig { ColumnName = "V_Email", PropertyName = "Email", DisplayName = "Email", MaxLength = 255 },
-                    new MasterFieldConfig { ColumnName = "V_Phone", PropertyName = "Phone", DisplayName = "Phone", MaxLength = 30 },
+                    new MasterFieldConfig { ColumnName = "V_Email", PropertyName = "Email", DisplayName = "Email", MaxLength = 255, Format = "email" },
+                    new MasterFieldConfig { ColumnName = "V_Phone", PropertyName = "Phone", DisplayName = "Phone", MaxLength = 30, Format = "phone" },
                     new MasterFieldConfig { ColumnName = "V_TaxNumber", PropertyName = "TaxNumber", DisplayName = "GSTIN / Tax Number", MaxLength = 100 },
                     new MasterFieldConfig { ColumnName = "V_Address", PropertyName = "Address", DisplayName = "Address", FieldType = MasterFieldType.TextArea }
                 }

@@ -18,16 +18,14 @@
                     type: "POST",
                     data: $form.serialize(),
                     success: function (response) {
-                        if (response.success) {
-                            if (window.toastr) toastr.success(response.message || "Saved successfully.");
+                        if (IMSAlert.handleResponse(response, IMSAlert.messages.saved || "Expense saved successfully.", $form)) {
                             setTimeout(function () { window.location.href = "/Expense/Index"; }, 700);
                         } else {
-                            if (window.toastr) toastr.error(response.message || "Something went wrong.");
                             $submitBtn.prop("disabled", false).html(originalText);
                         }
                     },
                     error: function (xhr) {
-                        if (window.toastr) toastr.error("Request failed: " + (xhr.responseText || xhr.statusText));
+                        IMSAlert.handleAjaxError(xhr, $form);
                         $submitBtn.prop("disabled", false).html(originalText);
                     }
                 });
@@ -61,7 +59,7 @@
             valid = false;
         }
 
-        if (!valid && window.toastr) toastr.error("Please correct the highlighted fields.");
+        if (!valid) IMSAlert.warning(IMSAlert.messages.validation);
         return valid;
     }
 
@@ -77,17 +75,14 @@
                     type: "POST",
                     data: { __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val() },
                     success: function (r) {
-                        if (r.success) {
-                            if (window.toastr) toastr.success(r.message || "Deleted.");
+                        if (IMSAlert.handleResponse(r, IMSAlert.messages.deleted("Expense"))) {
                             setTimeout(function () { $("#expense-row-" + id).fadeOut(300, function () { $(this).remove(); }); }, 500);
-                        } else {
-                            if (window.toastr) toastr.error(r.message || "Delete failed.");
                         }
                         $btn.prop("disabled", false).html("Delete");
                         $modal.modal("hide");
                     },
-                    error: function () {
-                        if (window.toastr) toastr.error("Request failed.");
+                    error: function (xhr) {
+                        IMSAlert.handleAjaxError(xhr);
                         $btn.prop("disabled", false).html("Delete");
                         $modal.modal("hide");
                     }

@@ -166,9 +166,9 @@
                     headers: { 'RequestVerificationToken': token },
                     data: JSON.stringify(payload),
                     success: function (res) {
-                        if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 500); }
-                        else toastr.error(res.message);
-                    }
+                        if (IMSAlert.handleResponse(res, IMSAlert.messages.updated("Grade Scale"))) { setTimeout(() => location.reload(), 500); }
+                    },
+                    error: function (xhr) { IMSAlert.handleAjaxError(xhr); }
                 });
             });
         });

@@ -155,25 +155,42 @@
                     headers: { 'RequestVerificationToken': token },
                     data: JSON.stringify(payload),
                     success: function (res) {
-                        if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 500); }
-                        else toastr.error(res.message);
-                    }
+                        if (IMSAlert.handleResponse(res, IMSAlert.messages.updated("Exam Type"))) { setTimeout(() => location.reload(), 500); }
+                    },
+                    error: function (xhr) { IMSAlert.handleAjaxError(xhr); }
                 });
             });
 
             $(document).on('click', '.btn-toggle-type', function () {
-                $.post('/Exam/ToggleExamTypeActive/' + $(this).data('id'), { __RequestVerificationToken: token }, function (res) {
-                    if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 500); }
-                    else toastr.error(res.message);
+                $.ajax({
+                    url: '/Exam/ToggleExamTypeActive/' + $(this).data('id'),
+                    type: 'POST',
+                    data: { __RequestVerificationToken: token },
+                    success: function (res) {
+                        if (IMSAlert.handleResponse(res, "Status updated successfully.")) { setTimeout(() => location.reload(), 500); }
+                    },
+                    error: function (xhr) { IMSAlert.handleAjaxError(xhr); }
                 });
             });
 
             $(document).on('click', '.btn-delete-type', function () {
                 var id = $(this).data('id'), name = $(this).data('name');
-                if (!confirm('Delete exam type "' + name + '"?')) return;
-                $.post('/Exam/DeleteExamType/' + id, { __RequestVerificationToken: token }, function (res) {
-                    if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 500); }
-                    else toastr.error(res.message);
+                IMSAlert.confirm('Delete exam type "' + (name || 'this record') + '"? This action cannot be undone.', {
+                    title: 'Confirm Delete',
+                    confirmText: 'Yes, Delete',
+                    type: 'warning',
+                    onConfirm: function (done) {
+                        $.ajax({
+                            url: '/Exam/DeleteExamType/' + id,
+                            type: 'POST',
+                            data: { __RequestVerificationToken: token },
+                            success: function (res) {
+                                if (IMSAlert.handleResponse(res, IMSAlert.messages.deleted("Exam Type"))) { setTimeout(() => location.reload(), 500); }
+                            },
+                            error: function (xhr) { IMSAlert.handleAjaxError(xhr); },
+                            complete: function () { if (typeof done === "function") done(); }
+                        });
+                    }
                 });
             });
         });

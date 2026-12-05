@@ -1,12 +1,15 @@
 using System;
+using System.Data.SqlClient;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using IMS.Models.Common;
 using IMS.Models.ViewModels;
 using IMS.Services.Interfaces;
 using IMS.Helpers.Constants;
 using IMS.Web.Authorization;
+using IMS.Web.Extensions;
 
 namespace IMS.Web.Controllers
 {
@@ -72,35 +75,48 @@ namespace IMS.Web.Controllers
         [Permission(Permissions.AddFees)]
         public async Task<IActionResult> AddFeeStructure(FeeStructureFormViewModel model)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired.", 401);
             try
             {
                 var result = await _feeService.CreateFeeStructureAsync(model, CurrentTenantId);
-                return Json(new { success = result.Success, message = result.Message, id = result.Id });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message, result.Id)
+                    : this.JsonAlertWarning(result.Message, result.Message?.Contains("already", StringComparison.OrdinalIgnoreCase) == true ? 409 : 422);
             }
-            catch (Exception ex) { _logger.LogError(ex, "Error creating fee structure"); return Json(new { success = false, message = "Error saving." }); }
+            catch (SqlException ex) { _logger.LogError(ex, "SQL error creating fee structure"); return this.JsonFromSqlException(ex, "Fee Structure"); }
+            catch (Exception ex) { _logger.LogError(ex, "Error creating fee structure"); return this.JsonAlertError(AlertMessages.Failed, 500); }
         }
 
         [HttpPost][ValidateAntiForgeryToken]
         [Permission(Permissions.UpdateFees)]
         public async Task<IActionResult> EditFeeStructure(FeeStructureFormViewModel model)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired.", 401);
             try
             {
                 var result = await _feeService.UpdateFeeStructureAsync(model, CurrentTenantId);
-                return Json(new { success = result.Success, message = result.Message });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message, model.FS_Id)
+                    : this.JsonAlertWarning(result.Message, result.Message?.Contains("already", StringComparison.OrdinalIgnoreCase) == true ? 409 : 422);
             }
-            catch (Exception ex) { _logger.LogError(ex, "Error updating fee structure"); return Json(new { success = false, message = "Error saving." }); }
+            catch (SqlException ex) { _logger.LogError(ex, "SQL error updating fee structure"); return this.JsonFromSqlException(ex, "Fee Structure"); }
+            catch (Exception ex) { _logger.LogError(ex, "Error updating fee structure"); return this.JsonAlertError(AlertMessages.Failed, 500); }
         }
 
         [HttpPost][ValidateAntiForgeryToken]
         [Permission(Permissions.DeleteFees)]
         public async Task<IActionResult> DeleteFeeStructure(Guid id)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired." });
-            var result = await _feeService.DeleteFeeStructureAsync(id, CurrentTenantId);
-            return Json(new { success = result.Success, message = result.Message });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired.", 401);
+            try
+            {
+                var result = await _feeService.DeleteFeeStructureAsync(id, CurrentTenantId);
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message, id)
+                    : this.JsonAlertWarning(result.Message, 409);
+            }
+            catch (SqlException ex) { _logger.LogError(ex, "SQL error deleting fee structure"); return this.JsonFromSqlException(ex, "Fee Structure"); }
+            catch (Exception ex) { _logger.LogError(ex, "Error deleting fee structure"); return this.JsonAlertError(AlertMessages.Failed, 500); }
         }
 
         // =========================================================================

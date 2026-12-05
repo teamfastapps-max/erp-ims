@@ -92,19 +92,29 @@
                 var courseId = $(this).data("course-id");
                 var subjectId = $(this).data("subject-id");
                 var name = $(this).data("name");
-                IMSConfirm.delete(name ? "Subject '" + name + "'" : "this subject mapping", function () {
-                    $.ajax({
-                        url: "/CourseSubject/DeleteCourseSubject",
-                        type: "POST",
-                        data: { courseId: courseId, subjectId: subjectId, __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val() },
-                        success: function (r) {
-                            if (r.success) {
-                                if (window.toastr) toastr.success(r.message);
-                                $("#cs-row-" + courseId + "-" + subjectId).fadeOut(300, function () { $(this).remove(); });
-                            } else { if (window.toastr) toastr.error(r.message); }
-                        },
-                        error: function () { if (window.toastr) toastr.error("Request failed."); }
-                    });
+                var promptMsg = name
+                    ? "Remove subject '" + name + "' from this course? This action cannot be undone."
+                    : "Remove this subject mapping? This action cannot be undone.";
+                IMSAlert.confirm(promptMsg, {
+                    title: "Confirm Delete",
+                    confirmText: "Yes, Remove",
+                    type: "warning",
+                    onConfirm: function (done) {
+                        $.ajax({
+                            url: "/CourseSubject/DeleteCourseSubject",
+                            type: "POST",
+                            data: { courseId: courseId, subjectId: subjectId, __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val() },
+                            success: function (r) {
+                                if (IMSAlert.handleResponse(r, IMSAlert.messages.deleted("Subject Mapping"))) {
+                                    $("#cs-row-" + courseId + "-" + subjectId).fadeOut(300, function () { $(this).remove(); });
+                                }
+                            },
+                            error: function (xhr) {
+                                IMSAlert.handleAjaxError(xhr);
+                            },
+                            complete: function () { if (typeof done === "function") done(); }
+                        });
+                    }
                 });
             });
         });

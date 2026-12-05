@@ -18,16 +18,14 @@
                     type: "POST",
                     data: $form.serialize(),
                     success: function (response) {
-                        if (response.success) {
-                            if (window.toastr) toastr.success(response.message || "Saved successfully.");
+                        if (IMSAlert.handleResponse(response, "Batch saved successfully.", $form)) {
                             setTimeout(function () { window.location.href = "/Batch/Index"; }, 700);
                         } else {
-                            if (window.toastr) toastr.error(response.message || "Something went wrong.");
                             $submitBtn.prop("disabled", false).html(originalText);
                         }
                     },
                     error: function (xhr) {
-                        if (window.toastr) toastr.error("Request failed: " + (xhr.responseText || xhr.statusText));
+                        IMSAlert.handleAjaxError(xhr, $form);
                         $submitBtn.prop("disabled", false).html(originalText);
                     }
                 });
@@ -81,7 +79,7 @@
             }
         }
 
-        if (!valid && window.toastr) toastr.error("Please correct the highlighted fields.");
+        if (!valid) IMSAlert.warning(IMSAlert.messages.validation);
         return valid;
     }
 
@@ -98,14 +96,11 @@
                     data: { __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val() },
                     success: function (response) {
                         $modal.modal("hide");
-                        if (response.success) {
-                            if (window.toastr) toastr.success(response.message || "Deleted successfully.");
+                        if (IMSAlert.handleResponse(response, IMSAlert.messages.deleted("Batch"))) {
                             $("#batch-row-" + id).fadeOut(300, function () { $(this).remove(); });
-                        } else {
-                            if (window.toastr) toastr.error(response.message || "Unable to delete.");
                         }
                     },
-                    error: function () { $modal.modal("hide"); if (window.toastr) toastr.error("Request failed."); },
+                    error: function (xhr) { $modal.modal("hide"); IMSAlert.handleAjaxError(xhr); },
                     complete: function () { $btn.prop("disabled", false).html("Delete"); }
                 });
             });
