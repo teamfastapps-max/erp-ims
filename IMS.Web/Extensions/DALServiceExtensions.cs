@@ -30,6 +30,14 @@ namespace IMS.Web.Extensions
             services.AddScoped<IExamSubjectDAL, ExamSubjectDAL>();
             services.AddScoped<IMarkDAL, MarkDAL>();
             services.AddScoped<IResultDAL, ResultDAL>();
+            services.AddScoped<IExamRollNumberDAL, ExamRollNumberDAL>();
+            services.AddScoped<IExamAttendanceDAL, ExamAttendanceDAL>();
+            services.AddScoped<IExamMarksDAL, ExamMarksDAL>();
+            services.AddScoped<IExamResultsDAL, ExamResultsDAL>();
+            services.AddScoped<IExamAnalyticsDAL, ExamAnalyticsDAL>();
+            services.AddScoped<IPortalExaminationDAL, PortalExaminationDAL>();
+            services.AddScoped<IExamPromotionDAL, ExamPromotionDAL>();
+            services.AddScoped<IExamManagementDAL, ExamManagementDAL>();
             services.AddScoped<IFeeStructureDAL, FeeStructureDAL>();
             services.AddScoped<IFeeStructureItemDAL, FeeStructureItemDAL>();
             services.AddScoped<IFeeInvoiceDAL, FeeInvoiceDAL>();

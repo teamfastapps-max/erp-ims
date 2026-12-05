@@ -116,3 +116,8 @@ database/
 
 scripts/
 test_scripts/
+
+docs
+docs/
+IMS.Tests
+IMS.Tests/

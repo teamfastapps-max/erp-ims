@@ -602,6 +602,106 @@
     </div>
 
     <!-- ========================================================================
+         LIVE EXAMINATION DASHBOARD WIDGETS
+         ======================================================================== -->
+    @{
+        var examDash = ViewBag.ExamDashboard as IMS.Models.ViewModels.ExamDashboardSummaryViewModel ?? new IMS.Models.ViewModels.ExamDashboardSummaryViewModel();
+    }
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-5">
+            <div class="dash-card h-100 mb-0">
+                <div class="dash-card-header d-flex justify-content-between align-items-center">
+                    <div class="dash-card-title">
+                        <i class="fa-solid fa-file-pen text-primary"></i>
+                        <span>Examination Overview</span>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a asp-controller="Exam" asp-action="MyExams" class="btn btn-sm btn-outline-secondary">My Papers</a>
+                        <a asp-controller="Exam" asp-action="Index" class="btn btn-sm btn-outline-primary">Manage All</a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="p-3 rounded bg-light border">
+                                <div class="text-muted small">Upcoming Exams</div>
+                                <div class="fs-3 fw-bold text-primary" id="widgetUpcomingCount">@examDash.UpcomingExamsCount</div>
+                                <div class="small text-muted">Active / Scheduled</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded bg-light border">
+                                <div class="text-muted small">Pending Mark Entries</div>
+                                <div class="fs-3 fw-bold text-warning" id="widgetPendingMarksCount">@examDash.PendingMarkEntriesCount</div>
+                                <div class="small text-muted">Draft / Unverified</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded bg-light border">
+                                <div class="text-muted small">Pass Percentage</div>
+                                <div class="fs-3 fw-bold text-success" id="widgetPassPct">@examDash.OverallPassPercentage.ToString("0.##")%</div>
+                                <div class="small text-muted">Across processed exams</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded bg-light border">
+                                <div class="text-muted small">Total Active Exams</div>
+                                <div class="fs-3 fw-bold text-dark" id="widgetTotalExams">@examDash.TotalExams</div>
+                                <div class="small text-muted">Current tenant</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-7">
+            <div class="dash-card h-100 mb-0">
+                <div class="dash-card-header d-flex justify-content-between align-items-center">
+                    <div class="dash-card-title">
+                        <i class="fa-solid fa-calendar-days text-info"></i>
+                        <span>Upcoming &amp; Recent Examinations</span>
+                    </div>
+                    <a asp-controller="Exam" asp-action="Create" class="btn btn-sm btn-primary">+ New Exam</a>
+                </div>
+                <div class="table-responsive p-2">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Exam</th>
+                                <th>Class / Section</th>
+                                <th>Schedule Window</th>
+                                <th>Papers</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!examDash.UpcomingExams.Any())
+                            {
+                                <tr><td colspan="5" class="text-center text-muted py-3">No upcoming examinations scheduled.</td></tr>
+                            }
+                            @foreach (var u in examDash.UpcomingExams)
+                            {
+                                <tr>
+                                    <td>
+                                        <a asp-controller="Exam" asp-action="Details" asp-route-id="@u.ExamId" class="fw-semibold text-decoration-none">
+                                            @u.ExamName
+                                        </a>
+                                        <div class="text-muted small">@u.ExamCode</div>
+                                    </td>
+                                    <td class="small">@u.CourseName &ndash; @u.BatchName</td>
+                                    <td class="small">@u.StartDate.ToString("dd MMM") &ndash; @u.EndDate.ToString("dd MMM yyyy")</td>
+                                    <td><span class="badge bg-light text-dark border">@u.SubjectCount</span></td>
+                                    <td><span class="badge bg-primary">@u.ExamStatus</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================
          ANALYTICS & CHARTS SECTION
          ======================================================================== -->
     <div class="row g-3 mb-4">

@@ -183,14 +183,24 @@
             <!-- SECTION 4: Examinations & Results              -->
             <!-- ═══════════════════════════════════════════════ -->
             <div class="portal-nav-section">Examinations &amp; Results</div>
+            <a asp-area="StudentPortal" asp-controller="Exams" asp-action="Routine"
+               class="portal-nav-link @(currentCtrl == "Exams" && (currentAct == "Routine" || currentAct == "ExamSchedule" || currentAct == "ExamAttendance") ? "active" : "")">
+                <i class="fa-solid fa-calendar-days"></i>
+                <span>Exam Routine</span>
+            </a>
             <a asp-area="StudentPortal" asp-controller="Exams" asp-action="AdmitCard"
                class="portal-nav-link @(currentCtrl == "Exams" && currentAct == "AdmitCard" ? "active" : "")">
                 <i class="fa-solid fa-ticket"></i>
                 <span>Admit Card</span>
             </a>
+            <a asp-area="StudentPortal" asp-controller="Exams" asp-action="Results"
+               class="portal-nav-link @(currentCtrl == "Exams" && (currentAct == "Results" || currentAct == "ExamMarksheet") ? "active" : "")">
+                <i class="fa-solid fa-square-poll-vertical"></i>
+                <span>Exam Results</span>
+            </a>
             <a asp-area="StudentPortal" asp-controller="Exams" asp-action="MarkSheet"
                class="portal-nav-link @(currentCtrl == "Exams" && currentAct == "MarkSheet" ? "active" : "")">
-                <i class="fa-solid fa-square-poll-vertical"></i>
+                <i class="fa-solid fa-file-invoice"></i>
                 <span>Mark Sheet</span>
             </a>
 

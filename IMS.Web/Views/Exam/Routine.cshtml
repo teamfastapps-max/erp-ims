@@ -1,0 +1,195 @@
+@model IMS.Models.ViewModels.ExamRoutineViewModel
+@{
+    ViewData["Title"] = "Exam Routine";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-calendar-days text-primary me-2"></i>Exam Routine &amp; Invigilator Allocation</h4>
+        <p class="text-muted small mb-0">
+            @Model.ExamName &nbsp;
+            <span class="badge @StatusBadgeClass(Model.ExamStatus)">@Model.ExamStatus</span>
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Exam" asp-action="Details" asp-route-id="@Model.ExamId" class="btn btn-outline-secondary btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i> Back
+        </a>
+        <button id="btnSaveRoutine" class="btn btn-primary btn-sm shadow-sm">
+            <i class="fa-solid fa-floppy-disk me-1"></i> Save Routine
+        </button>
+        <button id="btnPublishRoutine" class="btn btn-success btn-sm shadow-sm">
+            <i class="fa-solid fa-bullhorn me-1"></i> Publish Routine
+        </button>
+    </div>
+</div>
+
+@await Html.PartialAsync("_ExamSubNav")
+@Html.AntiForgeryToken()
+
+<div id="routineErrorBanner" class="alert alert-danger d-none" role="alert">
+    <i class="fa-solid fa-triangle-exclamation me-2"></i><span id="routineErrorText"></span>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive p-3">
+        <table class="table table-hover align-middle mb-0 small" id="routineTable">
+            <thead class="table-light">
+                <tr>
+                    <th>Subject (Max/Pass)</th>
+                    <th style="min-width:130px;">Type</th>
+                    <th>Theory Max</th>
+                    <th>Practical Max</th>
+                    <th>Internal Max</th>
+                    <th style="min-width:135px;">Exam Date</th>
+                    <th style="min-width:110px;">Start Time</th>
+                    <th style="min-width:110px;">End Time</th>
+                    <th style="min-width:170px;">Room / Hall</th>
+                    <th style="min-width:180px;">Head Invigilator</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Subjects.Any())
+                {
+                    <tr>
+                        <td colspan="10" class="text-center text-muted py-4">
+                            No subjects configured for this exam. <a asp-action="Subjects" asp-route-id="@Model.ExamId">Add subjects first</a>.
+                        </td>
+                    </tr>
+                }
+                @foreach (var row in Model.Subjects)
+                {
+                    <tr>
+                        <td>
+                            <input type="hidden" value="@row.ES_Id" class="es-id-field" />
+                            <span class="fw-semibold">@row.SubjectName</span>
+                            <div class="text-muted" style="font-size:0.75rem;">@row.SubjectCode &bull; @row.ES_MaxMarks / @row.ES_PassMarks</div>
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm subj-type">
+                                <option value="Compulsory" selected="@(row.SubjectType == "Compulsory" ? "selected" : null)">Compulsory</option>
+                                <option value="Optional" selected="@(row.SubjectType == "Optional" ? "selected" : null)">Optional</option>
+                                <option value="Elective" selected="@(row.SubjectType == "Elective" ? "selected" : null)">Elective</option>
+                                <option value="Additional" selected="@(row.SubjectType == "Additional" ? "selected" : null)">Additional</option>
+                            </select>
+                        </td>
+                        <td><input type="number" class="form-control form-control-sm" style="width:75px;" min="0" value="@row.TheoryMax" data-field="TheoryMax" /></td>
+                        <td><input type="number" class="form-control form-control-sm" style="width:75px;" min="0" value="@row.PracticalMax" data-field="PracticalMax" /></td>
+                        <td><input type="number" class="form-control form-control-sm" style="width:75px;" min="0" value="@row.InternalMax" data-field="InternalMax" /></td>
+                        <td><input type="date" class="form-control form-control-sm" value="@row.ExamDate?.ToString("yyyy-MM-dd")" data-field="ExamDate" /></td>
+                        <td><input type="time" class="form-control form-control-sm" value="@(row.StartTime?.ToString(@"hh\:mm"))" data-field="StartTime" /></td>
+                        <td><input type="time" class="form-control form-control-sm" value="@(row.EndTime?.ToString(@"hh\:mm"))" data-field="EndTime" /></td>
+                        <td>
+                            <select class="form-select form-select-sm" data-field="ClassroomId">
+                                <option value="">-- Select Room --</option>
+                                @foreach (var cr in Model.ClassroomOptions)
+                                {
+                                    var sel = row.ClassroomId.HasValue && cr.Value.Equals(row.ClassroomId.Value.ToString(), StringComparison.OrdinalIgnoreCase);
+                                    <option value="@cr.Value" selected="@(sel ? "selected" : null)">@cr.Text</option>
+                                }
+                            </select>
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm" data-field="InvigilatorId">
+                                <option value="">-- Select Invigilator --</option>
+                                @foreach (var st in Model.StaffOptions)
+                                {
+                                    var sel = row.InvigilatorId.HasValue && st.Value.Equals(row.InvigilatorId.Value.ToString(), StringComparison.OrdinalIgnoreCase);
+                                    <option value="@st.Value" selected="@(sel ? "selected" : null)">@st.Text</option>
+                                }
+                            </select>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@functions {
+    string StatusBadgeClass(string status) => status switch
+    {
+        "Draft" => "bg-secondary",
+        "Scheduled" => "bg-info text-dark",
+        "Published" => "bg-primary",
+        "In Progress" => "bg-warning text-dark",
+        "Completed" => "bg-success",
+        "Cancelled" => "bg-danger",
+        _ => "bg-light text-dark"
+    };
+}
+
+@section Scripts {
+    <script>
+        $(function () {
+            var token = $('input[name="__RequestVerificationToken"]').val();
+
+            $('#btnSaveRoutine').on('click', function () {
+                $('#routineErrorBanner').addClass('d-none');
+                var rows = [];
+                $('#routineTable tbody tr').each(function (idx) {
+                    var $tr = $(this);
+                    var esId = $tr.find('.es-id-field').val();
+                    if (!esId) return;
+
+                    var invSel = $tr.find('[data-field="InvigilatorId"] option:selected');
+                    var clsId = $tr.find('[data-field="ClassroomId"]').val();
+                    var invId = $tr.find('[data-field="InvigilatorId"]').val();
+
+                    rows.push({
+                        ES_Id: esId,
+                        SubjectType: $tr.find('.subj-type').val(),
+                        TheoryMaxMarks: $tr.find('[data-field="TheoryMax"]').val() ? parseFloat($tr.find('[data-field="TheoryMax"]').val()) : null,
+                        PracticalMaxMarks: $tr.find('[data-field="PracticalMax"]').val() ? parseFloat($tr.find('[data-field="PracticalMax"]').val()) : null,
+                        InternalMaxMarks: $tr.find('[data-field="InternalMax"]').val() ? parseFloat($tr.find('[data-field="InternalMax"]').val()) : null,
+                        ExamDate: $tr.find('[data-field="ExamDate"]').val() || null,
+                        StartTime: $tr.find('[data-field="StartTime"]').val() ? $tr.find('[data-field="StartTime"]').val() + ':00' : null,
+                        EndTime: $tr.find('[data-field="EndTime"]').val() ? $tr.find('[data-field="EndTime"]').val() + ':00' : null,
+                        ClassroomId: clsId || null,
+                        InvigilatorId: invId || null,
+                        InvigilatorName: invId ? invSel.text() : null,
+                        SequenceNo: idx + 1
+                    });
+                });
+
+                $.ajax({
+                    url: '/Exam/SaveRoutine',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    headers: { 'RequestVerificationToken': token },
+                    data: JSON.stringify({ examId: '@Model.ExamId', rows: rows }),
+                    success: function (res) {
+                        if (res.success) {
+                            toastr.success(res.message || 'Routine saved.');
+                        } else {
+                            $('#routineErrorText').text(res.message || 'Routine validation failed.');
+                            $('#routineErrorBanner').removeClass('d-none');
+                            toastr.error(res.message);
+                        }
+                    },
+                    error: function (xhr) {
+                        var msg = xhr.responseJSON?.message || 'Failed to save routine.';
+                        $('#routineErrorText').text(msg);
+                        $('#routineErrorBanner').removeClass('d-none');
+                    }
+                });
+            });
+
+            $('#btnPublishRoutine').on('click', function () {
+                if (!confirm('Publish exam routine? Exam status will transition to Published.')) return;
+                $.ajax({
+                    url: '/Exam/PublishRoutine/@Model.ExamId',
+                    type: 'POST',
+                    headers: { 'RequestVerificationToken': token },
+                    success: function (res) {
+                        if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 600); }
+                        else {
+                            $('#routineErrorText').text(res.message);
+                            $('#routineErrorBanner').removeClass('d-none');
+                        }
+                    }
+                });
+            });
+        });
+    </script>
+}

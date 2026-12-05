@@ -1,0 +1,103 @@
+@model IMS.Models.ViewModels.GradeScaleViewModel
+@{
+    ViewData["Title"] = "Configure Grade Slabs";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-sliders text-primary me-2"></i>@Model.Name (@Model.Code)</h4>
+        <p class="text-muted small mb-0">Define marks percentage ranges, grade letters, grade points, and remarks.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="GradeScales" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i> Back to Scales</a>
+        <button id="btnAddRow" class="btn btn-outline-primary btn-sm"><i class="fa-solid fa-plus me-1"></i> Add Slab</button>
+        <button id="btnSaveSlabs" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk me-1"></i> Save All Slabs</button>
+    </div>
+</div>
+
+@await Html.PartialAsync("_ExamSubNav")
+@Html.AntiForgeryToken()
+
+<div class="card shadow-sm">
+    <div class="table-responsive p-3">
+        <table class="table table-hover align-middle mb-0" id="slabsTable">
+            <thead class="table-light">
+                <tr>
+                    <th>Min %</th>
+                    <th>Max %</th>
+                    <th>Grade</th>
+                    <th>Grade Point</th>
+                    <th>Remark</th>
+                    <th>Is Pass</th>
+                    <th class="text-end">Remove</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td><input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm fld-min" value="@item.MinPercent" /></td>
+                        <td><input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm fld-max" value="@item.MaxPercent" /></td>
+                        <td><input type="text" class="form-control form-control-sm fw-bold fld-grade" value="@item.Grade" /></td>
+                        <td><input type="number" step="0.01" min="0" max="10" class="form-control form-control-sm fld-gp" value="@item.GradePoint" /></td>
+                        <td><input type="text" class="form-control form-control-sm fld-remarks" value="@item.Remarks" /></td>
+                        <td class="text-center"><input type="checkbox" class="form-check-input fld-pass" @(item.IsPass ? "checked" : "") /></td>
+                        <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger btn-del-row"><i class="fa-solid fa-trash"></i></button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            var token = $('input[name="__RequestVerificationToken"]').val();
+
+            $('#btnAddRow').on('click', function () {
+                $('#slabsTable tbody').append(`<tr>
+                    <td><input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm fld-min" value="0" /></td>
+                    <td><input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm fld-max" value="100" /></td>
+                    <td><input type="text" class="form-control form-control-sm fw-bold fld-grade" placeholder="e.g. A+" /></td>
+                    <td><input type="number" step="0.01" min="0" max="10" class="form-control form-control-sm fld-gp" value="9.0" /></td>
+                    <td><input type="text" class="form-control form-control-sm fld-remarks" placeholder="Excellent" /></td>
+                    <td class="text-center"><input type="checkbox" class="form-check-input fld-pass" checked /></td>
+                    <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger btn-del-row"><i class="fa-solid fa-trash"></i></button></td>
+                </tr>`);
+            });
+
+            $(document).on('click', '.btn-del-row', function () {
+                $(this).closest('tr').remove();
+            });
+
+            $('#btnSaveSlabs').on('click', function () {
+                var items = [];
+                $('#slabsTable tbody tr').each(function (idx) {
+                    var $tr = $(this);
+                    items.push({
+                        MinPercent: parseFloat($tr.find('.fld-min').val()) || 0,
+                        MaxPercent: parseFloat($tr.find('.fld-max').val()) || 0,
+                        Grade: $tr.find('.fld-grade').val(),
+                        GradePoint: parseFloat($tr.find('.fld-gp').val()) || 0,
+                        Remarks: $tr.find('.fld-remarks').val(),
+                        IsPass: $tr.find('.fld-pass').is(':checked'),
+                        SequenceNo: idx + 1
+                    });
+                });
+
+                $.ajax({
+                    url: '/Exam/SaveGradeScaleItems',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    headers: { 'RequestVerificationToken': token },
+                    data: JSON.stringify({ gradeScaleId: '@Model.GradeScaleId', items: items }),
+                    success: function (res) {
+                        if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 600); }
+                        else toastr.error(res.message);
+                    }
+                });
+            });
+        });
+    </script>
+}

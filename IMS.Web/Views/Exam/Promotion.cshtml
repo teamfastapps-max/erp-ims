@@ -1,0 +1,145 @@
+@model IMS.Models.ViewModels.PromotionProcessViewModel
+@{
+    ViewData["Title"] = "Student Promotion";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-graduation-cap text-primary me-2"></i>Student Promotion Processing</h4>
+        <p class="text-muted small mb-0">@Model.ExamName &bull; Authorized Batch Promotion &bull; Move Promoted Students to Target Batch</p>
+    </div>
+    <div>
+        <a asp-controller="Exam" asp-action="Details" asp-route-id="@Model.ExamId" class="btn btn-outline-secondary btn-sm me-1">
+            <i class="fa-solid fa-arrow-left me-1"></i> Back
+        </a>
+        <button id="btnConfirmAllPromotion" class="btn btn-success shadow-sm">
+            <i class="fa-solid fa-check-to-slot me-1"></i> Confirm &amp; Apply Promotion
+        </button>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <label class="form-label fw-bold">Select Target Promotion Batch:</label>
+                <select id="globalTargetBatch" class="form-select form-select-sm" asp-items="Model.TargetBatchOptions">
+                    <option value="">-- Choose Target Batch (e.g. Next Class / Section) --</option>
+                </select>
+                <div class="form-text small">Students designated as 'Promoted' will be registered to this batch upon confirmation.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive p-3">
+        <table class="table table-hover align-middle mb-0" id="promotionTable">
+            <thead class="table-light">
+                <tr>
+                    <th>Student Code</th>
+                    <th>Student Name</th>
+                    <th>Score %</th>
+                    <th>Result</th>
+                    <th style="min-width: 170px;">Promotion Decision</th>
+                    <th>Remarks</th>
+                    <th class="text-end">Save</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.Students)
+                {
+                    <tr id="row-@s.StudentId">
+                        <td class="fw-semibold">
+                            <input type="hidden" class="student-id" value="@s.StudentId" />
+                            @s.StudentCode
+                        </td>
+                        <td>@s.StudentName</td>
+                        <td class="fw-bold">@s.Percentage%</td>
+                        <td>
+                            <span class="badge @(s.ResultStatus == "Pass" ? "bg-success" : "bg-danger")">
+                                @s.ResultStatus
+                            </span>
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm decision-select">
+                                <option value="Promoted" selected="@(s.PromotionDecision == "Promoted" ? "selected" : null)">Promoted</option>
+                                <option value="Conditional" selected="@(s.PromotionDecision == "Conditional" ? "selected" : null)">Conditional Promotion</option>
+                                <option value="Compartment" selected="@(s.PromotionDecision == "Compartment" ? "selected" : null)">Compartment</option>
+                                <option value="Detained" selected="@(s.PromotionDecision == "Detained" ? "selected" : null)">Detained</option>
+                                <option value="RetestRequired" selected="@(s.PromotionDecision == "RetestRequired" ? "selected" : null)">Retest Required</option>
+                            </select>
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm remarks-input" value="@s.Remarks" placeholder="Optional notes..." />
+                        </td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-primary btn-save-individual">
+                                <i class="fa-solid fa-floppy-disk"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            var token = $('input[name="__RequestVerificationToken"]').val();
+
+            $('.btn-save-individual').on('click', function () {
+                var $tr = $(this).closest('tr');
+                var studentId = $tr.find('.student-id').val();
+                var decision = $tr.find('.decision-select').val();
+                var remarks = $tr.find('.remarks-input').val();
+                var targetBatch = $('#globalTargetBatch').val();
+
+                $.ajax({
+                    url: '/Exam/SavePromotionDecision',
+                    type: 'POST',
+                    headers: { 'RequestVerificationToken': token },
+                    data: {
+                        examId: '@Model.ExamId',
+                        studentId: studentId,
+                        targetBatchId: targetBatch || null,
+                        decision: decision,
+                        remarks: remarks
+                    },
+                    success: function (res) {
+                        alert(res.message || 'Saved.');
+                    },
+                    error: function () {
+                        alert('Error saving decision.');
+                    }
+                });
+            });
+
+            $('#btnConfirmAllPromotion').on('click', function () {
+                var targetBatch = $('#globalTargetBatch').val();
+                if (!targetBatch) {
+                    alert('Please select a Target Promotion Batch first.');
+                    return;
+                }
+                if (!confirm('Are you sure you want to finalize promotion for this batch? This will allocate promoted students to the chosen batch.')) return;
+
+                $.ajax({
+                    url: '/Exam/ConfirmPromotion?id=@Model.ExamId',
+                    type: 'POST',
+                    headers: { 'RequestVerificationToken': token },
+                    success: function (res) {
+                        alert(res.message || 'Promotion confirmed.');
+                        location.reload();
+                    },
+                    error: function () {
+                        alert('Failed to confirm promotion.');
+                    }
+                });
+            });
+        });
+    </script>
+}

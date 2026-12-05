@@ -123,4 +123,54 @@ If you do not agree with these terms, you must not use, copy, modify, distribute
 
 ---
 
+# IMS Examination Management Module — Setup & Usage Guide
+
+The **Examination Management Module** provides an integrated end-to-end workflow across **Admin**, **Teacher**, **Student**, and **Guardian** portals on ASP.NET Core 8 MVC, raw ADO.NET, and Microsoft SQL Server 2019/2022.
+
+## 1. Prerequisites & Setup
+
+1. **.NET 8 SDK** and **Microsoft SQL Server / LocalDB** (`(localdb)\MSSQLLocalDB`).
+2. Update connection strings in `IMS.Web/appsettings.json` (and `appsettings.Development.json` if needed):
+   - `ConnectionStrings:DefaultConnection` (SQL Server `IMS` database)
+   - `Keycloak` settings (Admin/Staff authentication)
+   - `Redis` connection string (optional permission cache)
+3. **Deploy Examination Schema, Stored Procedures & Sample Seed Data**:
+   ```powershell
+   sqlcmd -S "(localdb)\MSSQLLocalDB" -d "IMS" -b -i "database\Examination\00_Examination_Deployment.sql"
+   ```
+   This idempotent master script deploys tables, TVP types, stored procedures (`02`–`22`), WBBSE/WBCHSE grade scales, and sample seed data (`23_Examination_Seed_SampleData.sql`: 1 admin, 2 teachers, 2 classes/batches, 10 students, and 2 exams).
+
+## 2. Running the Application & Tests
+
+- **Run Automated Tests**:
+  ```powershell
+  dotnet test IMS.Tests\IMS.Tests.csproj
+  ```
+- **Build & Run Web App**:
+  ```powershell
+  dotnet build erp-ims.sln
+  dotnet run --project IMS.Web\IMS.Web.csproj
+  ```
+
+## 3. Usage Guide
+
+### Admin Panel (`/Exam/Index`)
+- **Dashboard Widgets (`/Home/Dashboard`)**: Live counts for Upcoming Exams, Pending Mark Entries, Pass Percentage, and Upcoming Exam schedule table.
+- **Exam Types (`/Exam/ExamTypes`)**: Create, edit, delete, and activate/deactivate exam terms (Unit Test, Half-Yearly, Final, etc.).
+- **Grade System Settings (`/Exam/GradeScales`)**: Define marks ranges, grade letters, grade points, and remarks (including WBBSE 10-point and WBCHSE Higher Secondary scales).
+- **Examinations (`/Exam/Index` & `/Exam/Create`)**: Create exams scoped to Academic Year, Class/Course, Batch/Section, and Exam Type; publish/unpublish exam status.
+- **Subjects & Teachers (`/Exam/Subjects/{id}`)**: Configure theory/practical/internal/project marks and assign teachers (enforces server-side teacher scoping).
+- **Schedule & Invigilators (`/Exam/Routine/{id}`)**: Assign dates, start/end timings, classrooms, and invigilators with automatic room/batch/date clash detection, then publish routine.
+- **Eligibility, Roll Numbers & Admit Cards (`/Exam/Eligibility/{id}`, `/Exam/AdmitCards/{id}`)**: Evaluate eligibility, generate roll numbers, and print individual/batch admit cards.
+- **Marks Verification & Audit (`/Exam/MarksVerification/{id}`)**: Review teacher submissions (`Draft -> Submitted -> Verified -> Approved -> Locked`), send back/unlock for edits, and inspect full timestamped audit trail logs.
+- **Results, Marksheets & Analytics (`/Exam/Results/{id}`, `/Exam/Marksheet`)**: Filter by class, section, subject, status, or student; recalculate totals/grades/ranks; publish/unpublish results (hidden on Student/Guardian portals until published); export CSV/Excel or print official marksheets.
+
+### Teacher Panel (`/Exam/MyExams` & `/Exam/MyInvigilation`)
+- **Assigned Exam Papers (`/Exam/MyExams`)**: Displays only exams, classes, and subjects assigned to the signed-in teacher (enforced server-side via `USP_Examination_Teacher_CheckPaperAccess` — unassigned access returns HTTP 403).
+- **Marks Entry (`/Exam/BulkMarksEntry`)**: Enter theory/practical/internal/project marks or flag students as **Absent (`AB`)** / **Exempt (`EX`)**; validates non-negative numeric values capped by configured max marks; supports Save Draft and Final Submit with clear read-only locked banners.
+- **Exam Timetable & Invigilation Duties (`/Exam/MyInvigilation`)**: View assigned hall supervision dates, time slots, and room locations, and mark exam hall attendance.
+- **Subject Result Summary (`/Exam/SubjectResultSummary`)**: View class average, highest, lowest, pass/fail/absent counts, print subject mark sheets, or export to CSV/Excel.
+
+---
+
 **Copyright © 2026 Corpxcloud Technologies Private Limited. All rights reserved.**

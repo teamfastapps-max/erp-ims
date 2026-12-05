@@ -1,0 +1,188 @@
+@model IMS.Models.ViewModels.MarksVerificationViewModel
+@{
+    ViewData["Title"] = "Marks Verification";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-stamp text-primary me-2"></i>Marks Verification &amp; Audit Trail</h4>
+        <p class="text-muted small mb-0">@Model.ExamName &bull; Draft &rarr; Submitted &rarr; Verified &rarr; Approved &rarr; Locked</p>
+    </div>
+    <a asp-controller="Exam" asp-action="Details" asp-route-id="@Model.ExamId" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back
+    </a>
+</div>
+
+@await Html.PartialAsync("_ExamSubNav")
+@Html.AntiForgeryToken()
+
+<div class="card shadow-sm mb-4">
+    <div class="table-responsive p-3">
+        <table class="table table-hover align-middle mb-0" id="verificationTable">
+            <thead class="table-light">
+                <tr>
+                    <th>Subject</th>
+                    <th>Eligible Students</th>
+                    <th>Marks Entered</th>
+                    <th>Current Status</th>
+                    <th>Submitted</th>
+                    <th>Verified</th>
+                    <th>Approved</th>
+                    <th class="text-end">Workflow Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.Subjects)
+                {
+                    <tr>
+                        <td class="fw-semibold">@s.SubjectName</td>
+                        <td>@s.TotalStudents</td>
+                        <td>
+                            <span class="badge @(s.MarksEntered == s.TotalStudents && s.TotalStudents > 0 ? "bg-success" : "bg-warning text-dark")">
+                                @s.MarksEntered / @s.TotalStudents
+                            </span>
+                        </td>
+                        <td><span class="badge @StatusClass(s.CurrentStatus)">@s.CurrentStatus</span></td>
+                        <td class="small">@(s.SubmittedAt?.ToString("dd MMM HH:mm") ?? "-")</td>
+                        <td class="small">@(s.VerifiedAt?.ToString("dd MMM HH:mm") ?? "-")</td>
+                        <td class="small">@(s.ApprovedAt?.ToString("dd MMM HH:mm") ?? "-")</td>
+                        <td class="text-end text-nowrap">
+                            <a href="/Exam/BulkMarksEntry?examId=@Model.ExamId&examSubjectId=@s.ExamSubjectId"
+                               class="btn btn-sm btn-outline-secondary me-1">
+                                <i class="fa-solid fa-eye me-1"></i> Marks
+                            </a>
+
+                            @if (s.CurrentStatus == "Submitted")
+                            {
+                                <button class="btn btn-sm btn-info text-dark btn-verify" data-id="@s.ExamSubjectId">
+                                    <i class="fa-solid fa-check me-1"></i> Verify
+                                </button>
+                                <button class="btn btn-sm btn-outline-warning btn-reject" data-id="@s.ExamSubjectId">
+                                    <i class="fa-solid fa-rotate-left me-1"></i> Send Back
+                                </button>
+                            }
+                            else if (s.CurrentStatus == "Verified")
+                            {
+                                <button class="btn btn-sm btn-success btn-approve" data-id="@s.ExamSubjectId">
+                                    <i class="fa-solid fa-circle-check me-1"></i> Approve
+                                </button>
+                                <button class="btn btn-sm btn-outline-warning btn-unlock" data-id="@s.ExamSubjectId">
+                                    <i class="fa-solid fa-unlock me-1"></i> Unlock
+                                </button>
+                            }
+                            else if (s.CurrentStatus == "Approved")
+                            {
+                                <button class="btn btn-sm btn-dark btn-lock" data-id="@s.ExamSubjectId">
+                                    <i class="fa-solid fa-lock me-1"></i> Lock
+                                </button>
+                                <button class="btn btn-sm btn-outline-warning btn-unlock" data-id="@s.ExamSubjectId">
+                                    <i class="fa-solid fa-unlock me-1"></i> Unlock
+                                </button>
+                            }
+                            else if (s.CurrentStatus == "Locked")
+                            {
+                                <span class="badge bg-dark me-1"><i class="fa-solid fa-lock me-1"></i>Locked</span>
+                                <button class="btn btn-sm btn-outline-warning btn-unlock" data-id="@s.ExamSubjectId" title="Admin Unlock to Draft">
+                                    <i class="fa-solid fa-unlock me-1"></i> Unlock
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white">
+        <h6 class="mb-0 fw-bold"><i class="fa-solid fa-clock-rotate-left text-secondary me-2"></i>Marks Audit Trail</h6>
+    </div>
+    <div class="table-responsive p-2">
+        <table class="table table-sm table-striped align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Subject</th>
+                    <th>Transition</th>
+                    <th>Performed By</th>
+                    <th>Remarks</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.AuditTrail.Any())
+                {
+                    <tr><td colspan="5" class="text-center text-muted py-3">No audit events recorded yet.</td></tr>
+                }
+                @foreach (var log in Model.AuditTrail)
+                {
+                    <tr>
+                        <td>@log.ActionAt.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")</td>
+                        <td class="fw-semibold">@(log.SubjectName ?? "-")</td>
+                        <td><span class="badge bg-light text-dark border">@(log.FromStatus ?? "-")</span> &rarr; <span class="badge bg-primary">@log.ToStatus</span></td>
+                        <td>@log.ActionBy</td>
+                        <td>@(log.Remarks ?? "-")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@functions {
+    string StatusClass(string status) => status switch
+    {
+        "Draft" => "bg-secondary",
+        "Submitted" => "bg-info text-dark",
+        "Verified" => "bg-primary",
+        "Approved" => "bg-success",
+        "Locked" => "bg-dark",
+        _ => "bg-light text-dark"
+    };
+}
+
+@section Scripts {
+    <script>
+        $(function () {
+            var token = $('input[name="__RequestVerificationToken"]').val();
+
+            $('.btn-verify').on('click', function () {
+                if (!confirm('Verify these marks?')) return;
+                postAction('/Exam/VerifyMarks?examSubjectId=' + $(this).data('id'));
+            });
+            $('.btn-approve').on('click', function () {
+                if (!confirm('Approve these verified marks?')) return;
+                postAction('/Exam/ApproveMarks?examSubjectId=' + $(this).data('id'));
+            });
+            $('.btn-lock').on('click', function () {
+                if (!confirm('Lock these marks? Locked entries cannot be edited by teachers.')) return;
+                postAction('/Exam/LockMarks?examSubjectId=' + $(this).data('id'));
+            });
+            $('.btn-reject').on('click', function () {
+                var r = prompt('Reason for sending marks back to teacher (Draft):', 'Please re-check totals');
+                if (r === null) return;
+                postAction('/Exam/RejectMarks?examSubjectId=' + $(this).data('id') + '&remarks=' + encodeURIComponent(r));
+            });
+            $('.btn-unlock').on('click', function () {
+                var r = prompt('Reason for unlocking marks to Draft:', 'Admin unlock for correction');
+                if (r === null) return;
+                postAction('/Exam/UnlockMarks?examSubjectId=' + $(this).data('id') + '&remarks=' + encodeURIComponent(r));
+            });
+
+            function postAction(url) {
+                $.ajax({
+                    url: url,
+                    type: 'POST',
+                    headers: { 'RequestVerificationToken': token },
+                    success: function (res) {
+                        if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 600); }
+                        else toastr.error(res.message || 'Operation failed.');
+                    },
+                    error: function (xhr) {
+                        toastr.error(xhr.responseJSON?.message || 'Operation failed.');
+                    }
+                });
+            }
+        });
+    </script>
+}

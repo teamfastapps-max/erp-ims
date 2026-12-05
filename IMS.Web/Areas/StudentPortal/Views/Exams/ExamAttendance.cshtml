@@ -1,0 +1,128 @@
+@model IEnumerable<IMS.Models.Entities.ExamAttendanceRecord>
+@{
+    ViewData["Title"] = "Examination Attendance";
+    var list = Model?.ToList() ?? new List<IMS.Models.Entities.ExamAttendanceRecord>();
+    int total = list.Count;
+    int present = list.Count(x => x.EA_AttendanceStatus == "Present");
+    int absent = list.Count(x => x.EA_AttendanceStatus == "Absent");
+    int leave = list.Count(x => x.EA_AttendanceStatus == "Medical Leave" || x.EA_AttendanceStatus == "Late");
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <a asp-action="Routine" class="btn btn-sm btn-outline-secondary rounded-circle" style="width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;">
+                <i class="fa-solid fa-arrow-left"></i>
+            </a>
+            <h4 class="fw-bold mb-0"><i class="fa-solid fa-user-check text-primary me-2"></i>Examination Attendance</h4>
+        </div>
+        <p class="text-muted small mb-0 ms-4 ps-2">Subject-wise presence and attendance record for this examination</p>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm p-3 rounded-3 text-center">
+            <span class="text-muted small">Total Subjects</span>
+            <span class="fs-4 fw-bold text-dark">@total</span>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm p-3 rounded-3 text-center">
+            <span class="text-muted small">Present</span>
+            <span class="fs-4 fw-bold text-success">@present</span>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm p-3 rounded-3 text-center">
+            <span class="text-muted small">Absent</span>
+            <span class="fs-4 fw-bold text-danger">@absent</span>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm p-3 rounded-3 text-center">
+            <span class="text-muted small">Leave / Other</span>
+            <span class="fs-4 fw-bold text-warning">@leave</span>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-body p-0">
+        @if (!list.Any())
+        {
+            <div class="text-center py-5 text-muted">
+                <i class="fa-regular fa-clipboard fs-2 mb-2"></i>
+                <p class="mb-0">No attendance records found for this examination yet.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small text-uppercase">
+                        <tr>
+                            <th>#</th>
+                            <th>Subject</th>
+                            <th>Exam Date</th>
+                            <th>Attendance Status</th>
+                            <th>Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ int idx = 1; }
+                        @foreach (var item in list)
+                        {
+                            <tr>
+                                <td class="fw-semibold text-muted">@(idx++)</td>
+                                <td class="fw-bold text-dark">@(item.SubjectName ?? "Subject")</td>
+                                <td>
+                                    @(item.ExamDate.HasValue ? item.ExamDate.Value.ToString("dd MMM yyyy") : "—")
+                                </td>
+                                <td>
+                                    @switch (item.EA_AttendanceStatus)
+                                    {
+                                        case "Present":
+                                            <span class="badge bg-success-subtle text-success px-3 py-1">
+                                                <i class="fa-solid fa-check me-1"></i>Present
+                                            </span>
+                                            break;
+                                        case "Absent":
+                                            <span class="badge bg-danger-subtle text-danger px-3 py-1">
+                                                <i class="fa-solid fa-xmark me-1"></i>Absent
+                                            </span>
+                                            break;
+                                        case "Late":
+                                            <span class="badge bg-warning-subtle text-warning px-3 py-1">
+                                                <i class="fa-solid fa-clock me-1"></i>Late
+                                            </span>
+                                            break;
+                                        case "Medical Leave":
+                                            <span class="badge bg-info-subtle text-info px-3 py-1">
+                                                <i class="fa-solid fa-notes-medical me-1"></i>Medical Leave
+                                            </span>
+                                            break;
+                                        case "Malpractice":
+                                            <span class="badge bg-dark px-3 py-1">
+                                                <i class="fa-solid fa-triangle-exclamation me-1"></i>Malpractice
+                                            </span>
+                                            break;
+                                        case "Withheld":
+                                            <span class="badge bg-secondary px-3 py-1">
+                                                <i class="fa-solid fa-ban me-1"></i>Withheld
+                                            </span>
+                                            break;
+                                        default:
+                                            <span class="badge bg-light text-dark px-3 py-1">@item.EA_AttendanceStatus</span>
+                                            break;
+                                    }
+                                </td>
+                                <td class="small text-muted">@(item.EA_Remarks ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
