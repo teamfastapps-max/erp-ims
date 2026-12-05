@@ -344,22 +344,20 @@ $(function() {
             type: 'POST',
             data: $(this).serialize(),
             success: function(res) {
-                if (res.success) {
-                    if (window.toastr) toastr.success(res.message);
-                    // Open Receipt Print View in new tab and refresh desk
-                    if (res.paymentId) {
-                        window.open('/Fees/Receipt/' + res.paymentId, '_blank');
+                if (IMSAlert.handleResponse(res, "Fee collected cleanly.")) {
+                    var payId = res.id || (res.data && res.data.paymentId) || res.paymentId;
+                    if (payId) {
+                        window.open('/Fees/Receipt/' + payId, '_blank');
                     }
                     setTimeout(function() {
                         window.location.href = '/Fees/CollectFee?studentId=@(Model.StudentId)';
                     }, 1000);
                 } else {
-                    if (window.toastr) toastr.error(res.message);
                     $btn.prop('disabled', false).html('<i class="fa-solid fa-print me-2"></i> Receive & Print Receipt');
                 }
             },
-            error: function() {
-                if (window.toastr) toastr.error('Payment processing failed.');
+            error: function(xhr) {
+                IMSAlert.handleAjaxError(xhr);
                 $btn.prop('disabled', false).html('<i class="fa-solid fa-print me-2"></i> Receive & Print Receipt');
             }
         });
@@ -373,12 +371,12 @@ $(function() {
             type: 'POST',
             data: $(this).serialize(),
             success: function(res) {
-                if (res.success) {
-                    if (window.toastr) toastr.success(res.message);
-                    window.location.reload();
-                } else {
-                    if (window.toastr) toastr.error(res.message);
+                if (IMSAlert.handleResponse(res, "Quick charge added.")) {
+                    setTimeout(function() { window.location.reload(); }, 600);
                 }
+            },
+            error: function(xhr) {
+                IMSAlert.handleAjaxError(xhr);
             }
         });
     });

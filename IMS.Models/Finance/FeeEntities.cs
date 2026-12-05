@@ -13,6 +13,13 @@ namespace IMS.Models.Entities
         public Guid FS_AcademicYearId { get; set; }
         public string? FS_Description { get; set; }
         public bool FS_IsActive { get; set; }
+        public string FS_AdmissionType { get; set; } = "All";
+        public decimal FS_TaxPercentage { get; set; }
+        public decimal FS_LateFeeAmount { get; set; }
+        public int FS_LateFeeGraceDays { get; set; }
+        public bool FS_AllowInstallments { get; set; }
+        public decimal FS_FirstInstallmentPercent { get; set; } = 100m;
+        public int FS_InstallmentCount { get; set; } = 1;
         public DateTime FS_CreatedAt { get; set; }
         public DateTime FS_UpdatedAt { get; set; }
 
@@ -29,8 +36,15 @@ namespace IMS.Models.Entities
         public decimal FSI_Amount { get; set; }
         public int? FSI_DueDays { get; set; }
         public bool FSI_IsMandatory { get; set; }
+        public bool FSI_IsAdmissionTime { get; set; } = true;
+        public int FSI_InstallmentNo { get; set; } = 1;
+        public string FSI_ApplicableFor { get; set; } = "All";
 
         public string? FeeCategoryName { get; set; }
+        public string? FeeCategoryCode { get; set; }
+        public string? BillingFrequency { get; set; }
+        public bool IsConcessionEligible { get; set; } = true;
+        public bool IsRefundable { get; set; }
     }
 
     public class FeeInvoice
@@ -138,5 +152,17 @@ namespace IMS.Models.Entities
         public string? FC_AccountHeadGroup { get; set; }
         public DateTime FC_CreatedAt { get; set; }
         public DateTime FC_UpdatedAt { get; set; }
+    }
+
+    public class DiscountRecord
+    {
+        public Guid DIS_Id { get; set; }
+        public Guid DIS_TenantId { get; set; }
+        public string DIS_Name { get; set; } = string.Empty;
+        public string DIS_Code { get; set; } = string.Empty;
+        public string DIS_DiscountType { get; set; } = "percentage"; // percentage | fixed
+        public decimal DIS_Value { get; set; }
+        public string? DIS_Description { get; set; }
+        public bool DIS_IsActive { get; set; } = true;
     }
 }

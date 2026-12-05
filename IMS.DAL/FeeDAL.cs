@@ -93,6 +93,78 @@ namespace IMS.DAL.Repositories
             return await cmd.ExecuteNonQueryAsync() > 0;
         }
 
+        public async Task<List<FeeStructure>> FindMatchingAsync(
+            Guid tenantId, Guid? academicYearId, Guid? courseId, Guid? batchId, string? admissionType)
+        {
+            using var conn = _dbHelper.GetConnection();
+            using var cmd = _dbHelper.CreateCommand("USP_FeeStructures_FS", conn);
+            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 30).Value = "FindMatching";
+            cmd.Parameters.Add("@FS_TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            cmd.Parameters.Add("@FS_AcademicYearId", SqlDbType.UniqueIdentifier).Value = (object?)academicYearId ?? DBNull.Value;
+            cmd.Parameters.Add("@FS_CourseId", SqlDbType.UniqueIdentifier).Value = (object?)courseId ?? DBNull.Value;
+            cmd.Parameters.Add("@FS_BatchId", SqlDbType.UniqueIdentifier).Value = (object?)batchId ?? DBNull.Value;
+            cmd.Parameters.Add("@FS_AdmissionType", SqlDbType.NVarChar, 30).Value = string.IsNullOrWhiteSpace(admissionType) ? "All" : admissionType;
+            await conn.OpenAsync();
+            using var reader = await cmd.ExecuteReaderAsync();
+            var list = new List<FeeStructure>();
+            while (await reader.ReadAsync()) list.Add(MapFeeStructure(reader));
+            return list;
+        }
+
+        public async Task<List<DiscountRecord>> GetActiveDiscountsAsync(Guid tenantId)
+        {
+            using var conn = _dbHelper.GetConnection();
+            using var cmd = new SqlCommand(@"
+SELECT DIS_Id, DIS_TenantId, DIS_Name, DIS_Code, DIS_DiscountType, DIS_Value, DIS_Description, DIS_IsActive
+FROM dbo.Discounts_DIS
+WHERE DIS_IsActive = 1 AND (DIS_TenantId = @TenantId OR DIS_TenantId = '11111111-1111-1111-1111-111111111111')
+ORDER BY DIS_Name;", conn);
+            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            await conn.OpenAsync();
+            using var reader = await cmd.ExecuteReaderAsync();
+            var list = new List<DiscountRecord>();
+            while (await reader.ReadAsync())
+            {
+                list.Add(new DiscountRecord
+                {
+                    DIS_Id = reader.GetGuid(0),
+                    DIS_TenantId = reader.GetGuid(1),
+                    DIS_Name = reader.GetString(2),
+                    DIS_Code = reader.GetString(3),
+                    DIS_DiscountType = reader.GetString(4),
+                    DIS_Value = reader.GetDecimal(5),
+                    DIS_Description = reader.IsDBNull(6) ? null : reader.GetString(6),
+                    DIS_IsActive = reader.GetBoolean(7)
+                });
+            }
+            return list;
+        }
+
+        public async Task<DiscountRecord?> GetDiscountByIdAsync(Guid discountId, Guid tenantId)
+        {
+            using var conn = _dbHelper.GetConnection();
+            using var cmd = new SqlCommand(@"
+SELECT DIS_Id, DIS_TenantId, DIS_Name, DIS_Code, DIS_DiscountType, DIS_Value, DIS_Description, DIS_IsActive
+FROM dbo.Discounts_DIS
+WHERE DIS_Id = @Id AND (DIS_TenantId = @TenantId OR DIS_TenantId = '11111111-1111-1111-1111-111111111111');", conn);
+            cmd.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = discountId;
+            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            await conn.OpenAsync();
+            using var reader = await cmd.ExecuteReaderAsync();
+            if (!await reader.ReadAsync()) return null;
+            return new DiscountRecord
+            {
+                DIS_Id = reader.GetGuid(0),
+                DIS_TenantId = reader.GetGuid(1),
+                DIS_Name = reader.GetString(2),
+                DIS_Code = reader.GetString(3),
+                DIS_DiscountType = reader.GetString(4),
+                DIS_Value = reader.GetDecimal(5),
+                DIS_Description = reader.IsDBNull(6) ? null : reader.GetString(6),
+                DIS_IsActive = reader.GetBoolean(7)
+            };
+        }
+
         private void AddParameters(SqlCommand cmd, FeeStructure fs)
         {
             cmd.Parameters.Add("@FS_Id", SqlDbType.UniqueIdentifier).Value = fs.FS_Id;
@@ -104,6 +176,20 @@ namespace IMS.DAL.Repositories
             cmd.Parameters.Add("@FS_AcademicYearId", SqlDbType.UniqueIdentifier).Value = fs.FS_AcademicYearId;
             cmd.Parameters.Add("@FS_Description", SqlDbType.NVarChar, -1).Value = (object?)fs.FS_Description ?? DBNull.Value;
             cmd.Parameters.Add("@FS_IsActive", SqlDbType.Bit).Value = fs.FS_IsActive;
+            cmd.Parameters.Add("@FS_AdmissionType", SqlDbType.NVarChar, 30).Value = string.IsNullOrWhiteSpace(fs.FS_AdmissionType) ? "All" : fs.FS_AdmissionType;
+            cmd.Parameters.Add("@FS_TaxPercentage", SqlDbType.Decimal).Value = fs.FS_TaxPercentage;
+            cmd.Parameters.Add("@FS_LateFeeAmount", SqlDbType.Decimal).Value = fs.FS_LateFeeAmount;
+            cmd.Parameters.Add("@FS_LateFeeGraceDays", SqlDbType.Int).Value = fs.FS_LateFeeGraceDays;
+            cmd.Parameters.Add("@FS_AllowInstallments", SqlDbType.Bit).Value = fs.FS_AllowInstallments;
+            cmd.Parameters.Add("@FS_FirstInstallmentPercent", SqlDbType.Decimal).Value = fs.FS_FirstInstallmentPercent > 0 ? fs.FS_FirstInstallmentPercent : 50m;
+            cmd.Parameters.Add("@FS_InstallmentCount", SqlDbType.Int).Value = fs.FS_InstallmentCount > 0 ? fs.FS_InstallmentCount : 1;
+        }
+
+        private static bool HasCol(SqlDataReader r, string name)
+        {
+            for (int i = 0; i < r.FieldCount; i++)
+                if (r.GetName(i).Equals(name, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         private static FeeStructure MapFeeStructure(SqlDataReader r) => new()
@@ -117,6 +203,13 @@ namespace IMS.DAL.Repositories
             FS_AcademicYearId = r.GetGuid(r.GetOrdinal("FS_AcademicYearId")),
             FS_Description = r["FS_Description"] as string,
             FS_IsActive = r.GetBoolean(r.GetOrdinal("FS_IsActive")),
+            FS_AdmissionType = HasCol(r, "FS_AdmissionType") && r["FS_AdmissionType"] != DBNull.Value ? r["FS_AdmissionType"].ToString()! : "All",
+            FS_TaxPercentage = HasCol(r, "FS_TaxPercentage") && r["FS_TaxPercentage"] != DBNull.Value ? Convert.ToDecimal(r["FS_TaxPercentage"]) : 0m,
+            FS_LateFeeAmount = HasCol(r, "FS_LateFeeAmount") && r["FS_LateFeeAmount"] != DBNull.Value ? Convert.ToDecimal(r["FS_LateFeeAmount"]) : 0m,
+            FS_LateFeeGraceDays = HasCol(r, "FS_LateFeeGraceDays") && r["FS_LateFeeGraceDays"] != DBNull.Value ? Convert.ToInt32(r["FS_LateFeeGraceDays"]) : 0,
+            FS_AllowInstallments = HasCol(r, "FS_AllowInstallments") && r["FS_AllowInstallments"] != DBNull.Value && Convert.ToBoolean(r["FS_AllowInstallments"]),
+            FS_FirstInstallmentPercent = HasCol(r, "FS_FirstInstallmentPercent") && r["FS_FirstInstallmentPercent"] != DBNull.Value ? Convert.ToDecimal(r["FS_FirstInstallmentPercent"]) : 100m,
+            FS_InstallmentCount = HasCol(r, "FS_InstallmentCount") && r["FS_InstallmentCount"] != DBNull.Value ? Convert.ToInt32(r["FS_InstallmentCount"]) : 1,
             FS_CreatedAt = r.GetDateTime(r.GetOrdinal("FS_CreatedAt")),
             FS_UpdatedAt = r.GetDateTime(r.GetOrdinal("FS_UpdatedAt")),
             CourseName = r["CourseName"] as string,
@@ -149,10 +242,24 @@ namespace IMS.DAL.Repositories
                     FSI_Amount = reader.GetDecimal(reader.GetOrdinal("FSI_Amount")),
                     FSI_DueDays = reader["FSI_DueDays"] as int?,
                     FSI_IsMandatory = reader.GetBoolean(reader.GetOrdinal("FSI_IsMandatory")),
-                    FeeCategoryName = reader["FeeCategoryName"] as string
+                    FSI_IsAdmissionTime = HasCol(reader, "FSI_IsAdmissionTime") && reader["FSI_IsAdmissionTime"] != DBNull.Value ? Convert.ToBoolean(reader["FSI_IsAdmissionTime"]) : true,
+                    FSI_InstallmentNo = HasCol(reader, "FSI_InstallmentNo") && reader["FSI_InstallmentNo"] != DBNull.Value ? Convert.ToInt32(reader["FSI_InstallmentNo"]) : 1,
+                    FSI_ApplicableFor = HasCol(r: reader, "FSI_ApplicableFor") && reader["FSI_ApplicableFor"] != DBNull.Value ? reader["FSI_ApplicableFor"].ToString()! : "All",
+                    FeeCategoryName = reader["FeeCategoryName"] as string,
+                    FeeCategoryCode = HasCol(reader, "FeeCategoryCode") ? reader["FeeCategoryCode"] as string : null,
+                    BillingFrequency = HasCol(reader, "BillingFrequency") ? reader["BillingFrequency"] as string : null,
+                    IsConcessionEligible = HasCol(reader, "IsConcessionEligible") && reader["IsConcessionEligible"] != DBNull.Value ? Convert.ToBoolean(reader["IsConcessionEligible"]) : true,
+                    IsRefundable = HasCol(reader, "IsRefundable") && reader["IsRefundable"] != DBNull.Value && Convert.ToBoolean(reader["IsRefundable"])
                 });
             }
             return items;
+        }
+
+        private static bool HasCol(SqlDataReader r, string name)
+        {
+            for (int i = 0; i < r.FieldCount; i++)
+                if (r.GetName(i).Equals(name, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         public async Task<bool> SaveItemsAsync(Guid feeStructureId, List<FeeStructureItem> items)
@@ -168,12 +275,15 @@ namespace IMS.DAL.Repositories
             {
                 using var cmd = _dbHelper.CreateCommand("USP_FeeStructureItems_FSI", conn);
                 cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 20).Value = "Insert";
-                cmd.Parameters.Add("@FSI_Id", SqlDbType.UniqueIdentifier).Value = item.FSI_Id;
+                cmd.Parameters.Add("@FSI_Id", SqlDbType.UniqueIdentifier).Value = item.FSI_Id == Guid.Empty ? Guid.NewGuid() : item.FSI_Id;
                 cmd.Parameters.Add("@FSI_FeeStructureId", SqlDbType.UniqueIdentifier).Value = feeStructureId;
                 cmd.Parameters.Add("@FSI_FeeCategoryId", SqlDbType.UniqueIdentifier).Value = item.FSI_FeeCategoryId;
                 cmd.Parameters.Add("@FSI_Amount", SqlDbType.Decimal).Value = item.FSI_Amount;
                 cmd.Parameters.Add("@FSI_DueDays", SqlDbType.Int).Value = (object?)item.FSI_DueDays ?? DBNull.Value;
                 cmd.Parameters.Add("@FSI_IsMandatory", SqlDbType.Bit).Value = item.FSI_IsMandatory;
+                cmd.Parameters.Add("@FSI_IsAdmissionTime", SqlDbType.Bit).Value = item.FSI_IsAdmissionTime;
+                cmd.Parameters.Add("@FSI_InstallmentNo", SqlDbType.Int).Value = item.FSI_InstallmentNo > 0 ? item.FSI_InstallmentNo : 1;
+                cmd.Parameters.Add("@FSI_ApplicableFor", SqlDbType.NVarChar, 30).Value = string.IsNullOrWhiteSpace(item.FSI_ApplicableFor) ? "All" : item.FSI_ApplicableFor;
                 await cmd.ExecuteNonQueryAsync();
             }
             return true;

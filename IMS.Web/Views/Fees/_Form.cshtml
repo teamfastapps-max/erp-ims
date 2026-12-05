@@ -45,6 +45,37 @@
         </select>
         <div class="text-danger small field-error" data-for="FS_IsActive"></div>
     </div>
+    <div class="col-md-3">
+        <label for="FS_AdmissionType" class="form-label fw-medium">Admission Type Rule</label>
+        <select id="FS_AdmissionType" name="FS_AdmissionType" class="form-select">
+            <!option value="All" @(Model.FS_AdmissionType == "All" ? "selected" : "")>All Admissions</!option>
+            <!option value="New Admission" @(Model.FS_AdmissionType == "New Admission" ? "selected" : "")>New Admission Only</!option>
+            <!option value="Readmission" @(Model.FS_AdmissionType == "Readmission" ? "selected" : "")>Readmission Only</!option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label for="FS_TaxPercentage" class="form-label fw-medium">Tax / GST (%)</label>
+        @Html.TextBoxFor(m => m.FS_TaxPercentage, new { @class = "form-control", type = "number", min = "0", max = "100", step = "0.01" })
+    </div>
+    <div class="col-md-2">
+        <label for="FS_LateFeeAmount" class="form-label fw-medium">Late Fee (₹)</label>
+        @Html.TextBoxFor(m => m.FS_LateFeeAmount, new { @class = "form-control", type = "number", min = "0", step = "0.01" })
+    </div>
+    <div class="col-md-2">
+        <label for="FS_LateFeeGraceDays" class="form-label fw-medium">Grace Days</label>
+        @Html.TextBoxFor(m => m.FS_LateFeeGraceDays, new { @class = "form-control", type = "number", min = "0" })
+    </div>
+    <div class="col-md-3">
+        <label for="FS_AllowInstallments" class="form-label fw-medium">Installment Plan</label>
+        <div class="input-group">
+            <div class="input-group-text">
+                <input class="form-check-input mt-0" type="checkbox" id="FS_AllowInstallments" name="FS_AllowInstallments" value="true" @(Model.FS_AllowInstallments ? "checked" : "") />
+            </div>
+            <input type="number" name="FS_FirstInstallmentPercent" id="FS_FirstInstallmentPercent" class="form-control" min="1" max="100" step="0.5" value="@(Model.FS_FirstInstallmentPercent > 0 ? Model.FS_FirstInstallmentPercent : 50)" title="First Installment %" placeholder="1st Inst %" />
+            <input type="number" name="FS_InstallmentCount" id="FS_InstallmentCount" class="form-control" min="1" max="12" value="@(Model.FS_InstallmentCount > 0 ? Model.FS_InstallmentCount : 1)" title="Total Installments" placeholder="# Inst" />
+        </div>
+        <small class="text-muted" style="font-size:0.72rem;">Check to enable | 1st % | Count</small>
+    </div>
     <div class="col-md-12">
         <label for="FS_Description" class="form-label fw-medium">Description</label>
         @Html.TextAreaFor(m => m.FS_Description, new { @class = "form-control", rows = "2", placeholder = "Enter fee structure notes or remarks" })
@@ -63,10 +94,12 @@
             <table class="table table-sm table-bordered align-middle bg-white mb-0" id="feeItemsTable">
                 <thead class="table-light">
                     <tr>
-                        <th style="min-width: 220px;">Fee Category <span class="text-danger">*</span></th>
-                        <th style="width: 160px;">Amount <span class="text-danger">*</span></th>
-                        <th style="width: 140px;">Due Days</th>
-                        <th style="width: 160px;">Requirement</th>
+                        <th style="min-width: 200px;">Fee Category <span class="text-danger">*</span></th>
+                        <th style="width: 140px;">Amount <span class="text-danger">*</span></th>
+                        <th style="width: 100px;">Due Days</th>
+                        <th style="width: 120px;">Applicable For</th>
+                        <th style="width: 110px;">At Admission?</th>
+                        <th style="width: 120px;">Requirement</th>
                         <th style="width: 60px;" class="text-center">Action</th>
                     </tr>
                 </thead>
@@ -95,6 +128,22 @@
                                 </td>
                                 <td>
                                     <input type="number" name="Items[@i].FSI_DueDays" class="form-control form-control-sm" min="0" value="@Model.Items[i].FSI_DueDays" placeholder="e.g. 15" />
+                                </td>
+                                <td>
+                                    <select name="Items[@i].FSI_ApplicableFor" class="form-select form-select-sm applicable-select">
+                                        <!option value="All" @(Model.Items[i].FSI_ApplicableFor == "All" ? "selected" : "")>All</!option>
+                                        <!option value="New Admission" @(Model.Items[i].FSI_ApplicableFor == "New Admission" ? "selected" : "")>New Admission</!option>
+                                        <!option value="Readmission" @(Model.Items[i].FSI_ApplicableFor == "Readmission" ? "selected" : "")>Readmission</!option>
+                                        <!option value="Transport" @(Model.Items[i].FSI_ApplicableFor == "Transport" ? "selected" : "")>Transport</!option>
+                                        <!option value="Hostel" @(Model.Items[i].FSI_ApplicableFor == "Hostel" ? "selected" : "")>Hostel</!option>
+                                    </select>
+                                </td>
+                                <td class="text-center">
+                                    <select name="Items[@i].FSI_IsAdmissionTime" class="form-select form-select-sm admtime-select">
+                                        <!option value="true" @(Model.Items[i].FSI_IsAdmissionTime ? "selected" : "")>Yes (Upfront)</!option>
+                                        <!option value="false" @(!Model.Items[i].FSI_IsAdmissionTime ? "selected" : "")>Later Term</!option>
+                                    </select>
+                                    <input type="hidden" name="Items[@i].FSI_InstallmentNo" value="@(Model.Items[i].FSI_InstallmentNo > 0 ? Model.Items[i].FSI_InstallmentNo : 1)" />
                                 </td>
                                 <td>
                                     <select name="Items[@i].FSI_IsMandatory" class="form-select form-select-sm mandatory-select">
@@ -130,6 +179,22 @@
                                 <input type="number" name="Items[0].FSI_DueDays" class="form-control form-control-sm" min="0" value="0" placeholder="e.g. 15" />
                             </td>
                             <td>
+                                <select name="Items[0].FSI_ApplicableFor" class="form-select form-select-sm applicable-select">
+                                    <option value="All" selected>All</option>
+                                    <option value="New Admission">New Admission</option>
+                                    <option value="Readmission">Readmission</option>
+                                    <option value="Transport">Transport</option>
+                                    <option value="Hostel">Hostel</option>
+                                </select>
+                            </td>
+                            <td class="text-center">
+                                <select name="Items[0].FSI_IsAdmissionTime" class="form-select form-select-sm admtime-select">
+                                    <option value="true" selected>Yes (Upfront)</option>
+                                    <option value="false">Later Term</option>
+                                </select>
+                                <input type="hidden" name="Items[0].FSI_InstallmentNo" value="1" />
+                            </td>
+                            <td>
                                 <select name="Items[0].FSI_IsMandatory" class="form-select form-select-sm mandatory-select">
                                     <option value="true" selected>Mandatory</option>
                                     <option value="false">Optional</option>
@@ -146,7 +211,7 @@
                 <tfoot>
                     <tr class="table-light fw-bold">
                         <td class="text-end">Total Amount:</td>
-                        <td colspan="4">
+                        <td colspan="6">
                             <span class="text-success fs-6 fw-bold" id="totalFeeAmount">0.00</span>
                         </td>
                     </tr>

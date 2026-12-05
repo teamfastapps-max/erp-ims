@@ -18,13 +18,23 @@ namespace IMS.Services
         private readonly IMasterService _masterService;
         private readonly IDropdownService _dropdownService;
         private readonly IStudentDAL _studentDal;
+        private readonly IFeeStructureDAL? _feeStructureDAL;
+        private readonly IFeeStructureItemDAL? _feeStructureItemDAL;
 
-        public EnrollmentService(IEnrollmentDAL repo, IMasterService masterService, IDropdownService dropdownService, IStudentDAL studentDal)
+        public EnrollmentService(
+            IEnrollmentDAL repo,
+            IMasterService masterService,
+            IDropdownService dropdownService,
+            IStudentDAL studentDal,
+            IFeeStructureDAL? feeStructureDAL = null,
+            IFeeStructureItemDAL? feeStructureItemDAL = null)
         {
             _repo = repo;
             _masterService = masterService;
             _dropdownService = dropdownService;
             _studentDal = studentDal;
+            _feeStructureDAL = feeStructureDAL;
+            _feeStructureItemDAL = feeStructureItemDAL;
         }
 
         public async Task<EnrollmentIndexViewModel> GetListAsync(Guid tenantId, string? searchTerm, Guid? academicYearId,
@@ -158,10 +168,31 @@ namespace IMS.Services
                 return ServiceResult.Fail("Please select an academic year.");
 
             if (await _repo.IsDuplicateAsync(tenantId, model.E_StudentId, model.E_AcademicYearId, model.E_ClassId, model.E_BatchId, model.E_CourseId, null))
-                return ServiceResult.Fail("This student is already enrolled in this class/batch for the selected academic year.");
+                return ServiceResult.Fail("This student already has an active enrollment in this academic year.");
+
+            if (model.E_BatchId.HasValue && model.E_BatchId.Value != Guid.Empty)
+            {
+                var cap = await _repo.GetBatchCapacityAsync(model.E_BatchId.Value, tenantId);
+                if (cap != null && cap.IsFull)
+                    return ServiceResult.Fail($"Batch '{cap.BatchName}' is at full seat capacity ({cap.EnrolledCount}/{cap.Capacity}).");
+            }
 
             var entity = MapToEntity(model, tenantId, Guid.NewGuid());
             var id = await _repo.CreateAsync(entity);
+
+            // Create initial Fee Invoice & Assignment when a Fee Structure is linked
+            if (entity.E_FeeStructureId.HasValue && entity.E_FeeStructureId.Value != Guid.Empty)
+            {
+                try
+                {
+                    // Load items/structure cleanly via repository helper if available
+                    var capInfo = await BuildBasicBreakdownAsync(entity.E_FeeStructureId.Value, entity.E_EnrollmentType ?? "New Admission", tenantId);
+                    if (capInfo != null)
+                        await _repo.AssignFeeInvoiceForEnrollmentAsync(tenantId, entity.E_StudentId, entity.E_FeeStructureId.Value, capInfo, entity.E_EnrollmentDate, entity.E_Remarks);
+                }
+                catch { }
+            }
+
             return ServiceResult.Ok("Enrollment created successfully.", id);
         }
 
@@ -177,13 +208,43 @@ namespace IMS.Services
                 return ServiceResult.Fail("Please select an academic year.");
 
             if (await _repo.IsDuplicateAsync(tenantId, model.E_StudentId, model.E_AcademicYearId, model.E_ClassId, model.E_BatchId, model.E_CourseId, model.E_Id))
-                return ServiceResult.Fail("This student is already enrolled in this class/batch for the selected academic year.");
+                return ServiceResult.Fail("This student already has an active enrollment in this academic year.");
+
+            if (model.E_BatchId.HasValue && model.E_BatchId.Value != Guid.Empty)
+            {
+                var existing = await _repo.GetByIdAsync(model.E_Id.Value, tenantId);
+                if (existing == null || existing.E_BatchId != model.E_BatchId)
+                {
+                    var cap = await _repo.GetBatchCapacityAsync(model.E_BatchId.Value, tenantId);
+                    if (cap != null && cap.IsFull)
+                        return ServiceResult.Fail($"Batch '{cap.BatchName}' is at full seat capacity ({cap.EnrolledCount}/{cap.Capacity}).");
+                }
+            }
 
             var entity = MapToEntity(model, tenantId, model.E_Id.Value);
             var success = await _repo.UpdateAsync(entity);
             return success
                 ? ServiceResult.Ok("Enrollment updated successfully.", model.E_Id)
                 : ServiceResult.Fail("Enrollment not found or could not be updated.");
+        }
+
+        public async Task<ServiceResult> WithdrawAsync(Guid id, string reason, Guid tenantId, Guid performedBy)
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+                return ServiceResult.Fail("Please provide a reason for withdrawing this enrollment.");
+
+            var res = await _repo.WithdrawAsync(id, tenantId, reason.Trim(), performedBy);
+            return res.Success ? ServiceResult.Ok(res.Message, id) : ServiceResult.Fail(res.Message);
+        }
+
+        private async Task<AdmissionFeeBreakdownResult?> BuildBasicBreakdownAsync(Guid feeStructureId, string admissionType, Guid tenantId)
+        {
+            if (_feeStructureDAL == null || _feeStructureItemDAL == null) return null;
+            var structure = await _feeStructureDAL.GetByIdAsync(feeStructureId, tenantId);
+            if (structure == null) return null;
+            var items = await _feeStructureItemDAL.GetByFeeStructureIdAsync(feeStructureId);
+            if (items == null || items.Count == 0) return null;
+            return IMS.Services.Admission.AdmissionFeeCalculator.Calculate(structure, items, null, admissionType);
         }
 
         public async Task<ServiceResult> DeleteAsync(Guid id, Guid tenantId)

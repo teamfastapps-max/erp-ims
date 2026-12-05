@@ -95,6 +95,35 @@ namespace IMS.Models.Entities
         public Guid? AA_AdmittedStudentId { get; set; }
         public Guid? AA_EnrollmentId { get; set; }
 
+        // Extended Admission, Draft, Readmission, Address, Subjects, Documents & Fee Snapshot
+        public string AA_AdmissionType { get; set; } = "New Admission";
+        public Guid? AA_ExistingStudentId { get; set; }
+        public bool AA_IsDraft { get; set; }
+        public Guid? AA_SectionId { get; set; }
+        public Guid? AA_BatchId { get; set; }
+        public string? AA_Medium { get; set; }
+        public string? AA_Stream { get; set; }
+        public string? AA_ElectiveSubjects { get; set; }
+        public DateTime? AA_TransferCertificateDate { get; set; }
+        public bool AA_SameAsCurrentAddress { get; set; } = true;
+        public string? AA_PermAddressLine1 { get; set; }
+        public string? AA_PermAddressLine2 { get; set; }
+        public string? AA_PermCity { get; set; }
+        public string? AA_PermState { get; set; }
+        public string? AA_PermPostalCode { get; set; }
+        public string? AA_PermCountry { get; set; }
+        public string? AA_DocumentVerificationJson { get; set; }
+        public Guid? AA_DiscountId { get; set; }
+        public decimal AA_GrossAmount { get; set; }
+        public decimal AA_DiscountAmount { get; set; }
+        public decimal AA_TaxAmount { get; set; }
+        public decimal AA_LateFeeAmount { get; set; }
+        public decimal AA_NetPayableAmount { get; set; }
+        public decimal AA_AdmissionPayableAmount { get; set; }
+        public string? AA_InstallmentPlan { get; set; }
+        public string? AA_FeeOverrideReason { get; set; }
+        public int? AA_WaitingListPosition { get; set; }
+
         public DateTime AA_CreatedAt { get; set; }
         public DateTime AA_UpdatedAt { get; set; }
 
@@ -103,7 +132,12 @@ namespace IMS.Models.Entities
         public string? AcademicYearName { get; set; }
         public string? ClassName { get; set; }
         public string? BranchName { get; set; }
+        public string? BatchName { get; set; }
+        public string? FeeStructureName { get; set; }
+        public string? DiscountName { get; set; }
         public string? AdmittedStudentCode { get; set; }
         public string? AdmittedStudentAdmissionNumber { get; set; }
+        public string? ExistingStudentAdmissionNumber { get; set; }
+        public string? ExistingStudentCode { get; set; }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using IMS.DAL.Interfaces;
 using IMS.Models.Entities;
 using IMS.Models.ViewModels;
 
@@ -16,6 +17,10 @@ namespace IMS.DAL.Interfaces
         Task<Guid> CreateAsync(Enrollment e);
         Task<bool> UpdateAsync(Enrollment e);
         Task<bool> DeleteAsync(Guid id, Guid tenantId);
+        Task<BatchCapacityInfo?> GetBatchCapacityAsync(Guid batchId, Guid tenantId);
+        Task<(bool Success, string Message)> WithdrawAsync(Guid enrollmentId, Guid tenantId, string reason, Guid performedBy);
+        Task<Guid?> AssignFeeInvoiceForEnrollmentAsync(
+            Guid tenantId, Guid studentId, Guid feeStructureId, AdmissionFeeBreakdownResult breakdown, DateTime invoiceDate, string? notes);
 
         Task<List<StudentEnrollmentHistoryViewModel>> GetEnrollmentHistoryByStudentIdAsync(Guid studentId, Guid tenantId);
         Task<Enrollment?> GetActiveEnrollmentByStudentAsync(Guid studentId, Guid tenantId);

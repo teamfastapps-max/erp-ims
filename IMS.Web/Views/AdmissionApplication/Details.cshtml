@@ -1,21 +1,35 @@
 @model IMS.Models.ViewModels.AdmissionApplicationDetailsViewModel
 @{ ViewData["Title"] = "Application Details - " + Model.AA_ApplicationNumber; }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
             <h4 class="mb-0 fw-bold"><i class="fa-solid fa-file-invoice text-primary me-2"></i>@Model.AA_ApplicationNumber</h4>
             <span class="badge @StatusBadge(Model.AA_Status) fs-6 px-3 py-2 rounded-pill">@Model.AA_Status</span>
+            <span class="badge @(Model.AA_AdmissionType == "Readmission" ? "bg-purple text-white" : "bg-light text-dark border")" style="@(Model.AA_AdmissionType == "Readmission" ? "background:#6f42c1;" : "")">@Model.AA_AdmissionType</span>
+            @if (Model.AA_WaitingListPosition.HasValue && Model.AA_Status == "Waitlisted")
+            {
+                <span class="badge bg-secondary">Waitlist #@Model.AA_WaitingListPosition</span>
+            }
         </div>
         <p class="text-muted small mb-0">Applicant: <strong>@Model.FullName</strong> | Applied for: <strong>@(Model.ClassName ?? Model.CourseName ?? "General")</strong> (@Model.AcademicYearName)</p>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2 flex-wrap">
         <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
             <i class="fa-solid fa-print me-1"></i> Print Form
         </button>
-        <a asp-action="Edit" asp-route-id="@Model.AA_Id" class="btn btn-outline-primary btn-sm">
-            <i class="fa-solid fa-pen me-1"></i> Edit Application
-        </a>
+        @if (Model.AA_Status != "Cancelled" && Model.AA_Status != "Rejected")
+        {
+            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#withdrawModal">
+                <i class="fa-solid fa-ban me-1"></i> Withdraw / Cancel
+            </button>
+        }
+        @if (Model.AA_Status != "Enrolled")
+        {
+            <a asp-action="Edit" asp-route-id="@Model.AA_Id" class="btn btn-outline-primary btn-sm">
+                <i class="fa-solid fa-pen me-1"></i> Edit Application
+            </a>
+        }
         <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
             <i class="fa-solid fa-arrow-left me-1"></i> Back to List
         </a>
@@ -506,6 +520,49 @@
                         </div>
                     </div>
                 </div>
+
+                @if (Model.DocumentVerifications != null && Model.DocumentVerifications.Count > 0)
+                {
+                    <div class="mt-3 pt-3 border-top">
+                        <h6 class="small fw-bold text-dark mb-2"><i class="fa-solid fa-clipboard-check text-primary me-1"></i> Document Verification Checklist</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered bg-white mb-0 small align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Document</th>
+                                        <th>Status</th>
+                                        <th class="text-end">Verify / Manage</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var dv in Model.DocumentVerifications)
+                                    {
+                                        <tr>
+                                            <td class="fw-semibold">@dv.Label</td>
+                                            <td>
+                                                <span class="badge @(dv.Status == "Verified" ? "bg-success" : (dv.Status == "Rejected" ? "bg-danger" : (string.IsNullOrWhiteSpace(dv.Url) ? "bg-light text-muted border" : "bg-warning text-dark")))">
+                                                    @dv.Status
+                                                </span>
+                                            </td>
+                                            <td class="text-end">
+                                                @if (!string.IsNullOrWhiteSpace(dv.Url))
+                                                {
+                                                    <button type="button" class="btn btn-xs btn-outline-success py-0 px-2 btn-doc-verify" data-key="@dv.DocKey" data-status="Verified"><i class="fa-solid fa-check"></i> Verify</button>
+                                                    <button type="button" class="btn btn-xs btn-outline-warning py-0 px-2 btn-doc-verify" data-key="@dv.DocKey" data-status="Rejected"><i class="fa-solid fa-xmark"></i> Reject</button>
+                                                    <button type="button" class="btn btn-xs btn-outline-danger py-0 px-2 btn-doc-delete" data-key="@dv.DocKey"><i class="fa-solid fa-trash"></i></button>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">-</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
             </div>
         </div>
 
@@ -610,6 +667,17 @@
                         <small class="text-muted" style="font-size: 0.75rem;">Itemized fee structure will be emailed to applicant upon approval.</small>
                     </div>
 
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Concession / Discount (Optional)</label>
+                        <select id="review_DiscountId" name="DiscountId" class="form-select form-select-sm">
+                            <option value="">-- None --</option>
+                            @foreach (var opt in Model.DiscountOptions)
+                            {
+                                <!option value="@opt.Value" @(Model.AA_DiscountId?.ToString() == opt.Value ? "selected" : "")>@opt.Text</!option>
+                            }
+                        </select>
+                    </div>
+
                     <!-- Review Fee Structure Preview Box -->
                     <div id="reviewFeePreviewBox" class="mb-3 p-2 bg-light rounded-2 border" style="display: none;">
                         <div class="d-flex justify-content-between align-items-center mb-1">
@@ -711,45 +779,70 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label small fw-bold">Assigned Batch</label>
-                            <select id="enroll_BatchId" name="BatchId" class="form-select"></select>
+                            <select id="enroll_BatchId" name="BatchId" class="form-select" data-selected-value="@(Model.AA_BatchId?.ToString())"></select>
+                            <div id="batchCapacityBadge" class="small mt-1"></div>
                         </div>
                     </div>
 
                     <!-- Section 2: Fee Structure & Payment Collection -->
                     <h6 class="fw-bold text-dark border-bottom pb-1 mb-3 small"><i class="fa-solid fa-file-invoice-dollar text-success me-1"></i> 2. Fee Plan &amp; Payment Collection</h6>
                     <div class="row g-3 mb-3">
-                        <div class="col-md-12">
+                        <div class="col-md-5">
                             <label class="form-label small fw-bold">Fee Structure / Plan</label>
                             <select id="enroll_FeeStructureId" name="FeeStructureId" class="form-select" data-selected-value="@(Model.AA_FeeStructureId?.ToString())"></select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Concession / Scholarship</label>
+                            <select id="enroll_DiscountId" name="DiscountId" class="form-select">
+                                <option value="">-- None --</option>
+                                @foreach (var opt in Model.DiscountOptions)
+                                {
+                                    <!option value="@opt.Value" @(Model.AA_DiscountId?.ToString() == opt.Value ? "selected" : "")>@opt.Text</!option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Installment Plan</label>
+                            <select id="enroll_InstallmentPlan" name="InstallmentPlan" class="form-select">
+                                <!option value="Full" @(Model.AA_InstallmentPlan != "FirstInstallment" && Model.AA_InstallmentPlan != "AdmissionTimeOnly" ? "selected" : "")>Full Payment</!option>
+                                <!option value="FirstInstallment" @(Model.AA_InstallmentPlan == "FirstInstallment" ? "selected" : "")>1st Installment</!option>
+                                <!option value="AdmissionTimeOnly" @(Model.AA_InstallmentPlan == "AdmissionTimeOnly" ? "selected" : "")>Admission Heads Only</!option>
+                            </select>
                         </div>
                     </div>
 
                     <!-- Dynamic Fee Structure Breakdown in Enroll Modal -->
                     <div id="enrollFeeBreakdownBox" class="p-3 bg-light rounded-3 border mb-3" style="display: none;">
                         <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="fw-bold small text-dark"><i class="fa-solid fa-list-check text-primary me-1"></i> Itemized Fee Breakdown</span>
-                            <span class="badge bg-success fs-6" id="enrollFeeTotalBadge">Total: $0.00</span>
+                            <span class="fw-bold small text-dark"><i class="fa-solid fa-list-check text-primary me-1"></i> Fee Master Breakdown (with Tax &amp; Concession)</span>
+                            <span class="badge bg-success fs-6" id="enrollFeeTotalBadge">Payable Now: ₹0.00</span>
                         </div>
                         <div id="enrollFeeItemsTableContainer"></div>
                     </div>
 
                     <!-- Record Payment Checkbox & Fields -->
                     <div class="card border bg-light-subtle rounded-3 p-3 mb-3">
-                        <div class="form-check form-switch mb-3">
-                            <input class="form-check-input" type="checkbox" role="switch" id="enroll_RecordPayment" name="RecordPayment" value="true" checked>
-                            <label class="form-check-label fw-bold text-dark small" for="enroll_RecordPayment">
-                                Record Initial Fee Payment &amp; Issue Receipt Now
-                            </label>
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="enroll_RecordPayment" name="RecordPayment" value="true" checked>
+                                <label class="form-check-label fw-bold text-dark small" for="enroll_RecordPayment">
+                                    Record Initial Fee Payment &amp; Issue Receipt Now
+                                </label>
+                            </div>
+                            <button type="button" id="btnGatewayPaySim" class="btn btn-sm btn-outline-primary">
+                                <i class="fa-solid fa-credit-card me-1"></i> Pay via Online Gateway
+                            </button>
                         </div>
+                        <input type="hidden" name="GatewayOrderId" id="enroll_GatewayOrderId" value="" />
 
                         <div id="enrollPaymentFields" class="row g-3">
                             <input type="hidden" name="TotalFeeAmount" id="enroll_TotalFeeAmount" value="@Model.TotalFeeAmount" />
                             <div class="col-md-4">
                                 <label class="form-label small fw-bold">Payment Method</label>
-                                <select name="PaymentMethod" class="form-select form-select-sm">
+                                <select id="enroll_PaymentMethod" name="PaymentMethod" class="form-select form-select-sm">
                                     <option value="Cash" selected>Cash</option>
-                                    <option value="Bank Transfer">Bank Transfer / NEFT</option>
                                     <option value="UPI">UPI / QR Code</option>
+                                    <option value="Bank Transfer">Bank Transfer / NEFT</option>
                                     <option value="Online">Online Gateway / Card</option>
                                     <option value="Cheque">Cheque / Demand Draft</option>
                                     <option value="POS">POS / Card Terminal</option>
@@ -757,19 +850,36 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label small fw-bold">Paid Amount <span class="text-danger">*</span></label>
-                                <input type="number" step="0.01" min="0" name="PaidAmount" id="enroll_PaidAmount" class="form-control form-control-sm fw-bold text-success" value="@Model.TotalFeeAmount" />
+                                <input type="number" step="0.01" min="0" name="PaidAmount" id="enroll_PaidAmount" class="form-control form-control-sm fw-bold text-success" value="@Model.AdmissionPayableAmount" />
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label small fw-bold">Receipt Number</label>
-                                <input type="text" name="ReceiptNumber" class="form-control form-control-sm" value="REC-@DateTime.UtcNow.ToString("yy")-@(new Random().Next(1000, 9999))" />
+                                <label class="form-label small fw-bold">Transaction / Ref #</label>
+                                <input type="text" name="TransactionReference" id="enroll_TxnRef" class="form-control form-control-sm" placeholder="Required for UPI/Online/Bank" />
                             </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-bold">Transaction / Reference # (Optional)</label>
-                                <input type="text" name="TransactionReference" class="form-control form-control-sm" placeholder="e.g. TXN-998273" />
+                            <div class="col-md-12 row g-2 mt-1" id="enrollChequeRow" style="display:none;">
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold">Cheque / DD # <span class="text-danger">*</span></label>
+                                    <input type="text" name="ChequeNumber" id="enroll_ChequeNo" class="form-control form-control-sm" placeholder="Cheque No." />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold">Bank Name <span class="text-danger">*</span></label>
+                                    <input type="text" name="BankName" id="enroll_BankName" class="form-control form-control-sm" placeholder="Issuing Bank" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold">Cheque Date <span class="text-danger">*</span></label>
+                                    <input type="date" name="ChequeDate" id="enroll_ChequeDate" class="form-control form-control-sm" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                                </div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-bold">Payment Remarks / Counter Note</label>
                                 <input type="text" name="PaymentRemarks" class="form-control form-control-sm" placeholder="e.g. Admission confirmation counter fee" />
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check mt-3">
+                                    <input class="form-check-input" type="checkbox" id="enroll_AllowFeeOverride" name="AllowFeeOverride" value="true" />
+                                    <label class="form-check-label small fw-bold" for="enroll_AllowFeeOverride">Allow Partial/Deferred Fee Override</label>
+                                </div>
+                                <input type="text" name="FeeOverrideReason" class="form-control form-control-sm mt-1" placeholder="Override audit reason (if unpaid/partial)..." />
                             </div>
                         </div>
                     </div>
@@ -861,6 +971,36 @@
     </div>
 </div>
 
+<!-- Withdraw / Cancel Modal -->
+<div class="modal fade" id="withdrawModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-ban me-2"></i>Withdraw / Cancel Admission</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="withdrawForm">
+                <div class="modal-body p-4">
+                    <input type="hidden" name="id" value="@Model.AA_Id" />
+                    <div class="alert alert-warning small">Withdrawing releases any reserved batch seat, marks linked enrollments Withdrawn, and cancels unpaid admission invoices.</div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Reason for Withdrawal <span class="text-danger">*</span></label>
+                        <textarea name="reason" class="form-control" rows="3" required placeholder="e.g. Parent relocation / opted out..."></textarea>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="withdrawIssueRefund" name="issueRefund" value="true" />
+                        <label class="form-check-label small fw-bold" for="withdrawIssueRefund">Issue Refund &amp; Reverse Paid Admission Receipts</label>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-danger fw-bold px-4" id="btnConfirmWithdraw">Confirm Withdrawal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @Html.AntiForgeryToken()
 
 @functions { 
@@ -875,11 +1015,13 @@
         return clean.EndsWith(".pdf");
     }
     string StatusBadge(string s) => s switch { 
+        "Draft" => "bg-light text-secondary border",
         "Submitted" => "bg-info text-dark", 
         "UnderReview" => "bg-warning text-dark", 
         "Approved" => "bg-success text-white", 
         "Enrolled" => "bg-primary text-white",
         "Rejected" => "bg-danger text-white", 
+        "Cancelled" => "bg-dark text-white",
         "Waitlisted" => "bg-secondary text-white", 
         _ => "bg-light text-dark" 
     }; 
@@ -911,84 +1053,108 @@ function openDocPreview(url, title, type) {
 
 function openUploadModal(docType, docTitle) {
     $("#uploadDocType").val(docType);
-    $("#uploadDocModalLabel").html('<i class="fa-solid fa-cloud-arrow-up me-2"></i>Upload ' + docTitle);
+    $("#uploadDocModalLabel").html('<i class="fa-solid fa-cloud-arrow-up me-2"></i>Upload ' + $('<div>').text(docTitle).html());
     $("#uploadDocPrompt").text('Select ' + docTitle + ' to Upload');
     $("#uploadDocFileInput").val('');
     $("#uploadModalPreviewArea").hide();
     $("#uploadModalImgPreview").hide().attr("src", "");
     $("#uploadModalFilePreview").hide();
-    
-    if (docType === "photo") {
-        $("#uploadDocFileInput").attr("accept", "image/*");
-    } else {
-        $("#uploadDocFileInput").attr("accept", ".jpg,.jpeg,.png,.webp,.avif,.pdf");
-    }
-
+    $("#uploadDocFileInput").attr("accept", docType === "photo" ? "image/*" : ".jpg,.jpeg,.png,.webp,.avif,.pdf");
     var modal = new bootstrap.Modal(document.getElementById("uploadDocModal"));
     modal.show();
 }
 
 $(function () {
     Dropdown.load({ element: '#review_AA_Status', entityType: 'AdmissionReviewDecision', defaultText: '-- Select Decision --', includeDefault: false, selectedValue: $('#review_AA_Status').data('selected-value') });
-    Dropdown.load({ 
-        element: '#review_AA_FeeStructureId', 
-        entityType: 'FeeStructure', 
-        defaultText: '-- Select Fee Plan --', 
-        includeDefault: true, 
+    Dropdown.load({
+        element: '#review_AA_FeeStructureId',
+        entityType: 'FeeStructure',
+        defaultText: '-- Select Fee Plan --',
+        includeDefault: true,
         selectedValue: $('#review_AA_FeeStructureId').data('selected-value'),
-        onSuccess: function() {
+        onSuccess: function () {
             var val = $('#review_AA_FeeStructureId').val();
             if (val) loadReviewFeePreview(val);
         }
     });
-    
-    // Enroll Modal Dropdowns
+
     Dropdown.load({ element: '#enroll_ClassId', entityType: 'Class', defaultText: '-- Select Class --', includeDefault: true, selectedValue: $('#enroll_ClassId').data('selected-value') });
     Dropdown.load({ element: '#enroll_SectionId', entityType: 'Section', defaultText: '-- Select Section --', includeDefault: true });
-    Dropdown.load({ element: '#enroll_BatchId', entityType: 'Batch', defaultText: '-- Select Batch --', includeDefault: true });
-    Dropdown.load({ 
-        element: '#enroll_FeeStructureId', 
-        entityType: 'FeeStructure', 
-        defaultText: '-- Select Fee Plan --', 
-        includeDefault: true, 
+    Dropdown.load({
+        element: '#enroll_BatchId',
+        entityType: 'Batch',
+        defaultText: '-- Select Batch --',
+        includeDefault: true,
+        selectedValue: $('#enroll_BatchId').data('selected-value'),
+        onSuccess: function () {
+            var b = $('#enroll_BatchId').val();
+            if (b) checkBatchCapacity(b);
+        }
+    });
+    Dropdown.load({
+        element: '#enroll_FeeStructureId',
+        entityType: 'FeeStructure',
+        defaultText: '-- Select Fee Plan --',
+        includeDefault: true,
         selectedValue: $('#enroll_FeeStructureId').data('selected-value'),
-        onSuccess: function() {
-            var val = $('#enroll_FeeStructureId').val();
-            if (val) loadEnrollFeeBreakdown(val);
+        onSuccess: function () {
+            loadEnrollFeeBreakdown();
         }
     });
 
-    // Fee structure change handlers
-    $('#review_AA_FeeStructureId').on('change', function () {
-        loadReviewFeePreview($(this).val());
+    $('#review_AA_FeeStructureId, #review_DiscountId').on('change', function () {
+        loadReviewFeePreview($('#review_AA_FeeStructureId').val());
     });
 
-    $('#enroll_FeeStructureId').on('change', function () {
-        loadEnrollFeeBreakdown($(this).val());
+    $('#enroll_FeeStructureId, #enroll_DiscountId, #enroll_InstallmentPlan').on('change', function () {
+        loadEnrollFeeBreakdown();
+    });
+
+    $('#enroll_BatchId').on('change', function () {
+        checkBatchCapacity($(this).val());
+    });
+
+    $('#enroll_PaymentMethod').on('change', function () {
+        var m = ($(this).val() || '').toLowerCase();
+        $('#enrollChequeRow').toggle(m.indexOf('cheque') >= 0 || m.indexOf('dd') >= 0);
     });
 
     $('#enroll_RecordPayment').on('change', function () {
-        if ($(this).is(':checked')) {
-            $('#enrollPaymentFields').slideDown(200);
-        } else {
-            $('#enrollPaymentFields').slideUp(200);
-        }
+        $('#enrollPaymentFields').toggle($(this).is(':checked'));
     });
 
+    function checkBatchCapacity(batchId) {
+        if (!batchId) { $('#batchCapacityBadge').empty(); return; }
+        $.get('/AdmissionApplication/GetBatchCapacity', { batchId: batchId }, function (res) {
+            if (res && res.success && res.data) {
+                var c = res.data;
+                if (c.capacity == null) {
+                    $('#batchCapacityBadge').html('<span class="badge bg-info-subtle text-dark">Enrolled: ' + c.enrolledCount + ' (Unlimited)</span>');
+                } else if (c.isFull) {
+                    $('#batchCapacityBadge').html('<span class="badge bg-danger">FULL: ' + c.enrolledCount + '/' + c.capacity + ' seats</span>');
+                } else {
+                    $('#batchCapacityBadge').html('<span class="badge bg-success-subtle text-success border">Available: ' + c.availableSeats + ' / ' + c.capacity + ' seats</span>');
+                }
+            }
+        });
+    }
+
     function loadReviewFeePreview(feeStructureId) {
-        if (!feeStructureId) {
-            $('#reviewFeePreviewBox').slideUp(150);
-            return;
-        }
-        $.get('/AdmissionApplication/GetFeeStructureItems', { feeStructureId: feeStructureId }, function (r) {
-            if (r.success && r.items && r.items.length > 0) {
+        if (!feeStructureId) { $('#reviewFeePreviewBox').slideUp(150); return; }
+        $.get('/AdmissionApplication/CalculateFee', {
+            applicationId: '@Model.AA_Id',
+            feeStructureId: feeStructureId,
+            discountId: $('#review_DiscountId').val() || ''
+        }, function (r) {
+            var bd = r && r.data;
+            if (r.success && bd && bd.lines && bd.lines.length > 0) {
                 var html = '<ul class="list-unstyled mb-0">';
-                $.each(r.items, function (i, item) {
-                    html += '<li class="d-flex justify-content-between py-1 border-bottom border-light"><span>' + (item.feeHeadName || 'Fee') + ' <small class="text-muted">(' + item.frequency + ')</small></span><span class="fw-semibold">' + item.amount.toFixed(2) + '</span></li>';
+                $.each(bd.lines, function (_, item) {
+                    html += '<li class="d-flex justify-content-between py-1 border-bottom border-light"><span>' + $('<div>').text(item.feeHeadName).html() + '</span><span class="fw-semibold">₹' + Number(item.netAmount).toFixed(2) + '</span></li>';
                 });
                 html += '</ul>';
                 $('#reviewFeeItemsList').html(html);
-                $('#reviewFeeTotalAmount').text('Total: ' + (r.total ? r.total.toFixed(2) : '0.00'));
+                $('#reviewFeeTotalAmount').text('Net: ₹' + Number(bd.netTotalAmount).toFixed(2));
                 $('#reviewFeePreviewBox').slideDown(200);
             } else {
                 $('#reviewFeePreviewBox').slideUp(150);
@@ -996,23 +1162,30 @@ $(function () {
         });
     }
 
-    function loadEnrollFeeBreakdown(feeStructureId) {
-        if (!feeStructureId) {
-            $('#enrollFeeBreakdownBox').slideUp(150);
-            $('#enroll_TotalFeeAmount').val(0);
-            return;
-        }
-        $.get('/AdmissionApplication/GetFeeStructureItems', { feeStructureId: feeStructureId }, function (r) {
-            if (r.success && r.items && r.items.length > 0) {
-                var html = '<table class="table table-sm table-bordered bg-white mb-0 small"><thead class="table-light"><tr><th>Fee Head</th><th>Frequency</th><th class="text-end">Amount</th></tr></thead><tbody>';
-                $.each(r.items, function (i, item) {
-                    html += '<tr><td>' + (item.feeHeadName || 'Fee') + '</td><td><span class="badge bg-light text-dark border">' + item.frequency + '</span></td><td class="text-end fw-semibold">' + item.amount.toFixed(2) + '</td></tr>';
+    function loadEnrollFeeBreakdown() {
+        var fsId = $('#enroll_FeeStructureId').val();
+        var discId = $('#enroll_DiscountId').val();
+        var plan = $('#enroll_InstallmentPlan').val() || 'Full';
+        $.get('/AdmissionApplication/CalculateFee', {
+            applicationId: '@Model.AA_Id',
+            feeStructureId: fsId || '',
+            discountId: discId || '',
+            installmentPlan: plan
+        }, function (r) {
+            var bd = r && r.data;
+            if (r.success && bd && bd.lines) {
+                var html = '<table class="table table-sm table-bordered bg-white mb-0 small"><thead class="table-light"><tr><th>Fee Head</th><th class="text-end">Gross</th><th class="text-end">Disc.</th><th class="text-end">Tax</th><th class="text-end">Net</th></tr></thead><tbody>';
+                $.each(bd.lines, function (_, item) {
+                    html += '<tr><td>' + $('<div>').text(item.feeHeadName).html() + '</td><td class="text-end">₹' + Number(item.grossAmount).toFixed(2) + '</td><td class="text-end text-danger">-₹' + Number(item.discountAmount).toFixed(2) + '</td><td class="text-end">₹' + Number(item.taxAmount).toFixed(2) + '</td><td class="text-end fw-semibold">₹' + Number(item.netAmount).toFixed(2) + '</td></tr>';
                 });
-                html += '</tbody><tfoot class="table-light fw-bold"><tr><td colspan="2" class="text-end">Total Payable:</td><td class="text-end text-success">' + (r.total ? r.total.toFixed(2) : '0.00') + '</td></tr></tfoot></table>';
+                if (bd.lateFeeAmount > 0) {
+                    html += '<tr><td>Late Fee</td><td colspan="3"></td><td class="text-end text-danger fw-semibold">₹' + Number(bd.lateFeeAmount).toFixed(2) + '</td></tr>';
+                }
+                html += '</tbody><tfoot class="table-light fw-bold"><tr><td colspan="4" class="text-end">Total Net Fee / Payable at Admission:</td><td class="text-end text-success">₹' + Number(bd.netTotalAmount).toFixed(2) + ' / ₹' + Number(bd.admissionTimePayable).toFixed(2) + '</td></tr></tfoot></table>';
                 $('#enrollFeeItemsTableContainer').html(html);
-                $('#enrollFeeTotalBadge').text('Total: ' + (r.total ? r.total.toFixed(2) : '0.00'));
-                $('#enroll_TotalFeeAmount').val(r.total || 0);
-                $('#enroll_PaidAmount').val(r.total || 0);
+                $('#enrollFeeTotalBadge').text('Payable Now: ₹' + Number(bd.admissionTimePayable).toFixed(2));
+                $('#enroll_TotalFeeAmount').val(bd.netTotalAmount || 0);
+                $('#enroll_PaidAmount').val(bd.admissionTimePayable || 0);
                 $('#enrollFeeBreakdownBox').slideDown(200);
             } else {
                 $('#enrollFeeBreakdownBox').slideUp(150);
@@ -1020,14 +1193,92 @@ $(function () {
         });
     }
 
-    // File input preview inside Upload Modal
-    $("#uploadDocFileInput").on("change", function () {
-        var file = this.files && this.files[0];
-        if (!file) {
-            $("#uploadModalPreviewArea").hide();
+    // Online Payment Gateway Checkout + Verified Callback Simulation
+    $('#btnGatewayPaySim').on('click', function () {
+        var amount = parseFloat($('#enroll_PaidAmount').val() || '0');
+        if (isNaN(amount) || amount <= 0) {
+            IMSAlert.warning("Payable amount must be greater than zero for gateway checkout.");
             return;
         }
+        var token = $("input[name='__RequestVerificationToken']").val();
+        var idemKey = "ADM-@Model.AA_Id-" + Math.floor(Date.now() / 60000);
+        $.ajax({
+            url: '/AdmissionApplication/CreateGatewayCheckout',
+            type: 'POST',
+            contentType: 'application/json',
+            headers: { 'RequestVerificationToken': token },
+            data: JSON.stringify({
+                applicationId: '@Model.AA_Id',
+                feeStructureId: $('#enroll_FeeStructureId').val() || null,
+                discountId: $('#enroll_DiscountId').val() || null,
+                installmentPlan: $('#enroll_InstallmentPlan').val() || 'Full',
+                amount: amount,
+                idempotencyKey: idemKey
+            }),
+            success: function (res) {
+                if (!res || !res.success || !res.data) { IMSAlert.handleResponse(res); return; }
+                var ord = res.data;
+                IMSAlert.confirm('Simulate Online Payment of ₹' + Number(ord.amount).toFixed(2) + ' for Order #' + ord.orderNumber + '?',
+                    { title: 'Online Payment Gateway', confirmText: 'Authorize Payment', type: 'warning' },
+                    function () {
+                        $.ajax({
+                            url: '/AdmissionApplication/GatewayCallback',
+                            type: 'POST',
+                            contentType: 'application/json',
+                            headers: { 'RequestVerificationToken': token },
+                            data: JSON.stringify({
+                                orderNumber: ord.orderNumber,
+                                amount: ord.amount,
+                                status: 'paid',
+                                gatewayTransactionId: 'GW-' + Date.now(),
+                                signature: ord.paidSignatureSample
+                            }),
+                            success: function (cbRes) {
+                                if (IMSAlert.handleResponse(cbRes, "Online payment confirmed!")) {
+                                    $('#enroll_GatewayOrderId').val(cbRes.id);
+                                    $('#enroll_PaymentMethod').val('Online').trigger('change');
+                                    $('#enroll_TxnRef').val(cbRes.data.gatewayTransactionId);
+                                }
+                            },
+                            error: function (xhr) { IMSAlert.handleAjaxError(xhr); }
+                        });
+                    });
+            },
+            error: function (xhr) { IMSAlert.handleAjaxError(xhr); }
+        });
+    });
 
+    // Document Checklist Verify / Reject / Delete
+    $(document).on('click', '.btn-doc-verify', function () {
+        var key = $(this).data('key');
+        var status = $(this).data('status');
+        $.post('/AdmissionApplication/VerifyDocument', {
+            id: '@Model.AA_Id', docKey: key, status: status,
+            __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val()
+        }, function (r) {
+            if (IMSAlert.handleResponse(r, "Document verification updated.")) {
+                setTimeout(function () { location.reload(); }, 500);
+            }
+        }).fail(function (xhr) { IMSAlert.handleAjaxError(xhr); });
+    });
+
+    $(document).on('click', '.btn-doc-delete', function () {
+        var key = $(this).data('key');
+        IMSAlert.confirm('Remove this uploaded document?', { title: 'Delete Document', confirmText: 'Remove' }, function () {
+            $.post('/AdmissionApplication/DeleteAttachment', {
+                id: '@Model.AA_Id', docType: key,
+                __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val()
+            }, function (r) {
+                if (IMSAlert.handleResponse(r, "Document removed.")) {
+                    setTimeout(function () { location.reload(); }, 500);
+                }
+            }).fail(function (xhr) { IMSAlert.handleAjaxError(xhr); });
+        });
+    });
+
+    $("#uploadDocFileInput").on("change", function () {
+        var file = this.files && this.files[0];
+        if (!file) { $("#uploadModalPreviewArea").hide(); return; }
         $("#uploadModalPreviewArea").show();
         if (file.type && file.type.startsWith("image/")) {
             var reader = new FileReader();
@@ -1043,11 +1294,9 @@ $(function () {
         }
     });
 
-    // Upload Document Form Submit
     $("#uploadDocForm").on("submit", function (e) {
         e.preventDefault();
-        var form = this;
-        var formData = new FormData(form);
+        var formData = new FormData(this);
         var $btn = $("#btnConfirmUpload");
         $btn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-1"></span> Uploading...');
 
@@ -1057,25 +1306,16 @@ $(function () {
             data: formData,
             processData: false,
             contentType: false,
-            headers: {
-                "RequestVerificationToken": $("input[name='__RequestVerificationToken']").val()
-            },
+            headers: { "RequestVerificationToken": $("input[name='__RequestVerificationToken']").val() },
             success: function (r) {
-                if (r.success) {
-                    if (window.toastr) toastr.success(r.message || "Document uploaded successfully!");
-                    else alert(r.message || "Document uploaded successfully!");
+                if (IMSAlert.handleResponse(r, "Document uploaded successfully!")) {
                     setTimeout(function () { location.reload(); }, 600);
                 } else {
-                    if (window.toastr) toastr.error(r.message || "Upload failed.");
-                    else alert(r.message || "Upload failed.");
                     $btn.prop("disabled", false).html('<i class="fa-solid fa-upload me-1"></i> Upload File');
                 }
             },
             error: function (xhr) {
-                var resp = xhr.responseJSON;
-                var msg = (resp && resp.message) ? resp.message : "Upload request failed.";
-                if (window.toastr) toastr.error(msg);
-                else alert(msg);
+                IMSAlert.handleAjaxError(xhr);
                 $btn.prop("disabled", false).html('<i class="fa-solid fa-upload me-1"></i> Upload File');
             }
         });
@@ -1085,22 +1325,20 @@ $(function () {
         e.preventDefault();
         var $form = $(this), $btn = $form.find("button[type='submit']");
         $btn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-1"></span> Updating...');
-        $.ajax({ 
-            url: "/AdmissionApplication/Review", 
-            type: "POST", 
+        $.ajax({
+            url: "/AdmissionApplication/Review",
+            type: "POST",
             data: $form.serialize() + "&__RequestVerificationToken=" + $("input[name='__RequestVerificationToken']").val(),
-            success: function (r) { 
-                if (r.success) { 
-                    if (window.toastr) toastr.success(r.message); 
-                    setTimeout(function(){ location.reload(); }, 800); 
-                } else { 
-                    if (window.toastr) toastr.error(r.message); 
-                    $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Review Decision & Notify'); 
-                } 
+            success: function (r) {
+                if (IMSAlert.handleResponse(r, "Review decision saved.")) {
+                    setTimeout(function () { location.reload(); }, 800);
+                } else {
+                    $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Review Decision & Notify');
+                }
             },
-            error: function () { 
-                if (window.toastr) toastr.error("Review update failed."); 
-                $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Review Decision & Notify'); 
+            error: function (xhr) {
+                IMSAlert.handleAjaxError(xhr);
+                $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Review Decision & Notify');
             }
         });
     });
@@ -1114,17 +1352,40 @@ $(function () {
             type: "POST",
             data: $form.serialize() + "&__RequestVerificationToken=" + $("input[name='__RequestVerificationToken']").val(),
             success: function (r) {
-                if (r.success) {
-                    if (window.toastr) toastr.success(r.message); 
-                    setTimeout(function () { location.reload(); }, 900);
+                if (IMSAlert.handleResponse(r, "Enrolled successfully!")) {
+                    if (r.data && r.data.paymentId) {
+                        window.open('/Fees/Receipt/' + r.data.paymentId, '_blank');
+                    }
+                    setTimeout(function () { location.reload(); }, 1000);
                 } else {
-                    if (window.toastr) toastr.error(r.message); 
                     $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Confirm Admission & Complete Enrolment');
                 }
             },
-            error: function () {
-                if (window.toastr) toastr.error("Enrollment failed. Please try again.");
+            error: function (xhr) {
+                IMSAlert.handleAjaxError(xhr);
                 $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Confirm Admission & Complete Enrolment');
+            }
+        });
+    });
+
+    $("#withdrawForm").on("submit", function (e) {
+        e.preventDefault();
+        var $form = $(this), $btn = $("#btnConfirmWithdraw");
+        $btn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-1"></span> Processing...');
+        $.ajax({
+            url: "/AdmissionApplication/Withdraw",
+            type: "POST",
+            data: $form.serialize() + "&__RequestVerificationToken=" + $("input[name='__RequestVerificationToken']").val(),
+            success: function (r) {
+                if (IMSAlert.handleResponse(r, "Admission withdrawn.")) {
+                    setTimeout(function () { location.reload(); }, 800);
+                } else {
+                    $btn.prop("disabled", false).text("Confirm Withdrawal");
+                }
+            },
+            error: function (xhr) {
+                IMSAlert.handleAjaxError(xhr);
+                $btn.prop("disabled", false).text("Confirm Withdrawal");
             }
         });
     });

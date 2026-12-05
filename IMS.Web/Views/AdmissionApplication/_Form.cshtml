@@ -1,6 +1,31 @@
 @model IMS.Models.ViewModels.AdmissionApplicationFormViewModel
 
 @if (Model.AA_Id.HasValue) { @Html.HiddenFor(m => m.AA_Id) }
+@Html.HiddenFor(m => m.AA_ExistingStudentId)
+
+@if (Model.AA_AdmissionType == "Readmission")
+{
+    <div class="alert alert-primary border-0 shadow-sm rounded-3 mb-3 d-flex align-items-center justify-content-between">
+        <div>
+            <i class="fa-solid fa-rotate-left me-2"></i>
+            <strong>Readmission Mode:</strong> Reusing existing Student Profile without creating duplicate records.
+            @if (Model.ExistingStudentPendingDues > 0)
+            {
+                <span class="badge bg-danger ms-2">Pending Dues: ₹@Model.ExistingStudentPendingDues.ToString("N2")</span>
+            }
+        </div>
+        @if (Model.ExistingStudentPendingDues > 0)
+        {
+            <div class="d-flex align-items-center gap-2">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="OverridePendingDues" name="OverridePendingDues" value="true" @(Model.OverridePendingDues ? "checked" : "") />
+                    <label class="form-check-label small fw-bold" for="OverridePendingDues">Admin Dues Override</label>
+                </div>
+                <input type="text" name="DuesOverrideReason" class="form-control form-control-sm" style="width:220px;" placeholder="Audit override reason..." value="@Model.DuesOverrideReason" />
+            </div>
+        }
+    </div>
+}
 
 <!-- Section 1: Academic & Campus Preferences -->
 <div class="card border-0 shadow-sm rounded-3 mb-4">
@@ -10,6 +35,13 @@
     </div>
     <div class="card-body p-3">
         <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label small fw-bold">Admission Type <span class="text-danger">*</span></label>
+                <select id="AA_AdmissionType" name="AA_AdmissionType" class="form-select">
+                    <!option value="New Admission" @(Model.AA_AdmissionType != "Readmission" ? "selected" : "")>New Admission</!option>
+                    <!option value="Readmission" @(Model.AA_AdmissionType == "Readmission" ? "selected" : "")>Readmission</!option>
+                </select>
+            </div>
             <div class="col-md-3">
                 <label class="form-label small fw-bold">Branch / Campus <span class="text-danger">*</span></label>
                 <select id="AA_BranchId" name="AA_BranchId" class="form-select" data-selected-value="@(Model.AA_BranchId?.ToString())" required></select>
@@ -23,30 +55,61 @@
             <div class="col-md-3">
                 <label class="form-label small fw-bold">Applying For Class / Grade</label>
                 <select id="AA_ClassId" name="AA_ClassId" class="form-select" data-selected-value="@(Model.AA_ClassId?.ToString())"></select>
-                <small class="text-muted d-block" style="font-size: 0.75rem;">Standard / Cohort (e.g. Class 1-12)</small>
                 <span asp-validation-for="AA_ClassId" class="text-danger small d-block"></span>
             </div>
             <div class="col-md-3">
-                <label class="form-label small fw-bold">Course / Stream</label>
+                <label class="form-label small fw-bold">Course / Program</label>
                 <select id="AA_CourseId" name="AA_CourseId" class="form-select" data-selected-value="@(Model.AA_CourseId?.ToString())"></select>
-                <small class="text-muted d-block" style="font-size: 0.75rem;">Specialization (e.g. Science / Commerce)</small>
                 <span asp-validation-for="AA_CourseId" class="text-danger small d-block"></span>
             </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold">Preferred Section</label>
+                <select id="AA_SectionId" name="AA_SectionId" class="form-select" data-selected-value="@(Model.AA_SectionId?.ToString())"></select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold">Preferred Batch</label>
+                <select id="AA_BatchId" name="AA_BatchId" class="form-select" data-selected-value="@(Model.AA_BatchId?.ToString())"></select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold">Medium &amp; Stream</label>
+                <div class="input-group">
+                    <select name="AA_Medium" class="form-select">
+                        <option value="">-- Medium --</option>
+                        <!option value="English" @(Model.AA_Medium == "English" ? "selected" : "")>English</!option>
+                        <!option value="Bengali" @(Model.AA_Medium == "Bengali" ? "selected" : "")>Bengali</!option>
+                        <!option value="Hindi" @(Model.AA_Medium == "Hindi" ? "selected" : "")>Hindi</!option>
+                    </select>
+                    <select name="AA_Stream" class="form-select">
+                        <option value="">-- Stream --</option>
+                        <!option value="General" @(Model.AA_Stream == "General" ? "selected" : "")>General</!option>
+                        <!option value="Science" @(Model.AA_Stream == "Science" ? "selected" : "")>Science</!option>
+                        <!option value="Commerce" @(Model.AA_Stream == "Commerce" ? "selected" : "")>Commerce</!option>
+                        <!option value="Humanities" @(Model.AA_Stream == "Humanities" ? "selected" : "")>Arts</!option>
+                    </select>
+                </div>
+            </div>
             <div class="col-md-4">
-                <label class="form-label small fw-bold">Fee Structure / Plan</label>
+                <label class="form-label small fw-bold">Fee Structure / Plan (Calculated strictly from Master)</label>
                 <select id="AA_FeeStructureId" name="AA_FeeStructureId" class="form-select" data-selected-value="@(Model.AA_FeeStructureId?.ToString())"></select>
                 <span asp-validation-for="AA_FeeStructureId" class="text-danger small d-block"></span>
             </div>
             <div class="col-md-4">
-                <label class="form-label small fw-bold">Application Number</label>
-                @Html.TextBoxFor(m => m.AA_ApplicationNumber, new { @class = "form-control", placeholder = "Auto-generated (e.g. APP-26-0001) if blank" })
-                <small class="text-muted">Leave blank for automatic numbering sequence.</small>
-                <span asp-validation-for="AA_ApplicationNumber" class="text-danger small d-block"></span>
+                <label class="form-label small fw-bold">Concession / Scholarship</label>
+                <select id="AA_DiscountId" name="AA_DiscountId" class="form-select">
+                    <option value="">-- None --</option>
+                    @foreach (var opt in Model.DiscountOptions)
+                    {
+                        <!option value="@opt.Value" @(opt.Selected ? "selected" : "")>@opt.Text</!option>
+                    }
+                </select>
             </div>
-            <div class="col-md-4">
-                <label class="form-label small fw-bold">Application Status</label>
+            <div class="col-md-2">
+                <label class="form-label small fw-bold">Application #</label>
+                @Html.TextBoxFor(m => m.AA_ApplicationNumber, new { @class = "form-control", placeholder = "Auto (APP-...)" })
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-bold">Status</label>
                 <select id="AA_Status" name="AA_Status" class="form-select" data-selected-value="@(Model.AA_Status)"></select>
-                <span asp-validation-for="AA_Status" class="text-danger small d-block"></span>
             </div>
         </div>
     </div>
@@ -278,6 +341,32 @@
                 @Html.TextBoxFor(m => m.AA_EmergencyContactPhone, new { @class = "form-control", placeholder = "Emergency contact phone number" })
                 <span asp-validation-for="AA_EmergencyContactPhone" class="text-danger small d-block"></span>
             </div>
+            <div class="col-12 border-top pt-2 mt-2">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="AA_SameAsCurrentAddress" name="AA_SameAsCurrentAddress" value="true" @(Model.AA_SameAsCurrentAddress ? "checked" : "") onchange="$('#permAddressFields').toggle(!this.checked)" />
+                    <label class="form-check-label small fw-bold" for="AA_SameAsCurrentAddress">Permanent Address is Same as Current Address</label>
+                </div>
+            </div>
+            <div id="permAddressFields" class="col-12" style="@(Model.AA_SameAsCurrentAddress ? "display:none;" : "")">
+                <div class="row g-2 bg-light p-2 rounded border">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Permanent Address Line 1</label>
+                        @Html.TextBoxFor(m => m.AA_PermAddressLine1, new { @class = "form-control form-control-sm", placeholder = "Permanent Street / House" })
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold">City</label>
+                        @Html.TextBoxFor(m => m.AA_PermCity, new { @class = "form-control form-control-sm", placeholder = "City" })
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold">State</label>
+                        @Html.TextBoxFor(m => m.AA_PermState, new { @class = "form-control form-control-sm", placeholder = "State" })
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold">PIN Code</label>
+                        @Html.TextBoxFor(m => m.AA_PermPostalCode, new { @class = "form-control form-control-sm", placeholder = "6-digit PIN" })
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -413,8 +502,11 @@
     <a asp-controller="AdmissionApplication" asp-action="Index" class="btn btn-outline-secondary px-4">
         <i class="fa-solid fa-arrow-left me-1"></i> Cancel
     </a>
-    <button type="submit" class="btn btn-primary px-4 shadow-sm">
-        <i class="fa-solid fa-check me-1"></i> Save Application
+    <button type="button" id="btnSaveDraft" class="btn btn-outline-primary px-4">
+        <i class="fa-regular fa-floppy-disk me-1"></i> Save as Draft
+    </button>
+    <button type="submit" id="btnSaveApplication" class="btn btn-primary px-4 shadow-sm">
+        <i class="fa-solid fa-check me-1"></i> Save &amp; Submit Application
     </button>
 </div>
 

@@ -61,8 +61,8 @@ $(function(){
         var $form = $(this), $btn = $form.find("button[type='submit']");
         $btn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-1"></span> Saving...');
         $.ajax({ url: $form.attr("action"), type: "POST", data: $form.serialize(),
-            success: function(r){ if(r.success){ if(window.toastr) toastr.success(r.message); setTimeout(function(){window.location.href="/Fees/Payments";},700); } else { if(window.toastr) toastr.error(r.message); $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Payment'); } },
-            error: function(){ if(window.toastr) toastr.error("Request failed."); $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Payment'); }
+            success: function(r){ if(IMSAlert.handleResponse(r, "Payment recorded.")){ setTimeout(function(){window.location.href="/Fees/Payments";},700); } else { $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Payment'); } },
+            error: function(xhr){ IMSAlert.handleAjaxError(xhr); $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Payment'); }
         });
     });
 

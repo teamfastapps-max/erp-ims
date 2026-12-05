@@ -1,130 +1,111 @@
 @model IMS.Models.ViewModels.AdmissionApplicationFormViewModel
-@{ ViewData["Title"] = "New Admission Application"; }
-
-<style>
-    .form-control.is-invalid, .form-select.is-invalid {
-        border-color: #dc3545 !important;
-        box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25) !important;
-    }
-</style>
+@{ ViewData["Title"] = Model.AA_AdmissionType == "Readmission" ? "New Readmission Application" : "New Admission Application"; }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
-        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-file-signature text-primary me-2"></i>New Admission Application</h4>
-        <p class="text-muted small mb-0">Fill in the comprehensive student and guardian profile to register a new admission application.</p>
+        <h3 class="mb-0">
+            <i class="fa-solid @(Model.AA_AdmissionType == "Readmission" ? "fa-rotate-left" : "fa-file-signature") text-primary me-2"></i>
+            @ViewData["Title"]
+        </h3>
+        <span class="text-muted small">Fill candidate details, academic slot, Fee Master plan, and upload supporting documents.</span>
     </div>
     <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
         <i class="fa-solid fa-arrow-left me-1"></i> Back to Applications
     </a>
 </div>
 
-<div class="card shadow-sm border-0">
-    <div class="card-body p-4">
-        <form id="aaCreateForm" asp-controller="AdmissionApplication" asp-action="AddApplication" method="post" enctype="multipart/form-data" novalidate>
-            @Html.AntiForgeryToken()
-            <partial name="_Form" model="Model" />
-        </form>
-    </div>
-</div>
+<form id="aaCreateForm" asp-action="AddApplication" method="post" enctype="multipart/form-data">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="SaveAsDraft" id="SaveAsDraft" value="false" />
+    <partial name="_Form" model="Model" />
+</form>
 
 @section Scripts {
-<script src="~/js/common/datepicker.js"></script>
 <script>
 $(function () {
-    IMSDatePicker.init({ input: '#AA_DateOfBirth', format: 'dd/MM/yyyy', valueFormat: 'yyyy-MM-dd', placeholder: 'DD/MM/YYYY', allowFutureDates: false });
-
-    Dropdown.load({ element: '#AA_BranchId', entityType: 'Branch', defaultText: '-- Select Branch --', includeDefault: true, selectedValue: $('#AA_BranchId').data('selected-value') });
+    Dropdown.load({ element: '#AA_BranchId', entityType: 'Branch', defaultText: '-- Select Campus --', includeDefault: true, selectedValue: $('#AA_BranchId').data('selected-value') });
     Dropdown.load({ element: '#AA_AcademicYearId', entityType: 'AcademicYear', defaultText: '-- Select Year --', includeDefault: true, selectedValue: $('#AA_AcademicYearId').data('selected-value') });
     Dropdown.load({ element: '#AA_ClassId', entityType: 'Class', defaultText: '-- Select Class --', includeDefault: true, selectedValue: $('#AA_ClassId').data('selected-value') });
-    Dropdown.load({ element: '#AA_CourseId', entityType: 'Course', defaultText: '-- Select Course --', includeDefault: true, selectedValue: $('#AA_CourseId').data('selected-value') });
-    Dropdown.load({ element: '#AA_FeeStructureId', entityType: 'FeeStructure', defaultText: '-- Select Fee Plan --', includeDefault: true, selectedValue: $('#AA_FeeStructureId').data('selected-value') });
-    Dropdown.load({ element: '#AA_Gender', entityType: 'Gender', defaultText: '-- Select Gender --', includeDefault: true, selectedValue: $('#AA_Gender').data('selected-value') });
-    Dropdown.load({ element: '#AA_BloodGroup', entityType: 'BloodGroup', defaultText: 'Not Known', includeDefault: true, selectedValue: $('#AA_BloodGroup').data('selected-value') });
-    Dropdown.load({ element: '#AA_Category', entityType: 'Category', defaultText: '-- Select Category --', includeDefault: true, selectedValue: $('#AA_Category').data('selected-value') });
-    Dropdown.load({ element: '#AA_Religion', entityType: 'Religion', defaultText: '-- Select Religion --', includeDefault: true, selectedValue: $('#AA_Religion').data('selected-value') });
+    Dropdown.load({ element: '#AA_SectionId', entityType: 'Section', defaultText: '-- Select Section --', includeDefault: true, selectedValue: $('#AA_SectionId').data('selected-value') });
+    Dropdown.load({ element: '#AA_CourseId', entityType: 'Course', defaultText: '-- Select Course/Grade --', includeDefault: true, selectedValue: $('#AA_CourseId').data('selected-value'), success: refreshDependentFeeAndBatches });
+    Dropdown.load({ element: '#AA_BatchId', entityType: 'Batch', defaultText: '-- Select Batch (Optional) --', includeDefault: true, selectedValue: $('#AA_BatchId').data('selected-value') });
+    Dropdown.load({ element: '#AA_FeeStructureId', entityType: 'FeeStructure', defaultText: '-- Auto-Select by Class & Type --', includeDefault: true, selectedValue: $('#AA_FeeStructureId').data('selected-value') });
+    Dropdown.load({ element: '#AA_BloodGroup', entityType: 'BloodGroup', defaultText: '-- Select Blood Group --', includeDefault: true, selectedValue: $('#AA_BloodGroup').data('selected-value') });
     Dropdown.load({ element: '#AA_GuardianRelation', entityType: 'Relation', defaultText: '-- Select Relation --', includeDefault: true, selectedValue: $('#AA_GuardianRelation').data('selected-value') });
     Dropdown.load({ element: '#AA_Status', entityType: 'AdmissionStatus', defaultText: '-- Select Status --', includeDefault: false, selectedValue: $('#AA_Status').data('selected-value') || 'Submitted' });
 
-    function clearValidationErrors($form) {
-        $form.find(".is-invalid").removeClass("is-invalid");
-        $form.find("span[asp-validation-for]").empty();
-    }
-
-    function applyFieldErrors($form, errors, defaultMsg) {
-        clearValidationErrors($form);
-        var firstEl = null;
-        if (errors && typeof errors === "object") {
-            $.each(errors, function (fieldKey, msgs) {
-                var msg = Array.isArray(msgs) ? msgs.join(" ") : msgs;
-                var $el = $form.find("[name='" + fieldKey + "'], #" + fieldKey + ", [name='AA_" + fieldKey + "'], [name$='." + fieldKey + "']").first();
-                if ($el.length) {
-                    $el.addClass("is-invalid");
-                    var $valSpan = $form.find("span[asp-validation-for='" + fieldKey + "'], span[asp-validation-for='AA_" + fieldKey + "']").first();
-                    if ($valSpan.length) {
-                        $valSpan.text(msg).show();
-                    }
-                    if (!firstEl) firstEl = $el;
+    function refreshDependentFeeAndBatches() {
+        var ay = $('#AA_AcademicYearId').val() || '';
+        var courseId = $('#AA_CourseId').val() || '';
+        var admType = $('#AA_AdmissionType').val() || 'New Admission';
+        if (courseId) {
+            Dropdown.load({ element: '#AA_BatchId', entityType: 'Batch', parentId: courseId, defaultText: '-- Select Batch --', includeDefault: true, selectedValue: $('#AA_BatchId').data('selected-value') });
+        }
+        $.get('/AdmissionApplication/GetDependentFeeStructures', { academicYearId: ay, courseId: courseId, admissionType: admType }, function (res) {
+            if (res && res.success && Array.isArray(res.data)) {
+                var $fs = $('#AA_FeeStructureId');
+                var prev = $fs.val() || $fs.data('selected-value');
+                if (res.data.length > 0) {
+                    $fs.empty().append('<option value="">-- Select Matching Fee Structure --</option>');
+                    res.data.forEach(function (item) {
+                        var sel = prev && prev.toLowerCase() === item.value.toLowerCase() ? ' selected' : '';
+                        $fs.append('<option value="' + item.value + '"' + sel + '>' + $('<div>').text(item.text).html() + '</option>');
+                    });
                 }
-            });
-        }
-        if (firstEl) {
-            firstEl[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
-            firstEl.focus();
-        }
+            }
+        });
     }
 
-    $("#aaCreateForm").on("input change", ".is-invalid", function () {
-        $(this).removeClass("is-invalid");
-        var name = $(this).attr("name") || $(this).attr("id");
-        if (name) {
-            $("span[asp-validation-for='" + name + "']").empty();
-        }
-    });
+    $('#AA_CourseId, #AA_AcademicYearId, #AA_AdmissionType').on('change', refreshDependentFeeAndBatches);
 
-    $("#aaCreateForm").on("submit", function (e) {
-        e.preventDefault();
-        var form = this;
+    function submitApplication(asDraft) {
+        var form = document.getElementById("aaCreateForm");
         var $form = $(form);
-        clearValidationErrors($form);
+        IMSAlert.clearFieldErrors("#aaCreateForm");
+        $("#SaveAsDraft").val(asDraft ? "true" : "false");
 
-        if (!form.checkValidity()) {
+        if (!asDraft && !form.checkValidity()) {
             form.reportValidity();
             return;
         }
 
         var formData = new FormData(form);
-        var $btn = $form.find("button[type='submit']");
-        $btn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-1"></span> Saving...');
-        $.ajax({ 
-            url: $form.attr("action"), 
-            type: "POST", 
+        var url = asDraft ? "/AdmissionApplication/SaveDraft" : $form.attr("action");
+        var $submitBtn = $("#btnSaveApplication");
+        var $draftBtn = $("#btnSaveDraft");
+        $submitBtn.prop("disabled", true);
+        $draftBtn.prop("disabled", true);
+
+        $.ajax({
+            url: url,
+            type: "POST",
             data: formData,
             processData: false,
             contentType: false,
-            success: function (r) { 
-                if (r.success) { 
-                    if (window.toastr) toastr.success(r.message || "Application saved successfully!"); 
-                    else alert(r.message || "Application saved successfully!");
+            success: function (r) {
+                if (IMSAlert.handleResponse(r, "Application saved!", "#aaCreateForm")) {
                     var redirectUrl = window.location.pathname.toLowerCase().indexOf("/admissionapplication") !== -1 ? "/AdmissionApplication" : "/Admission";
-                    setTimeout(function(){ window.location.href = redirectUrl; }, 600); 
-                } else { 
-                    applyFieldErrors($form, r.errors, r.message);
-                    if (window.toastr) toastr.error(r.message || "Please correct the highlighted fields."); 
-                    else alert(r.message || "Please correct the highlighted fields.");
-                    $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Application'); 
-                } 
-            },
-            error: function (xhr) { 
-                var resp = xhr.responseJSON;
-                if (resp && resp.errors) {
-                    applyFieldErrors($form, resp.errors, resp.message);
+                    setTimeout(function () { window.location.href = redirectUrl; }, 700);
+                } else {
+                    $submitBtn.prop("disabled", false);
+                    $draftBtn.prop("disabled", false);
                 }
-                var msg = (resp && resp.message) ? resp.message : "Request failed. Please try again.";
-                if (window.toastr) toastr.error(msg); 
-                else alert(msg);
-                $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Application'); 
+            },
+            error: function (xhr) {
+                IMSAlert.handleAjaxError(xhr, "#aaCreateForm");
+                $submitBtn.prop("disabled", false);
+                $draftBtn.prop("disabled", false);
             }
         });
+    }
+
+    $("#aaCreateForm").on("submit", function (e) {
+        e.preventDefault();
+        submitApplication(false);
+    });
+
+    $("#btnSaveDraft").on("click", function () {
+        submitApplication(true);
     });
 });
 </script>
