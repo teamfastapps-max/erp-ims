@@ -1,0 +1,181 @@
+@model List<IMS.Models.Entities.ExamType>
+@{
+    ViewData["Title"] = "Exam Types Master";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-tags text-primary me-2"></i>Exam Types / Terms</h4>
+        <p class="text-muted small mb-0">Create, edit, activate/deactivate, or remove exam terms (Unit Test, Half-Yearly, Final, Pre-Test, etc.).</p>
+    </div>
+    <button id="btnAddType" class="btn btn-primary btn-sm shadow-sm">
+        <i class="fa-solid fa-plus me-1"></i> New Exam Type
+    </button>
+</div>
+
+@await Html.PartialAsync("_ExamSubNav")
+@Html.AntiForgeryToken()
+
+<div class="card shadow-sm">
+    <div class="table-responsive p-3">
+        <table class="table table-hover align-middle mb-0" id="examTypesTable">
+            <thead class="table-light">
+                <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Weightage (%)</th>
+                    <th>Description</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">No exam types configured yet.</td></tr>
+                }
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td class="fw-semibold">@item.ET_Code</td>
+                        <td>@item.ET_Name</td>
+                        <td>@(item.ET_WeightagePercentage?.ToString("0.##") ?? "0")%</td>
+                        <td class="small text-muted">@item.ET_Description</td>
+                        <td>
+                            <span class="badge @(item.ET_IsActive ? "bg-success" : "bg-secondary")">
+                                @(item.ET_IsActive ? "Active" : "Inactive")
+                            </span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <button class="btn btn-sm btn-outline-primary btn-edit-type"
+                                    data-id="@item.ET_Id"
+                                    data-name="@item.ET_Name"
+                                    data-code="@item.ET_Code"
+                                    data-weight="@item.ET_WeightagePercentage"
+                                    data-desc="@item.ET_Description"
+                                    data-active="@item.ET_IsActive.ToString().ToLower()">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button class="btn btn-sm @(item.ET_IsActive ? "btn-outline-warning" : "btn-outline-success") btn-toggle-type"
+                                    data-id="@item.ET_Id" title="@(item.ET_IsActive ? "Deactivate" : "Activate")">
+                                <i class="fa-solid @(item.ET_IsActive ? "fa-ban" : "fa-check")"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger btn-delete-type" data-id="@item.ET_Id" data-name="@item.ET_Name">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Exam Type Modal -->
+<div class="modal fade" id="examTypeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="examTypeModalTitle">Exam Type</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="etId" />
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Name *</label>
+                    <input type="text" id="etName" class="form-control" placeholder="e.g. Unit Test I / Half-Yearly" required />
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Code *</label>
+                        <input type="text" id="etCode" class="form-control" placeholder="e.g. UT1" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Weightage (%)</label>
+                        <input type="number" id="etWeight" class="form-control" min="0" max="100" step="0.5" value="0" />
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Description</label>
+                    <textarea id="etDesc" class="form-control" rows="2"></textarea>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="etActive" checked />
+                    <label class="form-check-label" for="etActive">Active</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="btnSaveType" class="btn btn-primary">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            var token = $('input[name="__RequestVerificationToken"]').val();
+            var modal = new bootstrap.Modal('#examTypeModal');
+
+            $('#btnAddType').on('click', function () {
+                $('#examTypeModalTitle').text('New Exam Type');
+                $('#etId').val('00000000-0000-0000-0000-000000000000');
+                $('#etName, #etCode, #etDesc').val('');
+                $('#etWeight').val('0');
+                $('#etActive').prop('checked', true);
+                modal.show();
+            });
+
+            $(document).on('click', '.btn-edit-type', function () {
+                var b = $(this);
+                $('#examTypeModalTitle').text('Edit Exam Type');
+                $('#etId').val(b.data('id'));
+                $('#etName').val(b.data('name'));
+                $('#etCode').val(b.data('code'));
+                $('#etWeight').val(b.data('weight') || 0);
+                $('#etDesc').val(b.data('desc') || '');
+                $('#etActive').prop('checked', b.data('active') === true || b.data('active') === 'true');
+                modal.show();
+            });
+
+            $('#btnSaveType').on('click', function () {
+                var payload = {
+                    ET_Id: $('#etId').val(),
+                    ET_Name: $('#etName').val(),
+                    ET_Code: $('#etCode').val(),
+                    ET_WeightagePercentage: parseFloat($('#etWeight').val()) || 0,
+                    ET_Description: $('#etDesc').val(),
+                    ET_IsActive: $('#etActive').is(':checked')
+                };
+                $.ajax({
+                    url: '/Exam/SaveExamType',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    headers: { 'RequestVerificationToken': token },
+                    data: JSON.stringify(payload),
+                    success: function (res) {
+                        if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 500); }
+                        else toastr.error(res.message);
+                    }
+                });
+            });
+
+            $(document).on('click', '.btn-toggle-type', function () {
+                $.post('/Exam/ToggleExamTypeActive/' + $(this).data('id'), { __RequestVerificationToken: token }, function (res) {
+                    if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 500); }
+                    else toastr.error(res.message);
+                });
+            });
+
+            $(document).on('click', '.btn-delete-type', function () {
+                var id = $(this).data('id'), name = $(this).data('name');
+                if (!confirm('Delete exam type "' + name + '"?')) return;
+                $.post('/Exam/DeleteExamType/' + id, { __RequestVerificationToken: token }, function (res) {
+                    if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 500); }
+                    else toastr.error(res.message);
+                });
+            });
+        });
+    </script>
+}

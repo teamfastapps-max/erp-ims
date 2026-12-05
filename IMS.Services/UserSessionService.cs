@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -52,6 +52,9 @@ namespace IMS.Services
 
             if (!string.IsNullOrEmpty(profile.TenantId))
                 identity?.AddClaim(new Claim("tenant_id", profile.TenantId));
+
+            if (!string.IsNullOrEmpty(profile.Id))
+                identity?.AddClaim(new Claim("user_id", profile.Id));
 
             // ★ Populate Redis permission cache directly from my-profile response — no extra API call
             if (!string.IsNullOrEmpty(profile.CustomRoleId) && profile.CustomRolePermissions != null && profile.CustomRolePermissions.Count > 0 && !string.Equals(profile.UserType, "TENANT_ADMIN", StringComparison.OrdinalIgnoreCase))

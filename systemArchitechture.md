@@ -27,6 +27,7 @@
    - [6.2 Keycloak OpenID Connect & Silent Token Refresh](#62-keycloak-openid-connect--silent-token-refresh)
    - [6.3 Redis Caching & RBAC Permission Evaluation](#63-redis-caching--rbac-permission-evaluation)
    - [6.4 Startup Permission Synchronization](#64-startup-permission-synchronization)
+   - [6.5 Examination RBAC Permissions](#65-examination-rbac-permissions)
 7. [End-to-End Application & Business Flows](#7-end-to-end-application--business-flows)
    - [7.1 Flow 1: Admission to Enrollment Lifecycle](#71-flow-1-admission-to-enrollment-lifecycle)
    - [7.2 Flow 2: Academic Progression & Student Promotion](#72-flow-2-academic-progression--student-promotion)
@@ -44,6 +45,7 @@
    - [9.2 Common Columns & Audit Tracking](#92-common-columns--audit-tracking)
    - [9.3 Stored Procedure Patterns & Action Verbs](#93-stored-procedure-patterns--action-verbs)
    - [9.4 Table-Valued Parameters (TVPs) & Transactions](#94-table-valued-parameters-tvps--transactions)
+   - [9.5 Examination Module Database Architecture & TVP Specifications](#95-examination-module-database-architecture--tvp-specifications)
 10. [Architectural Highlights & Best Practices](#10-architectural-highlights--best-practices)
 
 ---
@@ -422,6 +424,31 @@ flowchart TD
 - Sends an idempotent POST payload to `SystemApi:Endpoints:PermissionsSync` (`/system/permissions/sync`).
 - Ensures that any newly added permissions in C# code are instantly registered in the central IAM catalog without manual database migrations.
 
+### 6.5 Examination RBAC Permissions
+
+The Examination Management Module introduces 18 granular permissions mapped to specific operational roles across administrators, exam controllers, subject teachers, and academic heads:
+
+| Permission Constant | Description | Primary Role Assignment |
+|---------------------|-------------|-------------------------|
+| `ViewExams` | View examinations, routines, details, and schedules | Admin, Teacher, Staff |
+| `CreateExams` | Create new examinations and define academic parameters | Admin, Exam Controller |
+| `EditExams` | Modify existing examination configuration, dates, and subjects | Admin, Exam Controller |
+| `DeleteExams` | Remove draft/cancelled examination records | Admin |
+| `PublishExams` | Officially publish or cancel examination routines | Admin, Exam Controller |
+| `ManageExamRoutine` | Configure subject-wise schedules, time slots, and rooms | Admin, Exam Controller |
+| `ManageExamEligibility` | Configure eligibility rules and evaluate student criteria | Admin, Academic Head |
+| `GenerateAdmitCards` | Generate unique exam roll numbers and release admit cards | Admin, Exam Controller |
+| `ManageExamAttendance` | Mark and update subject-wise student exam attendance | Admin, Invigilator, Teacher |
+| `EnterExamMarks` | Enter and save draft marks for assigned subjects | Subject Teacher, Faculty |
+| `VerifyExamMarks` | Submit and verify marks sheets (Stage 2 & 3 workflow) | Subject Teacher, Department Head |
+| `ApproveExamMarks` | Approve verified marks sheets (Stage 4 workflow) | Exam Controller, Principal |
+| `LockExamMarks` | Permanently lock marks against further tampering (Stage 5) | Admin, Exam Controller |
+| `ProcessExamResults` | Compute totals, percentages, GPA, and subject standing | Admin, Exam Controller |
+| `PublishExamResults` | Officially publish results to Student/Guardian portals | Admin, Exam Controller |
+| `GenerateMarksheets` | Generate, download, and print official report cards | Admin, Teacher, Staff |
+| `ViewExamAnalytics` | Access pass/fail metrics, grade distributions, and outliers | Admin, Principal, HOD |
+| `ProcessExamPromotion` | Execute student batch promotion based on final results | Admin, Principal |
+
 ---
 
 ## 7. End-to-End Application & Business Flows
@@ -564,39 +591,143 @@ flowchart LR
 
 ### 7.5 Flow 5: Examination Lifecycle, Grading & Digital Results
 
+The Examination Management Module is designed to support diverse educational structures from Nursery to Class XII, catering to Indian institutional boards (such as West Bengal Board of Secondary Education - WBBSE, West Bengal Council of Higher Secondary Education - WBCHSE, CBSE, and ICSE) as well as higher education semester systems.
+
+#### 7.5.1 End-to-End Examination Lifecycle Architecture
+
 ```mermaid
 sequenceDiagram
     autonumber
-    actor ExamOfficer as Exam Controller
+    actor ExamOfficer as Exam Controller / Admin
+    actor Invigilator as Exam Invigilator / Staff
     actor Teacher as Subject Teacher
-    actor Student as Student
+    actor Student as Student / Guardian
     participant Web as IMS.Web (/Exam)
     participant ExamSvc as ExamService
-    participant DB as SQL Server (EX / ES / M / R)
-    participant Portal as Student Portal (/Exams)
+    participant DAL as ExaminationDAL (ADO.NET)
+    participant DB as SQL Server 2022
+    participant Portal as Student Portal (/StudentPortal/Exams)
 
-    ExamOfficer->>Web: Create Exam (e.g. Mid-Term 2026, Type: Unit Test)
+    Note over ExamOfficer,DB: Phase 1: Creation & Configuration
+    ExamOfficer->>Web: Create Exam (e.g., Annual Exam 2026, Type: Summative)
     Web->>ExamSvc: CreateExamAsync(model)
-    ExamSvc->>DB: Insert dbo.Exams_EX & dbo.ExamSubjects_ES
-    
-    Note over ExamOfficer,Web: Scheduling & Admit Cards
-    ExamOfficer->>Web: Schedule dates, start/end times & classrooms
-    ExamOfficer->>Web: Publish Exam Schedule
-    DB-->>Portal: Digital Admit Card becomes visible to eligible enrolled students
-    Student->>Portal: Downloads / Prints Exam Admit Card
+    ExamSvc->>DAL: Insert Exam record with TenantId scoping
+    DAL->>DB: EXEC USP_Exams_EX @Action='Insert'
 
-    Note over Teacher,Web: Marks Entry & Evaluation
-    Teacher->>Web: Open Marks Entry Sheet (/Exam/MarksEntry?examSubjectId=...)
-    Teacher->>Web: Enters Marks Obtained per Student
-    Web->>ExamSvc: SaveMarksAsync(marksList)
-    ExamSvc->>DB: Bulk Upsert dbo.Marks_M (via TVP or Batch SP)
+    Note over ExamOfficer,DB: Phase 2: Subject Mapping & Marks Configuration
+    ExamOfficer->>Web: Configure Subjects & Assessment Components
+    Web->>ExamSvc: SaveExamSubjectsAsync(examSubjects)
+    ExamSvc->>DB: Upsert dbo.ExamSubjects_ES (Theory, Practical, Internal, Project Max/Pass)
 
-    Note over ExamOfficer,Web: Result Computation & Publishing
-    ExamOfficer->>Web: Trigger Result Processing (/Exam/CalculateResults)
-    ExamSvc->>DB: EXEC USP_Results_R @Action='CalculateAndPublish'<br/>Computes Total, Percentage, GPA & GradeScaleItem
-    DB-->>Portal: Official Digital Marksheet published
-    Student->>Portal: Views Marksheet & Downloads PDF Report Card
+    Note over ExamOfficer,DB: Phase 3: Routine Scheduling & Clash Detection
+    ExamOfficer->>Web: Define Subject-Wise Dates, Time Slots & Rooms
+    Web->>ExamSvc: SaveScheduleAsync(ExamId, TVP_RoutineScheduleEntry)
+    ExamSvc->>DB: EXEC SP_ExamRoutine_SaveSchedule (Clash Detection for Room & Time)
+
+    Note over ExamOfficer,Portal: Phase 4: Eligibility Check & Admit Card Release
+    ExamOfficer->>Web: Trigger Eligibility Check (Attendance %, Fee Clearance)
+    ExamSvc->>DB: EXEC SP_ExamEligibility_Check (Evaluates criteria, flags Withheld)
+    ExamOfficer->>Web: Generate Unique Roll Numbers (/Exam/GenerateRollNumbers)
+    ExamSvc->>DB: EXEC SP_ExamRollNumber_Generate (Prefix-based unique allocation)
+    ExamOfficer->>Web: Publish Examination Routine (/Exam/PublishExam)
+    DB-->>Portal: Official Digital Admit Cards & Timetables visible to Students
+
+    Note over Invigilator,DB: Phase 5: Subject-Wise Attendance Capture
+    Invigilator->>Web: Open Exam Attendance Desk (/Exam/Attendance)
+    Invigilator->>Web: Mark status: Present, Absent, Late, Medical Leave, Malpractice, Withheld
+    Web->>ExamSvc: SaveAttendanceAsync(TVP_AttendanceEntry)
+    ExamSvc->>DB: EXEC SP_ExamAttendance_SaveBatch (Atomic MERGE via TVP)
+
+    Note over Teacher,DB: Phase 6: Five-Stage Marks Entry & Verification Workflow
+    Teacher->>Web: Open Bulk Marks Entry (/Exam/BulkMarksEntry)
+    Teacher->>Web: Enter Theory, Practical, Internal, Project Marks
+    Web->>ExamSvc: SaveBulkMarksAsync(TVP_MarksEntry)
+    ExamSvc->>DB: EXEC SP_ExamMarks_SaveBulk (EMX_SubmissionStatus = 'Draft')
+    Teacher->>Web: Submit Marks for Verification (/Exam/SubmitMarks)
+    ExamSvc->>DB: Transition status to 'Submitted' & log in MarksVerificationLog_MVL
+    ExamOfficer->>Web: Verify Marks (/Exam/VerifyMarks) -> Status: 'Verified'
+    ExamOfficer->>Web: Approve Marks (/Exam/ApproveMarks) -> Status: 'Approved'
+    ExamOfficer->>Web: Lock Marks Sheet (/Exam/LockMarks) -> Status: 'Locked' (Permanent)
+
+    Note over ExamOfficer,Portal: Phase 7: Result Processing & Versioned Publication
+    ExamOfficer->>Web: Calculate Results (/Exam/CalculateResults)
+    ExamSvc->>DB: EXEC SP_ExamResults_Calculate (Computes Totals, %, GPA, Overall Grade)
+    ExamOfficer->>Web: Publish Results (/Exam/PublishResults)
+    ExamSvc->>DB: EXEC SP_ExamResults_Publish (Versioned snapshot in ResultPublicationHistory_RPH)
+    DB-->>Portal: Digital Marksheet & Performance Analytics live on Student/Guardian Portal
+    Student->>Portal: Download / Print Official Marksheet & Transcript
+
+    Note over ExamOfficer,DB: Phase 8: Student Promotion Processing
+    ExamOfficer->>Web: Open Promotion Desk (/Exam/Promotion)
+    ExamOfficer->>Web: Review standing: Promoted, Detained, Compartment, Conditional
+    ExamOfficer->>Web: Confirm Promotion (/Exam/ConfirmPromotion)
+    ExamSvc->>DB: EXEC SP_ExamPromotion_ConfirmPromotion (Rolls forward to next Batch & Academic Year)
 ```
+
+#### 7.5.2 Five-Stage Marks Entry & Verification State Machine
+
+To prevent grade tampering, human error, and premature publication, marks progress through a strict 5-stage lifecycle:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Draft : Teacher enters initial marks
+    Draft --> Draft : Teacher edits marks freely
+    Draft --> Submitted : Teacher clicks "Submit Marks" (Locked for editing)
+    Submitted --> Draft : Rejected by Department Head with remarks
+    Submitted --> Verified : Department Head / Exam Officer verifies marks
+    Verified --> Approved : Principal / Exam Controller approves sheet
+    Approved --> Locked : Final Exam Controller locks record
+    Locked --> [*] : Results ready for Calculation & Publication
+
+    note right of Draft
+        - Editable by assigned subject teacher
+        - Not visible in result calculation
+    end note
+
+    note right of Submitted
+        - Read-only for teacher
+        - Awaiting departmental verification
+        - Logged in MarksVerificationLog_MVL
+    end note
+
+    note right of Verified
+        - Cross-checked against physical answer scripts
+        - Mathematical checks completed
+    end note
+
+    note right of Approved
+        - Final institutional authorization
+        - Included in Result Calculation preview
+    end note
+
+    note right of Locked
+        - Immutable (Tamper-proof)
+        - Can only be recalculated via formal audit
+    end note
+```
+
+#### 7.5.3 Configurable Multi-Board Assessment & Grading Engine
+
+The module avoids hardcoded grading thresholds. Institutions define dynamic rules via `GradingSystems_GS` and `GradingRules_GR`:
+
+- **Board Compatibilities:**
+  - **WBBSE (West Bengal Board - Secondary):** 7-point scale (AA, A+, A, B+, B, C, D) with pass threshold at 25% or 34% per subject.
+  - **WBCHSE (West Bengal Council - Higher Secondary):** Theory/Practical split (80/20 or 70/30) with mandatory individual pass marks in both components.
+  - **CBSE / ICSE:** 9-point grading scale (A1, A2, B1, B2, C1, C2, D, E1, E2) with Internal Assessment weightage (80/20 split).
+  - **Higher Education / Semester:** Grade Point Average (GPA / SGPA / CGPA) on a 10.0 scale.
+- **Component Marks Segregation:** Every examination subject can independently configure Maximum Marks and Passing Marks across:
+  - Theory Marks
+  - Practical Marks
+  - Internal Assessment Marks
+  - Project / Viva Marks
+  - Weightage Percentage (for multi-term composite calculations)
+
+#### 7.5.4 Non-Destructive Result Processing & Publication Snapshots
+
+To maintain legal auditability and historical record integrity:
+1. **Recalculation Without Data Loss:** Executing `CalculateResults` performs an atomic `MERGE` on `Results_R`. Existing published marks remain intact if unpublished changes are being previewed.
+2. **Versioned Publication History (`ResultPublicationHistory_RPH`):** Whenever results are published or amended, a complete serialized snapshot of the result set, along with publishing officer metadata, timestamp, and version counter, is archived in `dbo.ResultPublicationHistory_RPH`.
+3. **Portal Visibility Gate:** The Student & Guardian Portal enforces a strict server-side gate: records in `Results_R` where `R_PublishedAt IS NULL` are filtered out. Unpublished drafts never leak to students.
 
 ---
 
@@ -1128,6 +1259,100 @@ CREATE TYPE [dbo].[AttendanceRecordTableType] AS TABLE
     Remarks NVARCHAR(255)
 );
 ```
+
+---
+
+### 9.5 Examination Module Database Architecture & TVP Specifications
+
+The Examination Management Module follows a clean relational design that strictly reuses core academic tables while introducing dedicated extension tables for auditability and advanced workflows without breaking legacy schemas:
+
+```mermaid
+erDiagram
+    Exams_EX ||--o{ ExamSubjects_ES : "defines subjects"
+    Exams_EX ||--o{ ExamRollNumbers_ERN : "allocates roll numbers"
+    Exams_EX ||--o{ ExamAttendance_EA : "records attendance"
+    Exams_EX ||--o{ Results_R : "computes results"
+    Exams_EX ||--o{ ResultPublicationHistory_RPH : "archives versions"
+    
+    ExamSubjects_ES ||--o{ ExamSchedules_ESC : "timetables"
+    ExamSubjects_ES ||--o{ Marks_M : "scores"
+    ExamSubjects_ES ||--o{ MarksVerificationLog_MVL : "tracks workflow"
+    
+    Marks_M ||--|| ExamMarksExtension_EMX : "component breakdown"
+    
+    Students_S ||--o{ ExamRollNumbers_ERN : "assigned"
+    Students_S ||--o{ ExamAttendance_EA : "attends"
+    Students_S ||--o{ Marks_M : "awarded"
+    Students_S ||--o{ Results_R : "achieves"
+```
+
+#### 9.5.1 Schema Table Dictionary
+
+| Table Name | Suffix | Description & Lifecycle Role |
+|------------|--------|------------------------------|
+| `dbo.Exams_EX` | `EX` | Primary examination header (AcademicYear, Course, Batch, ExamType, Dates, Status: Draft/Published/Completed/Cancelled). |
+| `dbo.ExamSubjects_ES` | `ES` | Subject-level rules (MaxMarks, PassMarks, Weightage, Theory/Practical/Internal/Project split). |
+| `dbo.ExamSchedules_ESC`| `ESC` | Examination routine slots (Date, StartTime, EndTime, Duration, ClassroomId). |
+| `dbo.ExamRollNumbers_ERN`| `ERN` | Unique examination roll numbers, hall ticket assignments, and eligibility flags. |
+| `dbo.ExamAttendance_EA`| `EA` | Subject-wise attendance (Present, Absent, Late, Medical Leave, Malpractice, Withheld). |
+| `dbo.Marks_M` | `M` | Aggregate marks awarded per student and subject (legacy and standard marks). |
+| `dbo.ExamMarksExtension_EMX` | `EMX` | Component marks breakdown (Theory, Practical, Internal, Project) + 5-stage submission status. |
+| `dbo.MarksVerificationLog_MVL`| `MVL` | Immutable audit trail of marks state transitions (Draft -> Submitted -> Verified -> Approved -> Locked). |
+| `dbo.Results_R` | `R` | Computed student exam totals, percentage, grade, GPA, and publication timestamp. |
+| `dbo.ResultPublicationHistory_RPH`| `RPH` | Versioned publication history snapshots preserving historical records. |
+| `dbo.SupplementaryExams_SE` | `SE` | Compartment / supplementary examination registrations and results. |
+| `dbo.ExamEligibilityRules_EER` | `EER` | Configurable institutional rules (Attendance %, Fee Clearance, Discipline). |
+
+#### 9.5.2 Structured Table-Valued Parameters (TVPs)
+
+To ensure zero-roundtrip batch database writes, all bulk examination operations utilize TVPs:
+
+1. **`dbo.TVP_MarksEntry`**: Used in bulk marks entry across teachers and exam controllers:
+   ```sql
+   CREATE TYPE [dbo].[TVP_MarksEntry] AS TABLE (
+       StudentId UNIQUEIDENTIFIER NOT NULL,
+       MarksObtained DECIMAL(6,2) NULL,
+       TheoryMarks DECIMAL(6,2) NULL,
+       PracticalMarks DECIMAL(6,2) NULL,
+       InternalMarks DECIMAL(6,2) NULL,
+       ProjectMarks DECIMAL(6,2) NULL,
+       Remarks NVARCHAR(255) NULL
+   );
+   ```
+
+2. **`dbo.TVP_AttendanceEntry`**: Used by room invigilators to record attendance per subject:
+   ```sql
+   CREATE TYPE [dbo].[TVP_AttendanceEntry] AS TABLE (
+       StudentId UNIQUEIDENTIFIER NOT NULL,
+       AttendanceStatus NVARCHAR(50) NOT NULL,
+       Remarks NVARCHAR(255) NULL
+   );
+   ```
+
+3. **`dbo.TVP_RoutineScheduleEntry`**: Used when building examination timetables with clash checks:
+   ```sql
+   CREATE TYPE [dbo].[TVP_RoutineScheduleEntry] AS TABLE (
+       ExamSubjectId UNIQUEIDENTIFIER NOT NULL,
+       ExamDate DATE NULL,
+       StartTime TIME(7) NULL,
+       EndTime TIME(7) NULL,
+       Duration INT NULL,
+       ClassroomId UNIQUEIDENTIFIER NULL
+   );
+   ```
+
+#### 9.5.3 Stored Procedure Routing & Operations
+
+All operations are executed via stored procedures deployed in `database/Examination/`:
+- `SP_ExamRoutine_SaveSchedule`: Performs room and faculty schedule clash validation before updating `ExamSchedules_ESC`.
+- `SP_ExamEligibility_Check`: Dynamically checks attendance thresholds, fee arrears, and disciplinary holds.
+- `SP_ExamRollNumber_Generate`: Generates contiguous, non-colliding examination roll numbers with configurable prefixes.
+- `SP_ExamAttendance_SaveBatch`: High-speed TVP merge updating subject attendance and logging invigilator identity.
+- `SP_ExamMarks_SaveBulk`: Atomic TVP merge updating both `Marks_M` and `ExamMarksExtension_EMX`.
+- `SP_ExamMarks_SubmitForVerification` / `SP_ExamMarks_Verify` / `SP_ExamMarks_Approve` / `SP_ExamMarks_Lock`: Transitions the 5-stage verification state machine and appends an immutable entry to `MarksVerificationLog_MVL`.
+- `SP_ExamResults_Calculate`: Computes aggregate marks, percentages, GPAs, and resolves grades against `GradingRules_GR`.
+- `SP_ExamResults_Publish`: Marks results as published and archives a complete historical snapshot in `ResultPublicationHistory_RPH`.
+- `SP_ExamPromotion_ConfirmPromotion`: Enrolls qualifying students into the target academic batch and marks previous batch status.
 
 ---
 

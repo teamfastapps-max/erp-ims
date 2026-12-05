@@ -1,0 +1,90 @@
+@model List<IMS.Models.ViewModels.TeacherInvigilationDutyViewModel>
+@{
+    ViewData["Title"] = "My Invigilation Duties";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-user-shield text-primary me-2"></i>My Exam Timetable &amp; Invigilation Duties</h4>
+        <p class="text-muted small mb-0">Assigned hall supervision schedules, dates, timings, and room details.</p>
+    </div>
+    <a asp-action="MyExams" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-chalkboard-user me-1"></i> My Exam Papers
+    </a>
+</div>
+
+@await Html.PartialAsync("_ExamSubNav")
+
+<div class="card shadow-sm">
+    <div class="table-responsive p-3">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Exam Date</th>
+                    <th>Time Slot</th>
+                    <th>Examination</th>
+                    <th>Class / Section</th>
+                    <th>Subject</th>
+                    <th>Room / Location</th>
+                    <th>Role</th>
+                    <th class="text-end">Attendance</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">
+                            <i class="fa-regular fa-calendar-check fs-4 d-block mb-2"></i>
+                            No invigilation duties are assigned to your account.
+                        </td>
+                    </tr>
+                }
+                @foreach (var d in Model)
+                {
+                    <tr>
+                        <td class="fw-semibold">@(d.ExamDate?.ToString("dd MMM yyyy") ?? "TBD")</td>
+                        <td class="small">
+                            @if (d.StartTime.HasValue && d.EndTime.HasValue)
+                            {
+                                <span>@d.StartTime.Value.ToString(@"hh\:mm") &ndash; @d.EndTime.Value.ToString(@"hh\:mm")</span>
+                                @if (d.DurationMins.HasValue)
+                                {
+                                    <div class="text-muted">(@d.DurationMins mins)</div>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-muted">TBD</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="fw-semibold">@d.ExamName</div>
+                            <div class="text-muted small">@d.ExamCode</div>
+                        </td>
+                        <td class="small">@d.CourseName &ndash; @d.BatchName</td>
+                        <td>@d.SubjectName <span class="text-muted small">@d.SubjectCode</span></td>
+                        <td>
+                            <span class="fw-semibold">@(d.ClassroomName ?? "-")</span>
+                            @if (!string.IsNullOrEmpty(d.RoomLocation))
+                            {
+                                <div class="text-muted small">@d.RoomLocation</div>
+                            }
+                        </td>
+                        <td>
+                            <span class="badge @(d.IsHeadInvigilator ? "bg-primary" : "bg-secondary")">
+                                @(d.IsHeadInvigilator ? "Head Invigilator" : "Invigilator")
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <a asp-action="Attendance" asp-route-examId="@d.ExamId" asp-route-examSubjectId="@d.ExamSubjectId"
+                               class="btn btn-sm btn-outline-primary">
+                                <i class="fa-solid fa-clipboard-user me-1"></i> Hall Attendance
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -36,11 +36,20 @@ namespace IMS.Web.Controllers
         //[Authorize(Roles = AppRoles.TenantAdmin)]
         [Authorize]
         [Permission(Permissions.ViewDashboard)]
-        public async Task<IActionResult> Dashboard()
+        public async Task<IActionResult> Dashboard([FromServices] IExamService examService)
         {
-            var user = User.Identity.Name;
-            var roles = await _redis.GetUserFieldAsync(user, "roles");
+            var user = User.Identity?.Name;
+            var roles = !string.IsNullOrEmpty(user) ? await _redis.GetUserFieldAsync(user, "roles") : string.Empty;
             ViewBag.RedisRoles = roles;
+
+            var tenantRaw = User.FindFirst("tenant_id")?.Value;
+            var tenantId = Guid.TryParse(tenantRaw, out var tid) && tid != Guid.Empty ? tid : HardcodedMasterData.CurrentTenantId;
+            var userRaw = User.FindFirst("user_id")?.Value ?? User.FindFirst("sub")?.Value;
+            var userId = Guid.TryParse(userRaw, out var uid) ? uid : Guid.Empty;
+            bool isAdmin = User.IsInRole(AppRoles.TenantAdmin) || User.IsInRole("SYSTEM_ADMIN") ||
+                           string.Equals(roles, AppRoles.TenantAdmin, StringComparison.OrdinalIgnoreCase);
+
+            ViewBag.ExamDashboard = await examService.GetDashboardSummaryAsync(tenantId, isAdmin ? null : userId);
             return View();
         }
 

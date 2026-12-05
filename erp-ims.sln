@@ -13,6 +13,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IMS.Services", "IMS.Service
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IMS.Web", "IMS.Web\IMS.Web.csproj", "{C3E6F76A-EFD4-40D2-B77C-8B06FD58072F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IMS.Tests", "IMS.Tests\IMS.Tests.csproj", "{E05223DC-DE54-4EC4-BB37-6A842A283D8E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -83,6 +85,18 @@ Global
 		{C3E6F76A-EFD4-40D2-B77C-8B06FD58072F}.Release|x64.Build.0 = Release|Any CPU
 		{C3E6F76A-EFD4-40D2-B77C-8B06FD58072F}.Release|x86.ActiveCfg = Release|Any CPU
 		{C3E6F76A-EFD4-40D2-B77C-8B06FD58072F}.Release|x86.Build.0 = Release|Any CPU
+		{E05223DC-DE54-4EC4-BB37-6A842A283D8E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E05223DC-DE54-4EC4-BB37-6A842A283D8E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E05223DC-DE54-4EC4-BB37-6A842A283D8E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E05223DC-DE54-4EC4-BB37-6A842A283D8E}.Debug|x64.Build.0 = Debug|Any CPU
+		{E05223DC-DE54-4EC4-BB37-6A842A283D8E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E05223DC-DE54-4EC4-BB37-6A842A283D8E}.Debug|x86.Build.0 = Debug|Any CPU
+		{E05223DC-DE54-4EC4-BB37-6A842A283D8E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E05223DC-DE54-4EC4-BB37-6A842A283D8E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E05223DC-DE54-4EC4-BB37-6A842A283D8E}.Release|x64.ActiveCfg = Release|Any CPU
+		{E05223DC-DE54-4EC4-BB37-6A842A283D8E}.Release|x64.Build.0 = Release|Any CPU
+		{E05223DC-DE54-4EC4-BB37-6A842A283D8E}.Release|x86.ActiveCfg = Release|Any CPU
+		{E05223DC-DE54-4EC4-BB37-6A842A283D8E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

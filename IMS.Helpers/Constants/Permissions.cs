@@ -95,6 +95,24 @@ namespace IMS.Helpers.Constants
         public const string AddExam = "AddExam";
         public const string UpdateExam = "UpdateExam";
         public const string DeleteExam = "DeleteExam";
+        public const string ManageExamRoutine = "ManageExamRoutine";
+        public const string ManageExamEligibility = "ManageExamEligibility";
+        public const string ManageAdmitCards = "ManageAdmitCards";
+        public const string ViewAdmitCards = "ViewAdmitCards";
+        public const string ManageExamAttendance = "ManageExamAttendance";
+        public const string ViewExamAttendance = "ViewExamAttendance";
+        public const string EnterMarks = "EnterMarks";
+        public const string SubmitMarks = "SubmitMarks";
+        public const string VerifyMarks = "VerifyMarks";
+        public const string ApproveMarks = "ApproveMarks";
+        public const string LockMarks = "LockMarks";
+        public const string CalculateResults = "CalculateResults";
+        public const string PublishResults = "PublishResults";
+        public const string ViewExamResults = "ViewExamResults";
+        public const string ManageMarksheet = "ManageMarksheet";
+        public const string ManagePromotion = "ManagePromotion";
+        public const string ViewExamAnalytics = "ViewExamAnalytics";
+        public const string ManageExamNotifications = "ManageExamNotifications";
 
         // ─── Finance ─────────────────────────────────────────────────────
         public const string ViewFees = "ViewFees";
@@ -221,6 +239,24 @@ namespace IMS.Helpers.Constants
             new() { Id = AddExam,    FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Schedule examinations", ServiceName = ServiceName },
             new() { Id = UpdateExam, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Update examinations", ServiceName = ServiceName },
             new() { Id = DeleteExam, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Delete examinations", ServiceName = ServiceName },
+            new() { Id = ManageExamRoutine,       FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage exam routine and schedules", ServiceName = ServiceName },
+            new() { Id = ManageExamEligibility,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage exam eligibility and roll numbers", ServiceName = ServiceName },
+            new() { Id = ManageAdmitCards,        FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Generate and manage admit cards", ServiceName = ServiceName },
+            new() { Id = ViewAdmitCards,          FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View admit cards", ServiceName = ServiceName },
+            new() { Id = ManageExamAttendance,    FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Mark and manage exam attendance", ServiceName = ServiceName },
+            new() { Id = ViewExamAttendance,      FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View exam attendance records", ServiceName = ServiceName },
+            new() { Id = EnterMarks,              FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Enter marks for assigned subjects", ServiceName = ServiceName },
+            new() { Id = SubmitMarks,             FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Submit marks for verification", ServiceName = ServiceName },
+            new() { Id = VerifyMarks,             FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Verify submitted marks", ServiceName = ServiceName },
+            new() { Id = ApproveMarks,            FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Approve verified marks", ServiceName = ServiceName },
+            new() { Id = LockMarks,               FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Lock approved marks to prevent changes", ServiceName = ServiceName },
+            new() { Id = CalculateResults,        FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Calculate examination results", ServiceName = ServiceName },
+            new() { Id = PublishResults,          FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Publish examination results", ServiceName = ServiceName },
+            new() { Id = ViewExamResults,         FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View examination results", ServiceName = ServiceName },
+            new() { Id = ManageMarksheet,         FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Generate and view marksheets", ServiceName = ServiceName },
+            new() { Id = ManagePromotion,         FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage student promotions", ServiceName = ServiceName },
+            new() { Id = ViewExamAnalytics,       FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View exam analytics and reports", ServiceName = ServiceName },
+            new() { Id = ManageExamNotifications, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage exam notifications", ServiceName = ServiceName },
 
             // Finance
             new() { Id = ViewFees,     FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View fees and payments", ServiceName = ServiceName },

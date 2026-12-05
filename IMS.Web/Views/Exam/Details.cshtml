@@ -1,96 +1,203 @@
 @model IMS.Models.ViewModels.ExamDetailsViewModel
-@{ ViewData["Title"] = "Exam Details"; }
+@{
+    ViewData["Title"] = "Exam Details";
+    var subjectConfig = ViewBag.SubjectConfig as IMS.Models.ViewModels.ExamSubjectConfigPageViewModel;
+    var routine = ViewBag.Routine as IMS.Models.ViewModels.ExamRoutineViewModel;
+}
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="mb-0"><i class="fa-solid fa-file-pen me-2"></i>Exam Details</h3>
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
+        <h3 class="mb-0 fw-bold"><i class="fa-solid fa-file-pen text-primary me-2"></i>@Model.EX_Name</h3>
+        <p class="text-muted small mb-0">@Model.EX_Code &bull; @Model.CourseName &ndash; @Model.BatchName (@Model.AcademicYearName)</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        @if (Model.EX_Status != "Published")
+        {
+            <button id="btnPublishExam" class="btn btn-success btn-sm"><i class="fa-solid fa-globe me-1"></i> Publish Exam</button>
+        }
+        else
+        {
+            <button id="btnUnpublishExam" class="btn btn-warning btn-sm"><i class="fa-solid fa-eye-slash me-1"></i> Unpublish</button>
+        }
         <a asp-controller="Exam" asp-action="Edit" asp-route-id="@Model.EX_Id" class="btn btn-outline-primary btn-sm">
             <i class="fa-solid fa-pen me-1"></i> Edit
         </a>
-        <a asp-controller="Exam" asp-action="MarksEntry" asp-route-id="@Model.EX_Id" class="btn btn-outline-success btn-sm">
-            <i class="fa-solid fa-pen-to-square me-1"></i> Marks Entry
-        </a>
         <a asp-controller="Exam" asp-action="Index" class="btn btn-outline-secondary btn-sm">Back to List</a>
+    </div>
+</div>
+
+@await Html.PartialAsync("_ExamSubNav")
+@Html.AntiForgeryToken()
+
+<!-- Examination Workflow Bar -->
+<div class="card shadow-sm mb-3 border-primary border-opacity-25">
+    <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+        <span class="fw-semibold text-muted small me-2">EXAMINATION WORKFLOW:</span>
+        <a asp-action="Subjects" asp-route-id="@Model.EX_Id" class="btn btn-sm btn-outline-info">
+            <i class="fa-solid fa-book me-1"></i> 1. Subjects &amp; Teachers
+        </a>
+        <a asp-action="Routine" asp-route-id="@Model.EX_Id" class="btn btn-sm btn-outline-primary">
+            <i class="fa-solid fa-calendar-days me-1"></i> 2. Schedule &amp; Invigilators
+        </a>
+        <a asp-action="Eligibility" asp-route-id="@Model.EX_Id" class="btn btn-sm btn-outline-secondary">
+            <i class="fa-solid fa-id-card me-1"></i> 3. Eligibility &amp; Roll Nos
+        </a>
+        <a asp-action="AdmitCards" asp-route-id="@Model.EX_Id" class="btn btn-sm btn-outline-dark">
+            <i class="fa-solid fa-ticket me-1"></i> 4. Admit Cards
+        </a>
+        <a asp-action="MarksVerification" asp-route-id="@Model.EX_Id" class="btn btn-sm btn-outline-warning text-dark">
+            <i class="fa-solid fa-stamp me-1"></i> 5. Verification &amp; Lock
+        </a>
+        <a asp-action="Results" asp-route-id="@Model.EX_Id" class="btn btn-sm btn-outline-success">
+            <i class="fa-solid fa-square-poll-vertical me-1"></i> 6. Results &amp; Marksheets
+        </a>
+        <a asp-action="Analytics" asp-route-id="@Model.EX_Id" class="btn btn-sm btn-outline-secondary">
+            <i class="fa-solid fa-chart-pie me-1"></i> Analytics
+        </a>
+        <a asp-action="Promotion" asp-route-id="@Model.EX_Id" class="btn btn-sm btn-outline-secondary">
+            <i class="fa-solid fa-arrow-up-right-dots me-1"></i> Promotion
+        </a>
     </div>
 </div>
 
 <div class="card shadow-sm mb-3">
     <div class="card-body">
         <div class="row g-3">
-            <div class="col-md-6">
-                <label class="form-label text-muted">Exam Name</label>
-                <div class="fw-semibold">@Model.EX_Name</div>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label text-muted">Exam Code</label>
+            <div class="col-md-3">
+                <label class="form-label text-muted small">Exam Code</label>
                 <div class="fw-semibold">@Model.EX_Code</div>
             </div>
-            <div class="col-md-6">
-                <label class="form-label text-muted">Type</label>
+            <div class="col-md-3">
+                <label class="form-label text-muted small">Exam Type</label>
                 <div class="fw-semibold">@Model.ExamTypeName</div>
             </div>
-            <div class="col-md-6">
-                <label class="form-label text-muted">Status</label>
-                <div class="fw-semibold"><span class="badge @StatusBadgeClass(Model.EX_Status)">@Model.EX_Status</span></div>
+            <div class="col-md-3">
+                <label class="form-label text-muted small">Status</label>
+                <div><span class="badge @StatusBadgeClass(Model.EX_Status)">@Model.EX_Status</span></div>
             </div>
-            <div class="col-md-6">
-                <label class="form-label text-muted">Course</label>
+            <div class="col-md-3">
+                <label class="form-label text-muted small">Date Range</label>
+                <div class="fw-semibold">@Model.EX_StartDate.ToString("dd-MMM-yyyy") to @Model.EX_EndDate.ToString("dd-MMM-yyyy")</div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label text-muted small">Class / Course</label>
                 <div class="fw-semibold">@Model.CourseName</div>
             </div>
-            <div class="col-md-6">
-                <label class="form-label text-muted">Batch</label>
+            <div class="col-md-4">
+                <label class="form-label text-muted small">Batch / Section</label>
                 <div class="fw-semibold">@Model.BatchName</div>
             </div>
-            <div class="col-md-6">
-                <label class="form-label text-muted">Academic Year</label>
+            <div class="col-md-4">
+                <label class="form-label text-muted small">Academic Year</label>
                 <div class="fw-semibold">@Model.AcademicYearName</div>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label text-muted">Date Range</label>
-                <div class="fw-semibold">@Model.EX_StartDate.ToString("dd-MMM-yyyy") to @Model.EX_EndDate.ToString("dd-MMM-yyyy")</div>
             </div>
         </div>
     </div>
 </div>
 
-@if (Model.Subjects.Any())
-{
-    <div class="card shadow-sm">
-        <div class="card-header"><h6 class="mb-0">Subjects</h6></div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+<div class="card shadow-sm">
+    <div class="card-header d-flex justify-content-between align-items-center bg-white">
+        <h6 class="mb-0 fw-bold">Configured Subjects, Teachers &amp; Schedule</h6>
+        <a asp-action="Subjects" asp-route-id="@Model.EX_Id" class="btn btn-sm btn-primary">Manage Subjects</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Subject</th>
+                    <th>Type</th>
+                    <th>Max Marks</th>
+                    <th>Pass Marks</th>
+                    <th>Exam Date &amp; Time</th>
+                    <th>Room</th>
+                    <th>Assigned Teachers</th>
+                    <th class="text-end">Paper Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (subjectConfig?.ConfiguredSubjects == null || !subjectConfig.ConfiguredSubjects.Any())
+                {
                     <tr>
-                        <th>Subject</th>
-                        <th>Max Marks</th>
-                        <th>Pass Marks</th>
-                        <th>Weightage (%)</th>
+                        <td colspan="8" class="text-center text-muted py-4">
+                            No subjects configured yet. <a asp-action="Subjects" asp-route-id="@Model.EX_Id">Configure subjects &amp; teachers now</a>.
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    @foreach (var s in Model.Subjects)
+                }
+                else
+                {
+                    var schedMap = (routine?.Subjects ?? new()).ToDictionary(x => x.ES_Id);
+                    foreach (var s in subjectConfig.ConfiguredSubjects)
                     {
+                        schedMap.TryGetValue(s.ExamSubjectId, out var sc);
                         <tr>
-                            <td>@(s.SubjectOptions.FirstOrDefault(x => x.Value == s.ES_SubjectId.ToString())?.Text ?? "-")</td>
-                            <td>@s.ES_MaxMarks</td>
-                            <td>@s.ES_PassMarks</td>
-                            <td>@(s.ES_Weightage?.ToString() ?? "-")</td>
+                            <td>
+                                <div class="fw-semibold">@s.SubjectName</div>
+                                <div class="text-muted small">@s.SubjectCode</div>
+                            </td>
+                            <td><span class="badge bg-light text-dark border">@s.SubjectType</span></td>
+                            <td>@s.MaxMarks</td>
+                            <td>@s.PassMarks</td>
+                            <td class="small">
+                                @if (sc?.ExamDate != null)
+                                {
+                                    <span>@sc.ExamDate.Value.ToString("dd MMM yyyy")</span>
+                                    @if (sc.StartTime != null && sc.EndTime != null)
+                                    {
+                                        <span class="text-muted d-block">@sc.StartTime.Value.ToString(@"hh\:mm") - @sc.EndTime.Value.ToString(@"hh\:mm")</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Not scheduled</span>
+                                }
+                            </td>
+                            <td>@(sc?.ClassroomName ?? "-")</td>
+                            <td class="small">@(string.IsNullOrWhiteSpace(s.AssignedTeacherNames) ? "Unassigned" : s.AssignedTeacherNames)</td>
+                            <td class="text-end text-nowrap">
+                                <a asp-action="Attendance" asp-route-examId="@Model.EX_Id" asp-route-examSubjectId="@s.ExamSubjectId"
+                                   class="btn btn-sm btn-outline-secondary" title="Exam Attendance"><i class="fa-solid fa-clipboard-user"></i></a>
+                                <a asp-action="BulkMarksEntry" asp-route-examId="@Model.EX_Id" asp-route-examSubjectId="@s.ExamSubjectId"
+                                   class="btn btn-sm btn-outline-success" title="Bulk Marks Entry"><i class="fa-solid fa-pen-to-square"></i></a>
+                                <a asp-action="SubjectResultSummary" asp-route-examSubjectId="@s.ExamSubjectId"
+                                   class="btn btn-sm btn-outline-primary" title="Subject Summary"><i class="fa-solid fa-chart-simple"></i></a>
+                            </td>
                         </tr>
                     }
-                </tbody>
-            </table>
-        </div>
+                }
+            </tbody>
+        </table>
     </div>
-}
+</div>
 
 @functions {
     string StatusBadgeClass(string status) => status switch
     {
         "Draft" => "bg-secondary",
         "Scheduled" => "bg-info text-dark",
+        "Published" => "bg-primary",
         "In Progress" => "bg-warning text-dark",
         "Completed" => "bg-success",
         "Cancelled" => "bg-danger",
         _ => "bg-light text-dark"
     };
+}
+
+@section Scripts {
+    <script>
+        $(function () {
+            var token = $('input[name="__RequestVerificationToken"]').val();
+            $('#btnPublishExam').on('click', function () {
+                $.post('/Exam/PublishExam/@Model.EX_Id', { __RequestVerificationToken: token }, function (res) {
+                    if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 600); }
+                    else toastr.error(res.message);
+                });
+            });
+            $('#btnUnpublishExam').on('click', function () {
+                $.post('/Exam/UnpublishExam/@Model.EX_Id', { __RequestVerificationToken: token }, function (res) {
+                    if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 600); }
+                    else toastr.error(res.message);
+                });
+            });
+        });
+    </script>
 }

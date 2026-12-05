@@ -1,0 +1,117 @@
+@model IMS.Models.ViewModels.ExamAttendanceViewModel
+@{
+    ViewData["Title"] = "Exam Attendance";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-clipboard-user text-primary me-2"></i>Exam Attendance</h4>
+        <p class="text-muted small mb-0">@Model.ExamName &bull; <span class="fw-semibold text-dark">@Model.SubjectName</span></p>
+    </div>
+    <div>
+        <a asp-controller="Exam" asp-action="Details" asp-route-id="@Model.ExamId" class="btn btn-outline-secondary btn-sm me-1">
+            <i class="fa-solid fa-arrow-left me-1"></i> Back
+        </a>
+        <button id="btnSaveAttendance" class="btn btn-primary shadow-sm">
+            <i class="fa-solid fa-floppy-disk me-1"></i> Save Attendance
+        </button>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body py-2 d-flex justify-content-between align-items-center">
+        <span class="small text-muted">Quick Actions:</span>
+        <div>
+            <button type="button" class="btn btn-sm btn-outline-success me-1" id="btnMarkAllPresent">
+                <i class="fa-solid fa-check-double me-1"></i> Mark All Present
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger" id="btnMarkAllAbsent">
+                <i class="fa-solid fa-user-xmark me-1"></i> Mark All Absent
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive p-3">
+        <table class="table table-hover align-middle mb-0" id="attendanceTable">
+            <thead class="table-light">
+                <tr>
+                    <th>Student Code</th>
+                    <th>Student Name</th>
+                    <th style="min-width: 180px;">Attendance Status</th>
+                    <th>Remarks</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.Students)
+                {
+                    <tr>
+                        <td class="fw-semibold">
+                            <input type="hidden" class="student-id" value="@s.StudentId" />
+                            @s.StudentCode
+                        </td>
+                        <td>@s.StudentName</td>
+                        <td>
+                            <select class="form-select form-select-sm status-select">
+                                <option value="Present" selected="@(s.AttendanceStatus == "Present" ? "selected" : null)">Present</option>
+                                <option value="Absent" selected="@(s.AttendanceStatus == "Absent" ? "selected" : null)">Absent</option>
+                                <option value="Late" selected="@(s.AttendanceStatus == "Late" ? "selected" : null)">Late</option>
+                                <option value="MedicalLeave" selected="@(s.AttendanceStatus == "MedicalLeave" ? "selected" : null)">Medical Leave</option>
+                                <option value="Malpractice" selected="@(s.AttendanceStatus == "Malpractice" ? "selected" : null)">Malpractice</option>
+                                <option value="Withheld" selected="@(s.AttendanceStatus == "Withheld" ? "selected" : null)">Withheld</option>
+                            </select>
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm remarks-input" value="@s.Remarks" placeholder="Optional remarks..." />
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            $('#btnMarkAllPresent').on('click', function () {
+                $('.status-select').val('Present');
+            });
+            $('#btnMarkAllAbsent').on('click', function () {
+                $('.status-select').val('Absent');
+            });
+
+            $('#btnSaveAttendance').on('click', function () {
+                var entries = [];
+                $('#attendanceTable tbody tr').each(function () {
+                    var $tr = $(this);
+                    entries.push({
+                        StudentId: $tr.find('.student-id').val(),
+                        AttendanceStatus: $tr.find('.status-select').val(),
+                        Remarks: $tr.find('.remarks-input').val()
+                    });
+                });
+
+                $.ajax({
+                    url: '/Exam/SaveAttendance',
+                    type: 'POST',
+                    headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                    data: {
+                        ExamId: '@Model.ExamId',
+                        ExamSubjectId: '@Model.ExamSubjectId',
+                        Students: entries
+                    },
+                    success: function (res) {
+                        alert(res.message || 'Attendance saved.');
+                    },
+                    error: function () {
+                        alert('Failed to save attendance.');
+                    }
+                });
+            });
+        });
+    </script>
+}

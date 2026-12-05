@@ -1,0 +1,313 @@
+@model IMS.Models.ViewModels.BulkMarksEntryViewModel
+@{
+    ViewData["Title"] = "Marks Entry";
+    var isReadOnly = !Model.IsEditable;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 d-print-none">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-pen-nib text-primary me-2"></i>Marks Entry Grid</h4>
+        <p class="text-muted small mb-0">
+            @Model.ExamName &bull; @Model.CourseName @Model.BatchName &bull;
+            <span class="fw-semibold text-dark">@Model.SubjectName</span> &bull;
+            Max: <span class="badge bg-secondary">@Model.MaxMarks</span> &bull;
+            Pass: <span class="badge bg-light text-dark border">@Model.PassMarks</span> &bull;
+            Status: <span class="badge @(isReadOnly ? "bg-dark" : "bg-info text-dark")">@Model.CurrentStatus</span>
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="MyExams" class="btn btn-outline-secondary btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i> Back
+        </a>
+        <a asp-action="SubjectResultSummary" asp-route-examSubjectId="@Model.ExamSubjectId" class="btn btn-outline-info btn-sm">
+            <i class="fa-solid fa-chart-simple me-1"></i> Summary &amp; Export
+        </a>
+        @if (!isReadOnly)
+        {
+            <button id="btnSaveMarksDraft" class="btn btn-outline-primary btn-sm">
+                <i class="fa-solid fa-floppy-disk me-1"></i> Save Draft
+            </button>
+            <button id="btnSubmitVerification" class="btn btn-success btn-sm">
+                <i class="fa-solid fa-paper-plane me-1"></i> Final Submit
+            </button>
+        }
+    </div>
+</div>
+
+@await Html.PartialAsync("_ExamSubNav")
+@Html.AntiForgeryToken()
+
+@if (isReadOnly)
+{
+    <div class="alert alert-warning py-2 mb-3">
+        <i class="fa-solid fa-lock me-1"></i>
+        Marks for this paper are currently <strong>@Model.CurrentStatus</strong>. Edits are disabled until an administrator unlocks it.
+    </div>
+}
+
+<div id="marksErrorAlert" class="alert alert-danger d-none py-2 mb-3"></div>
+
+<div class="card shadow-sm mb-4">
+    <div class="table-responsive p-3">
+        <table class="table table-hover align-middle mb-0 small" id="marksTable">
+            <thead class="table-light">
+                <tr>
+                    <th>Roll No</th>
+                    <th>Student Code</th>
+                    <th>Student Name</th>
+                    @if (Model.HasTheory) { <th>Theory @(Model.TheoryMaxMarks.HasValue ? $"/{Model.TheoryMaxMarks}" : "")</th> }
+                    @if (Model.HasPractical) { <th>Practical @(Model.PracticalMaxMarks.HasValue ? $"/{Model.PracticalMaxMarks}" : "")</th> }
+                    @if (Model.HasInternal) { <th>Internal @(Model.InternalMaxMarks.HasValue ? $"/{Model.InternalMaxMarks}" : "")</th> }
+                    @if (Model.HasProject) { <th>Project @(Model.ProjectMaxMarks.HasValue ? $"/{Model.ProjectMaxMarks}" : "")</th> }
+                    <th style="width:110px;">Total / @Model.MaxMarks</th>
+                    <th class="text-center">Absent</th>
+                    <th class="text-center">Exempt</th>
+                    <th>Remarks</th>
+                    <th>Last Updated</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.Students)
+                {
+                    var rowDisabled = isReadOnly || s.IsAbsent || s.IsExempt;
+                    <tr class="student-mark-row">
+                        <td class="fw-semibold">@(s.RollNumber ?? "-")</td>
+                        <td>
+                            <input type="hidden" class="student-id" value="@s.StudentId" />
+                            <input type="hidden" class="student-name-val" value="@s.StudentName" />
+                            @s.StudentCode
+                        </td>
+                        <td class="fw-semibold">@s.StudentName</td>
+                        @if (Model.HasTheory)
+                        {
+                            <td>
+                                <input type="number" step="0.5" class="form-control form-control-sm theory-marks component-marks"
+                                       style="width:85px;" min="0" max="@(Model.TheoryMaxMarks ?? Model.MaxMarks)"
+                                       value="@s.TheoryMarks" @(rowDisabled ? "disabled" : "") />
+                            </td>
+                        }
+                        @if (Model.HasPractical)
+                        {
+                            <td>
+                                <input type="number" step="0.5" class="form-control form-control-sm practical-marks component-marks"
+                                       style="width:85px;" min="0" max="@(Model.PracticalMaxMarks ?? Model.MaxMarks)"
+                                       value="@s.PracticalMarks" @(rowDisabled ? "disabled" : "") />
+                            </td>
+                        }
+                        @if (Model.HasInternal)
+                        {
+                            <td>
+                                <input type="number" step="0.5" class="form-control form-control-sm internal-marks component-marks"
+                                       style="width:85px;" min="0" max="@(Model.InternalMaxMarks ?? Model.MaxMarks)"
+                                       value="@s.InternalMarks" @(rowDisabled ? "disabled" : "") />
+                            </td>
+                        }
+                        @if (Model.HasProject)
+                        {
+                            <td>
+                                <input type="number" step="0.5" class="form-control form-control-sm project-marks component-marks"
+                                       style="width:85px;" min="0" max="@(Model.ProjectMaxMarks ?? Model.MaxMarks)"
+                                       value="@s.ProjectMarks" @(rowDisabled ? "disabled" : "") />
+                            </td>
+                        }
+                        <td>
+                            <input type="number" step="0.5" class="form-control form-control-sm fw-bold total-marks"
+                                   style="width:95px;" min="0" max="@Model.MaxMarks"
+                                   value="@s.MarksObtained" @(rowDisabled ? "disabled" : "") />
+                        </td>
+                        <td class="text-center">
+                            <input type="checkbox" class="form-check-input is-absent" @(s.IsAbsent ? "checked" : "") @(isReadOnly ? "disabled" : "") />
+                        </td>
+                        <td class="text-center">
+                            <input type="checkbox" class="form-check-input is-exempt" @(s.IsExempt ? "checked" : "") @(isReadOnly ? "disabled" : "") />
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm remarks-input"
+                                   value="@s.Remarks" placeholder="Optional..." @(isReadOnly ? "disabled" : "") />
+                        </td>
+                        <td class="text-muted">
+                            @(s.UpdatedByName != null ? $"{s.UpdatedByName} ({s.UpdatedAt?.ToLocalTime():dd MMM HH:mm})" : "-")
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Paper Audit Trail -->
+<div class="card shadow-sm">
+    <div class="card-header bg-white">
+        <h6 class="mb-0 fw-bold"><i class="fa-solid fa-clock-rotate-left text-secondary me-2"></i>Paper Change &amp; Workflow Audit Log</h6>
+    </div>
+    <div class="table-responsive p-2">
+        <table class="table table-sm table-striped align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>When</th>
+                    <th>From Status</th>
+                    <th>To Status</th>
+                    <th>Who</th>
+                    <th>Notes</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.AuditTrail.Any())
+                {
+                    <tr><td colspan="5" class="text-center text-muted py-3">No mark edits or workflow transitions recorded yet.</td></tr>
+                }
+                @foreach (var log in Model.AuditTrail)
+                {
+                    <tr>
+                        <td>@log.ActionAt.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")</td>
+                        <td>@(log.FromStatus ?? "-")</td>
+                        <td><span class="badge bg-primary">@log.ToStatus</span></td>
+                        <td class="fw-semibold">@log.ActionBy</td>
+                        <td>@(log.Remarks ?? "-")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            var maxMarks = @Model.MaxMarks;
+            var thMax = @(Model.TheoryMaxMarks?.ToString() ?? "null");
+            var prMax = @(Model.PracticalMaxMarks?.ToString() ?? "null");
+            var inMax = @(Model.InternalMaxMarks?.ToString() ?? "null");
+            var poMax = @(Model.ProjectMaxMarks?.ToString() ?? "null");
+            var token = $('input[name="__RequestVerificationToken"]').val();
+
+            $('.component-marks').on('input', function () {
+                var $row = $(this).closest('tr');
+                if ($row.find('.is-absent').is(':checked') || $row.find('.is-exempt').is(':checked')) return;
+                var total = (parseFloat($row.find('.theory-marks').val()) || 0)
+                          + (parseFloat($row.find('.practical-marks').val()) || 0)
+                          + (parseFloat($row.find('.internal-marks').val()) || 0)
+                          + (parseFloat($row.find('.project-marks').val()) || 0);
+                $row.find('.total-marks').val(total);
+            });
+
+            $('.is-absent, .is-exempt').on('change', function () {
+                var $row = $(this).closest('tr');
+                if ($(this).hasClass('is-absent') && $(this).is(':checked')) $row.find('.is-exempt').prop('checked', false);
+                if ($(this).hasClass('is-exempt') && $(this).is(':checked')) $row.find('.is-absent').prop('checked', false);
+
+                var disabled = $row.find('.is-absent').is(':checked') || $row.find('.is-exempt').is(':checked');
+                $row.find('.component-marks, .total-marks').prop('disabled', disabled).removeClass('is-invalid');
+                if (disabled) {
+                    $row.find('.component-marks').val('');
+                    $row.find('.total-marks').val('0');
+                }
+            });
+
+            function collectAndValidate() {
+                $('#marksErrorAlert').addClass('d-none').text('');
+                $('.is-invalid').removeClass('is-invalid');
+                var entries = [];
+                var errors = [];
+
+                $('#marksTable tbody tr').each(function () {
+                    var $tr = $(this);
+                    var name = $tr.find('.student-name-val').val();
+                    var isAbs = $tr.find('.is-absent').is(':checked');
+                    var isEx = $tr.find('.is-exempt').is(':checked');
+
+                    var readNum = function (sel, cap, label) {
+                        var el = $tr.find(sel);
+                        if (!el.length) return null;
+                        var raw = (el.val() || '').trim();
+                        if (raw === '') return null;
+                        var val = Number(raw);
+                        if (isNaN(val)) { el.addClass('is-invalid'); errors.push(name + ': ' + label + ' must be numeric.'); return null; }
+                        if (val < 0) { el.addClass('is-invalid'); errors.push(name + ': ' + label + ' cannot be negative.'); }
+                        if (cap !== null && val > cap) { el.addClass('is-invalid'); errors.push(name + ': ' + label + ' exceeds max (' + cap + ').'); }
+                        return val;
+                    };
+
+                    var th = !isAbs && !isEx ? readNum('.theory-marks', thMax ?? maxMarks, 'Theory') : null;
+                    var pr = !isAbs && !isEx ? readNum('.practical-marks', prMax ?? maxMarks, 'Practical') : null;
+                    var iM = !isAbs && !isEx ? readNum('.internal-marks', inMax ?? maxMarks, 'Internal') : null;
+                    var po = !isAbs && !isEx ? readNum('.project-marks', poMax ?? maxMarks, 'Project') : null;
+                    var tot = !isAbs && !isEx ? readNum('.total-marks', maxMarks, 'Total') : 0;
+
+                    entries.push({
+                        StudentId: $tr.find('.student-id').val(),
+                        StudentName: name,
+                        MarksObtained: tot,
+                        TheoryMarks: th,
+                        PracticalMarks: pr,
+                        InternalMarks: iM,
+                        ProjectMarks: po,
+                        IsAbsent: isAbs,
+                        IsExempt: isEx,
+                        Remarks: $tr.find('.remarks-input').val()
+                    });
+                });
+
+                if (errors.length > 0) {
+                    $('#marksErrorAlert').text(errors[0]).removeClass('d-none');
+                    toastr.error(errors[0]);
+                    return null;
+                }
+                return entries;
+            }
+
+            function saveMarks(submitAfter) {
+                var entries = collectAndValidate();
+                if (!entries) return;
+
+                $.ajax({
+                    url: '/Exam/SaveBulkMarks',
+                    type: 'POST',
+                    headers: { 'RequestVerificationToken': token },
+                    data: {
+                        ExamId: '@Model.ExamId',
+                        ExamSubjectId: '@Model.ExamSubjectId',
+                        Students: entries
+                    },
+                    success: function (res) {
+                        if (!res.success) {
+                            $('#marksErrorAlert').text(res.message).removeClass('d-none');
+                            toastr.error(res.message);
+                            return;
+                        }
+                        if (!submitAfter) {
+                            toastr.success(res.message || 'Draft saved.');
+                            setTimeout(() => location.reload(), 600);
+                            return;
+                        }
+                        $.ajax({
+                            url: '/Exam/SubmitMarks?examSubjectId=@Model.ExamSubjectId',
+                            type: 'POST',
+                            headers: { 'RequestVerificationToken': token },
+                            success: function (subRes) {
+                                if (subRes.success) {
+                                    toastr.success(subRes.message || 'Marks submitted for verification.');
+                                    setTimeout(() => location.reload(), 600);
+                                } else {
+                                    $('#marksErrorAlert').text(subRes.message).removeClass('d-none');
+                                    toastr.error(subRes.message);
+                                }
+                            }
+                        });
+                    },
+                    error: function (xhr) {
+                        var msg = xhr.responseJSON?.message || 'Failed to save marks.';
+                        $('#marksErrorAlert').text(msg).removeClass('d-none');
+                        toastr.error(msg);
+                    }
+                });
+            }
+
+            $('#btnSaveMarksDraft').on('click', function () { saveMarks(false); });
+            $('#btnSubmitVerification').on('click', function () {
+                if (!confirm('Final submit marks for verification? You will no longer be able to edit until unlocked.')) return;
+                saveMarks(true);
+            });
+        });
+    </script>
+}

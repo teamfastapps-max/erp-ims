@@ -1,0 +1,105 @@
+@model List<IMS.Models.ViewModels.TeacherAssignedPaperViewModel>
+@{
+    ViewData["Title"] = "My Exam Papers (Teacher Workspace)";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-chalkboard-user text-primary me-2"></i>My Assigned Exam Papers</h4>
+        <p class="text-muted small mb-0">Only classes, sections, and subjects assigned to you appear below. Locked/submitted marks are read-only.</p>
+    </div>
+    <a asp-action="MyInvigilation" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-user-shield me-1"></i> View Invigilation Duties
+    </a>
+</div>
+
+@await Html.PartialAsync("_ExamSubNav")
+
+<div class="card shadow-sm">
+    <div class="table-responsive p-3">
+        <table class="table table-hover align-middle mb-0" id="myPapersTable">
+            <thead class="table-light">
+                <tr>
+                    <th>Examination</th>
+                    <th>Class / Section</th>
+                    <th>Subject</th>
+                    <th>Schedule &amp; Room</th>
+                    <th>Marks Progress</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">
+                            <i class="fa-regular fa-clipboard fs-4 d-block mb-2"></i>
+                            No examination papers are currently assigned to your account.
+                        </td>
+                    </tr>
+                }
+                @foreach (var p in Model)
+                {
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">@p.ExamName</div>
+                            <div class="text-muted small">@p.ExamCode &bull; <span class="badge bg-light text-dark border">@p.ExamStatus</span></div>
+                        </td>
+                        <td class="small">@p.CourseName &ndash; @p.BatchName</td>
+                        <td>
+                            <div class="fw-semibold">@p.SubjectName</div>
+                            <div class="text-muted small">@p.SubjectCode &bull; Max: @p.MaxMarks / Pass: @p.PassMarks</div>
+                        </td>
+                        <td class="small">
+                            @if (p.ExamDate.HasValue)
+                            {
+                                <div>@p.ExamDate.Value.ToString("dd MMM yyyy")</div>
+                                <div class="text-muted">@(p.StartTime?.ToString(@"hh\:mm")) &ndash; @(p.EndTime?.ToString(@"hh\:mm")) @(string.IsNullOrEmpty(p.ClassroomName) ? "" : $"({p.ClassroomName})")</div>
+                            }
+                            else
+                            {
+                                <span class="text-muted">Not scheduled</span>
+                            }
+                        </td>
+                        <td>
+                            <span class="badge @(p.MarksEntered >= p.EligibleStudents && p.EligibleStudents > 0 ? "bg-success" : "bg-warning text-dark")">
+                                @p.MarksEntered / @p.EligibleStudents Entered
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge @StatusBadge(p.SubmissionStatus)">@p.SubmissionStatus</span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="BulkMarksEntry" asp-route-examId="@p.ExamId" asp-route-examSubjectId="@p.ExamSubjectId"
+                               class="btn btn-sm @(p.SubmissionStatus == "Draft" ? "btn-primary" : "btn-outline-secondary")">
+                                <i class="fa-solid @(p.SubmissionStatus == "Draft" ? "fa-pen-to-square" : "fa-eye") me-1"></i>
+                                @(p.SubmissionStatus == "Draft" ? "Enter Marks" : "View Marks")
+                            </a>
+                            <a asp-action="Attendance" asp-route-examId="@p.ExamId" asp-route-examSubjectId="@p.ExamSubjectId"
+                               class="btn btn-sm btn-outline-info" title="Exam Hall Attendance">
+                                <i class="fa-solid fa-clipboard-user"></i>
+                            </a>
+                            <a asp-action="SubjectResultSummary" asp-route-examSubjectId="@p.ExamSubjectId"
+                               class="btn btn-sm btn-outline-success" title="Class Summary &amp; Export">
+                                <i class="fa-solid fa-chart-simple me-1"></i> Summary
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@functions {
+    string StatusBadge(string s) => s switch
+    {
+        "Draft" => "bg-secondary",
+        "Submitted" => "bg-info text-dark",
+        "Verified" => "bg-primary",
+        "Approved" => "bg-success",
+        "Locked" => "bg-dark",
+        _ => "bg-light text-dark"
+    };
+}
