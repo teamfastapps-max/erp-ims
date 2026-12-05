@@ -12,6 +12,10 @@ namespace IMS.DAL.Interfaces
         Task<(List<FeeStructure> Items, int TotalCount)> GetPagedAsync(
             Guid tenantId, string? searchTerm, Guid? academicYearId,
             int pageNumber, int pageSize);
+        Task<List<FeeStructure>> FindMatchingAsync(
+            Guid tenantId, Guid? academicYearId, Guid? courseId, Guid? batchId, string? admissionType);
+        Task<List<DiscountRecord>> GetActiveDiscountsAsync(Guid tenantId);
+        Task<DiscountRecord?> GetDiscountByIdAsync(Guid discountId, Guid tenantId);
         Task<bool> IsCodeTakenAsync(Guid tenantId, string code, Guid? excludeId);
         Task<Guid> CreateAsync(FeeStructure feeStructure);
         Task<bool> UpdateAsync(FeeStructure feeStructure);

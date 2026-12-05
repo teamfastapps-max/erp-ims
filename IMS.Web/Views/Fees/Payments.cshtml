@@ -184,7 +184,7 @@
             var paymentId = $(this).data('id');
             var reason = $('#cancelReason-' + paymentId).val();
             if (!reason || reason.trim() === '') {
-                alert('Please provide a reason for cancelling this payment.');
+                IMSAlert.warning('Please provide a reason for cancelling this payment.');
                 return;
             }
 
@@ -202,17 +202,16 @@
                     __RequestVerificationToken: token
                 },
                 success: function(res){
-                    if (res.success) {
+                    if (IMSAlert.handleResponse(res, 'Payment reversed successfully.')) {
                         $('#cancelModal-' + paymentId).modal('hide');
-                        location.reload();
+                        setTimeout(function() { location.reload(); }, 700);
                     } else {
                         $btn.prop('disabled', false).text('Confirm Reversal');
-                        alert(res.message || 'Error reversing payment.');
                     }
                 },
-                error: function(){
+                error: function(xhr){
                     $btn.prop('disabled', false).text('Confirm Reversal');
-                    alert('Server error while reversing payment.');
+                    IMSAlert.handleAjaxError(xhr);
                 }
             });
         });

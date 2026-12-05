@@ -15,6 +15,7 @@ namespace IMS.Services.Interfaces
         Task<ServiceResult> CreateAsync(EnrollmentFormViewModel model, Guid tenantId);
         Task<ServiceResult> UpdateAsync(EnrollmentFormViewModel model, Guid tenantId);
         Task<ServiceResult> DeleteAsync(Guid id, Guid tenantId);
+        Task<ServiceResult> WithdrawAsync(Guid id, string reason, Guid tenantId, Guid performedBy);
 
         void PopulateDropdowns(EnrollmentFormViewModel vm);
 

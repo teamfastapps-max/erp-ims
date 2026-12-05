@@ -65,20 +65,11 @@ $(function () {
             type: "POST",
             data: $form.serialize(),
             success: function (r) {
-                if (r.success) {
-                    if (window.toastr) {
-                        toastr.success(r.message || "Enrollment updated successfully!");
-                    } else {
-                        alert(r.message || "Enrollment updated successfully!");
-                    }
+                if (IMSAlert.handleResponse(r, "Enrollment updated successfully!", "#enrollmentForm")) {
                     setTimeout(function () {
                         window.location.href = "/Enrollment/Index";
                     }, 800);
                 } else {
-                    if (window.toastr) {
-                        toastr.error(r.message || "Failed to update enrollment. Please check the errors.");
-                    }
-
                     if (r.errors) {
                         var firstInvalid = null;
                         $.each(r.errors, function (field, msg) {
@@ -90,32 +81,20 @@ $(function () {
                                     $input.next(".select2-container").find(".select2-selection").addClass("border-danger");
                                 }
                                 var $errDiv = $form.find(".field-error[data-for='" + cleanField + "']");
-                                if ($errDiv.length) {
-                                    $errDiv.html(msg);
-                                } else {
-                                    $input.after('<div class="invalid-feedback d-block">' + msg + '</div>');
-                                }
+                                if ($errDiv.length) $errDiv.text(msg);
                                 if (!firstInvalid) firstInvalid = $input;
                             }
                         });
-
                         if (firstInvalid) {
-                            $('html, body').animate({
-                                scrollTop: firstInvalid.offset().top - 100
-                            }, 300);
+                            $('html, body').animate({ scrollTop: firstInvalid.offset().top - 100 }, 300);
                             firstInvalid.focus();
                         }
                     }
-
                     $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Enrollment');
                 }
             },
             error: function (xhr) {
-                if (window.toastr) {
-                    toastr.error("An unexpected error occurred while communicating with the server.");
-                } else {
-                    alert("An unexpected error occurred.");
-                }
+                IMSAlert.handleAjaxError(xhr, "#enrollmentForm");
                 $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Enrollment');
             }
         });

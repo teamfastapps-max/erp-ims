@@ -13,6 +13,9 @@ namespace IMS.Models.ViewModels
         public string BatchName { get; set; } = string.Empty;
         public string AcademicYearName { get; set; } = string.Empty;
         public bool FS_IsActive { get; set; }
+        public string FS_AdmissionType { get; set; } = "All";
+        public decimal FS_TaxPercentage { get; set; }
+        public bool FS_AllowInstallments { get; set; }
         public decimal TotalAmount { get; set; }
     }
 
@@ -38,6 +41,13 @@ namespace IMS.Models.ViewModels
         public Guid FS_AcademicYearId { get; set; }
         public string? FS_Description { get; set; }
         public bool FS_IsActive { get; set; } = true;
+        public string FS_AdmissionType { get; set; } = "All";
+        public decimal FS_TaxPercentage { get; set; }
+        public decimal FS_LateFeeAmount { get; set; }
+        public int FS_LateFeeGraceDays { get; set; }
+        public bool FS_AllowInstallments { get; set; }
+        public decimal FS_FirstInstallmentPercent { get; set; } = 50m;
+        public int FS_InstallmentCount { get; set; } = 1;
 
         public List<FeeStructureItemFormViewModel> Items { get; set; } = new();
 
@@ -45,6 +55,7 @@ namespace IMS.Models.ViewModels
         public List<SelectListItem> BatchOptions { get; set; } = new();
         public List<SelectListItem> AcademicYearOptions { get; set; } = new();
         public List<SelectListItem> FeeCategoryOptions { get; set; } = new();
+        public List<SelectListItem> AdmissionTypeOptions { get; set; } = new();
     }
 
     public class FeeStructureItemFormViewModel
@@ -54,6 +65,10 @@ namespace IMS.Models.ViewModels
         public decimal FSI_Amount { get; set; }
         public int? FSI_DueDays { get; set; }
         public bool FSI_IsMandatory { get; set; } = true;
+        public bool FSI_IsAdmissionTime { get; set; } = true;
+        public int FSI_InstallmentNo { get; set; } = 1;
+        public string FSI_ApplicableFor { get; set; } = "All";
+        public string? FeeCategoryName { get; set; }
     }
 
     public class FeeInvoiceListItemViewModel

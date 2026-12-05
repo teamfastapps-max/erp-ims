@@ -38,14 +38,28 @@ namespace IMS.Services
         {
             pageNumber = pageNumber < 1 ? 1 : pageNumber;
             var (items, totalCount) = await _fsDAL.GetPagedAsync(tenantId, searchTerm, academicYearId, pageNumber, pageSize);
+            var listItems = new List<FeeStructureListItemViewModel>();
+            foreach (var f in items)
+            {
+                var subItems = await _fsiDAL.GetByFeeStructureIdAsync(f.FS_Id);
+                listItems.Add(new FeeStructureListItemViewModel
+                {
+                    FS_Id = f.FS_Id,
+                    FS_Code = f.FS_Code,
+                    FS_Name = f.FS_Name,
+                    CourseName = f.CourseName ?? "-",
+                    BatchName = f.BatchName ?? "-",
+                    AcademicYearName = f.AcademicYearName ?? "-",
+                    FS_IsActive = f.FS_IsActive,
+                    FS_AdmissionType = f.FS_AdmissionType,
+                    FS_TaxPercentage = f.FS_TaxPercentage,
+                    FS_AllowInstallments = f.FS_AllowInstallments,
+                    TotalAmount = subItems.Sum(x => x.FSI_Amount)
+                });
+            }
             return new FeeStructureIndexViewModel
             {
-                FeeStructures = items.Select(f => new FeeStructureListItemViewModel
-                {
-                    FS_Id = f.FS_Id, FS_Code = f.FS_Code, FS_Name = f.FS_Name,
-                    CourseName = f.CourseName ?? "-", BatchName = f.BatchName ?? "-",
-                    AcademicYearName = f.AcademicYearName ?? "-", FS_IsActive = f.FS_IsActive
-                }).ToList(),
+                FeeStructures = listItems,
                 SearchTerm = searchTerm, AcademicYearFilter = academicYearId,
                 PageNumber = pageNumber, PageSize = pageSize, TotalCount = totalCount,
                 AcademicYearOptions = GetMasterSelectList("AcademicYear", academicYearId?.ToString())
@@ -63,10 +77,21 @@ namespace IMS.Services
                 FS_CourseId = fs.FS_CourseId, FS_BatchId = fs.FS_BatchId,
                 FS_AcademicYearId = fs.FS_AcademicYearId, FS_Description = fs.FS_Description,
                 FS_IsActive = fs.FS_IsActive,
+                FS_AdmissionType = fs.FS_AdmissionType,
+                FS_TaxPercentage = fs.FS_TaxPercentage,
+                FS_LateFeeAmount = fs.FS_LateFeeAmount,
+                FS_LateFeeGraceDays = fs.FS_LateFeeGraceDays,
+                FS_AllowInstallments = fs.FS_AllowInstallments,
+                FS_FirstInstallmentPercent = fs.FS_FirstInstallmentPercent > 0 ? fs.FS_FirstInstallmentPercent : 50m,
+                FS_InstallmentCount = fs.FS_InstallmentCount > 0 ? fs.FS_InstallmentCount : 1,
                 Items = items.Select(i => new FeeStructureItemFormViewModel
                 {
                     FSI_Id = i.FSI_Id, FSI_FeeCategoryId = i.FSI_FeeCategoryId,
-                    FSI_Amount = i.FSI_Amount, FSI_DueDays = i.FSI_DueDays, FSI_IsMandatory = i.FSI_IsMandatory
+                    FSI_Amount = i.FSI_Amount, FSI_DueDays = i.FSI_DueDays, FSI_IsMandatory = i.FSI_IsMandatory,
+                    FSI_IsAdmissionTime = i.FSI_IsAdmissionTime,
+                    FSI_InstallmentNo = i.FSI_InstallmentNo > 0 ? i.FSI_InstallmentNo : 1,
+                    FSI_ApplicableFor = string.IsNullOrWhiteSpace(i.FSI_ApplicableFor) ? "All" : i.FSI_ApplicableFor,
+                    FeeCategoryName = i.FeeCategoryName
                 }).ToList()
             };
             PopulateFeeStructureDropdowns(vm, tenantId);
@@ -75,30 +100,13 @@ namespace IMS.Services
 
         public async Task<ServiceResult> CreateFeeStructureAsync(FeeStructureFormViewModel model, Guid tenantId)
         {
+            var validationError = ValidateFeeStructureModel(model);
+            if (validationError != null) return ServiceResult.Fail(validationError);
             if (!string.IsNullOrWhiteSpace(model.FS_Code) && await _fsDAL.IsCodeTakenAsync(tenantId, model.FS_Code, null))
                 return ServiceResult.Fail("This fee structure code is already in use.");
-            var entity = new FeeStructure 
-            { 
-                FS_Id = Guid.NewGuid(), 
-                FS_TenantId = tenantId, 
-                FS_Name = model.FS_Name, 
-                FS_Code = model.FS_Code, 
-                FS_CourseId = model.FS_CourseId, 
-                FS_BatchId = model.FS_BatchId, 
-                FS_AcademicYearId = model.FS_AcademicYearId, 
-                FS_Description = model.FS_Description, 
-                FS_IsActive = model.FS_IsActive 
-            };
+            var entity = MapFeeStructureEntity(model, Guid.NewGuid(), tenantId);
             var id = await _fsDAL.CreateAsync(entity);
-            var fsiItems = model.Items.Select(i => new FeeStructureItem 
-            { 
-                FSI_Id = Guid.NewGuid(), 
-                FSI_FeeStructureId = id, 
-                FSI_FeeCategoryId = i.FSI_FeeCategoryId, 
-                FSI_Amount = i.FSI_Amount, 
-                FSI_DueDays = i.FSI_DueDays, 
-                FSI_IsMandatory = i.FSI_IsMandatory 
-            }).ToList();
+            var fsiItems = MapFeeStructureItems(model.Items, id);
             await _fsiDAL.SaveItemsAsync(id, fsiItems);
             return ServiceResult.Ok("Fee structure created successfully.", id);
         }
@@ -106,32 +114,66 @@ namespace IMS.Services
         public async Task<ServiceResult> UpdateFeeStructureAsync(FeeStructureFormViewModel model, Guid tenantId)
         {
             if (!model.FS_Id.HasValue) return ServiceResult.Fail("Fee Structure Id is required.");
+            var validationError = ValidateFeeStructureModel(model);
+            if (validationError != null) return ServiceResult.Fail(validationError);
             if (await _fsDAL.IsCodeTakenAsync(tenantId, model.FS_Code, model.FS_Id)) return ServiceResult.Fail("This code is already in use.");
-            var entity = new FeeStructure 
-            { 
-                FS_Id = model.FS_Id.Value, 
-                FS_TenantId = tenantId, 
-                FS_Name = model.FS_Name, 
-                FS_Code = model.FS_Code, 
-                FS_CourseId = model.FS_CourseId, 
-                FS_BatchId = model.FS_BatchId, 
-                FS_AcademicYearId = model.FS_AcademicYearId, 
-                FS_Description = model.FS_Description, 
-                FS_IsActive = model.FS_IsActive 
-            };
+            var entity = MapFeeStructureEntity(model, model.FS_Id.Value, tenantId);
             var success = await _fsDAL.UpdateAsync(entity);
-            var fsiItems = model.Items.Select(i => new FeeStructureItem 
-            { 
-                FSI_Id = i.FSI_Id ?? Guid.NewGuid(), 
-                FSI_FeeStructureId = model.FS_Id.Value, 
-                FSI_FeeCategoryId = i.FSI_FeeCategoryId, 
-                FSI_Amount = i.FSI_Amount, 
-                FSI_DueDays = i.FSI_DueDays, 
-                FSI_IsMandatory = i.FSI_IsMandatory 
-            }).ToList();
+            var fsiItems = MapFeeStructureItems(model.Items, model.FS_Id.Value);
             await _fsiDAL.SaveItemsAsync(model.FS_Id.Value, fsiItems);
             return success ? ServiceResult.Ok("Fee structure updated successfully.") : ServiceResult.Fail("Fee structure not found.");
         }
+
+        private static string? ValidateFeeStructureModel(FeeStructureFormViewModel model)
+        {
+            if (string.IsNullOrWhiteSpace(model.FS_Name) || string.IsNullOrWhiteSpace(model.FS_Code))
+                return "Fee structure name and code are required.";
+            if (model.FS_TaxPercentage < 0 || model.FS_TaxPercentage > 100)
+                return "Tax percentage must be between 0 and 100.";
+            if (model.FS_LateFeeAmount < 0 || model.FS_LateFeeGraceDays < 0)
+                return "Late fee amount and grace days cannot be negative.";
+            if (model.FS_AllowInstallments && (model.FS_FirstInstallmentPercent <= 0 || model.FS_FirstInstallmentPercent > 100))
+                return "First installment percentage must be between 1 and 100.";
+            if (model.Items == null || model.Items.Count == 0)
+                return "Please add at least one fee head item to the fee structure.";
+            if (model.Items.Any(i => i.FSI_Amount < 0))
+                return "Fee head amounts cannot be negative.";
+            return null;
+        }
+
+        private static FeeStructure MapFeeStructureEntity(FeeStructureFormViewModel model, Guid id, Guid tenantId) => new()
+        {
+            FS_Id = id,
+            FS_TenantId = tenantId,
+            FS_Name = model.FS_Name.Trim(),
+            FS_Code = model.FS_Code.Trim(),
+            FS_CourseId = model.FS_CourseId,
+            FS_BatchId = model.FS_BatchId,
+            FS_AcademicYearId = model.FS_AcademicYearId,
+            FS_Description = model.FS_Description,
+            FS_IsActive = model.FS_IsActive,
+            FS_AdmissionType = string.IsNullOrWhiteSpace(model.FS_AdmissionType) ? "All" : model.FS_AdmissionType,
+            FS_TaxPercentage = model.FS_TaxPercentage,
+            FS_LateFeeAmount = model.FS_LateFeeAmount,
+            FS_LateFeeGraceDays = model.FS_LateFeeGraceDays,
+            FS_AllowInstallments = model.FS_AllowInstallments,
+            FS_FirstInstallmentPercent = model.FS_FirstInstallmentPercent > 0 ? model.FS_FirstInstallmentPercent : 50m,
+            FS_InstallmentCount = model.FS_InstallmentCount > 0 ? model.FS_InstallmentCount : 1
+        };
+
+        private static List<FeeStructureItem> MapFeeStructureItems(IEnumerable<FeeStructureItemFormViewModel> items, Guid structureId)
+            => items.Select(i => new FeeStructureItem
+            {
+                FSI_Id = i.FSI_Id ?? Guid.NewGuid(),
+                FSI_FeeStructureId = structureId,
+                FSI_FeeCategoryId = i.FSI_FeeCategoryId,
+                FSI_Amount = i.FSI_Amount,
+                FSI_DueDays = i.FSI_DueDays,
+                FSI_IsMandatory = i.FSI_IsMandatory,
+                FSI_IsAdmissionTime = i.FSI_IsAdmissionTime,
+                FSI_InstallmentNo = i.FSI_InstallmentNo > 0 ? i.FSI_InstallmentNo : 1,
+                FSI_ApplicableFor = string.IsNullOrWhiteSpace(i.FSI_ApplicableFor) ? "All" : i.FSI_ApplicableFor
+            }).ToList();
 
         public async Task<ServiceResult> DeleteFeeStructureAsync(Guid id, Guid tenantId)
         {
@@ -144,6 +186,12 @@ namespace IMS.Services
             vm.BatchOptions = GetMasterSelectList("Batch", vm.FS_BatchId?.ToString());
             vm.AcademicYearOptions = GetMasterSelectList("AcademicYear", vm.FS_AcademicYearId.ToString());
             vm.FeeCategoryOptions = GetMasterSelectList("FeeCategory", null);
+            vm.AdmissionTypeOptions = new List<SelectListItem>
+            {
+                new("All Admissions", "All", vm.FS_AdmissionType == "All"),
+                new("New Admission Only", "New Admission", vm.FS_AdmissionType == "New Admission"),
+                new("Readmission Only", "Readmission", vm.FS_AdmissionType == "Readmission")
+            };
         }
 
         // ==================== Fee Invoices ====================

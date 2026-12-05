@@ -367,16 +367,16 @@
             const sourceBranch = document.getElementById('sourceBranchId').value;
 
             if (!sourceYear) {
-                alert("Please select the Source Academic Year.");
+                IMSAlert.warning("Please select the Source Academic Year.");
                 return;
             }
             if (!targetYear) {
-                alert("Please select the Destination Academic Year.");
+                IMSAlert.warning("Please select the Destination Academic Year.");
                 document.getElementById('targetAcademicYearId').focus();
                 return;
             }
             if (!targetClass) {
-                alert("Please select the Destination Class / Grade.");
+                IMSAlert.warning("Please select the Destination Class / Grade.");
                 document.getElementById('targetClassId').focus();
                 return;
             }
@@ -401,52 +401,48 @@
             });
 
             if (payloadStudents.length === 0) {
-                alert("Please select at least one student to promote.");
+                IMSAlert.warning("Please select at least one student to promote.");
                 return;
             }
 
-            if (!confirm(`Are you sure you want to process promotion for ${payloadStudents.length} student(s)?`)) {
-                return;
-            }
+            IMSAlert.confirm(`Are you sure you want to process promotion for ${payloadStudents.length} student(s)?`, { title: "Confirm Bulk Promotion", confirmText: "Process Promotion", type: "warning" }, function () {
+                const btn = document.getElementById('btnExecuteBulkPromotion');
+                const orig = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Processing...';
 
-            const btn = document.getElementById('btnExecuteBulkPromotion');
-            const orig = btn.innerHTML;
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Processing...';
+                const payload = {
+                    sourceAcademicYearId: sourceYear,
+                    targetAcademicYearId: targetYear,
+                    targetClassId: targetClass,
+                    targetSectionId: targetSection || null,
+                    targetBranchId: sourceBranch || null,
+                    targetFeeStructureId: targetFee || null,
+                    students: payloadStudents
+                };
 
-            const payload = {
-                sourceAcademicYearId: sourceYear,
-                targetAcademicYearId: targetYear,
-                targetClassId: targetClass,
-                targetSectionId: targetSection || null,
-                targetBranchId: sourceBranch || null,
-                targetFeeStructureId: targetFee || null,
-                students: payloadStudents
-            };
-
-            fetch('/Enrollment/ProcessBulkPromotion', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
-                },
-                body: JSON.stringify(payload)
-            })
-            .then(r => r.json())
-            .then(res => {
-                if (res.success) {
-                    alert("Bulk Promotion Successful!\n" + res.message);
-                    window.location.href = '/Enrollment/Index';
-                } else {
-                    alert("Promotion Failed:\n" + res.message);
+                fetch('/Enrollment/ProcessBulkPromotion', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
+                    },
+                    body: JSON.stringify(payload)
+                })
+                .then(r => r.json())
+                .then(res => {
+                    if (IMSAlert.handleResponse(res, "Bulk Promotion Successful!")) {
+                        setTimeout(() => { window.location.href = '/Enrollment/Index'; }, 900);
+                    } else {
+                        btn.disabled = false;
+                        btn.innerHTML = orig;
+                    }
+                })
+                .catch(() => {
+                    IMSAlert.error("An error occurred while processing bulk promotion.");
                     btn.disabled = false;
                     btn.innerHTML = orig;
-                }
-            })
-            .catch(err => {
-                alert("An error occurred during bulk promotion: " + err);
-                btn.disabled = false;
-                btn.innerHTML = orig;
+                });
             });
         });
     </script>

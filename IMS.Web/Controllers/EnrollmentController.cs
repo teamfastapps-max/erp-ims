@@ -1,14 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Data.SqlClient;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using IMS.Models.Common;
 using IMS.Models.ViewModels;
 using IMS.Services.Interfaces;
 using IMS.Helpers.Constants;
 using IMS.Web.Authorization;
+using IMS.Web.Extensions;
 
 namespace IMS.Web.Controllers
 {
@@ -72,28 +75,32 @@ namespace IMS.Web.Controllers
         [Permission(Permissions.AddEnrollment)]
         public async Task<IActionResult> AddEnrollment(EnrollmentFormViewModel model)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired. Please log in again." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired. Please log in again.", 401);
 
             if (!ModelState.IsValid)
             {
                 var errors = ModelState
                     .Where(x => x.Value?.Errors.Count > 0)
-                    .ToDictionary(
-                        k => k.Key,
-                        v => v.Value!.Errors.First().ErrorMessage
-                    );
-                return Json(new { success = false, message = "Please correct the highlighted fields.", errors });
+                    .ToDictionary(k => k.Key, v => v.Value!.Errors.First().ErrorMessage);
+                return this.JsonAlertValidation(errors);
             }
 
             try
             {
                 var result = await _service.CreateAsync(model, CurrentTenantId);
-                return Json(new { success = result.Success, message = result.Message, id = result.Id });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? AlertMessages.Created("Enrollment"), result.Id)
+                    : this.JsonAlertWarning(result.Message ?? "Unable to create enrollment.", 422);
+            }
+            catch (SqlException ex)
+            {
+                _logger.LogError(ex, "SQL error creating enrollment");
+                return this.JsonFromSqlException(ex, "Enrollment");
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error creating enrollment");
-                return Json(new { success = false, message = "An error occurred while saving the enrollment: " + ex.Message });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 
@@ -101,28 +108,53 @@ namespace IMS.Web.Controllers
         [Permission(Permissions.UpdateEnrollment)]
         public async Task<IActionResult> EditEnrollment(EnrollmentFormViewModel model)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired. Please log in again." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired. Please log in again.", 401);
 
             if (!ModelState.IsValid)
             {
                 var errors = ModelState
                     .Where(x => x.Value?.Errors.Count > 0)
-                    .ToDictionary(
-                        k => k.Key,
-                        v => v.Value!.Errors.First().ErrorMessage
-                    );
-                return Json(new { success = false, message = "Please correct the highlighted fields.", errors });
+                    .ToDictionary(k => k.Key, v => v.Value!.Errors.First().ErrorMessage);
+                return this.JsonAlertValidation(errors);
             }
 
             try
             {
                 var result = await _service.UpdateAsync(model, CurrentTenantId);
-                return Json(new { success = result.Success, message = result.Message, id = result.Id });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? AlertMessages.Updated("Enrollment"), result.Id)
+                    : this.JsonAlertWarning(result.Message ?? "Unable to update enrollment.", 422);
+            }
+            catch (SqlException ex)
+            {
+                _logger.LogError(ex, "SQL error updating enrollment");
+                return this.JsonFromSqlException(ex, "Enrollment");
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error updating enrollment");
-                return Json(new { success = false, message = "An error occurred while updating the enrollment: " + ex.Message });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
+            }
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        [Permission(Permissions.UpdateEnrollment)]
+        public async Task<IActionResult> Withdraw(Guid id, string reason)
+        {
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired.", 401);
+            var userIdRaw = User.FindFirst("user_id")?.Value ?? User.FindFirst("sub")?.Value;
+            var userId = Guid.TryParse(userIdRaw, out var uid) ? uid : Guid.Empty;
+            try
+            {
+                var result = await _service.WithdrawAsync(id, reason, CurrentTenantId, userId);
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? "Enrollment withdrawn.", id)
+                    : this.JsonAlertWarning(result.Message ?? "Unable to withdraw enrollment.", 422);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error withdrawing enrollment {EnrollmentId}", id);
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 
@@ -130,16 +162,18 @@ namespace IMS.Web.Controllers
         [Permission(Permissions.DeleteEnrollment)]
         public async Task<IActionResult> DeleteEnrollment(Guid id)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired. Please log in again." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired. Please log in again.", 401);
             try
             {
                 var result = await _service.DeleteAsync(id, CurrentTenantId);
-                return Json(new { success = result.Success, message = result.Message });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? AlertMessages.Deleted("Enrollment"), id)
+                    : this.JsonAlertWarning(result.Message ?? "Unable to delete enrollment.", 409);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error deleting enrollment");
-                return Json(new { success = false, message = "An error occurred while deleting the enrollment." });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 
@@ -159,16 +193,16 @@ namespace IMS.Web.Controllers
         [Permission(Permissions.ViewEnrollment)]
         public async Task<IActionResult> GetCandidates(Guid academicYearId, Guid classId, Guid? sectionId, Guid? branchId)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired.", 401);
             try
             {
                 var students = await _service.GetStudentsForPromotionAsync(CurrentTenantId, branchId, academicYearId, classId, sectionId);
-                return Json(new { success = true, data = students });
+                return this.JsonAlertSuccess("Candidates loaded.", null, students);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error fetching promotion candidates");
-                return Json(new { success = false, message = ex.Message });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 
@@ -176,19 +210,21 @@ namespace IMS.Web.Controllers
         [Permission(Permissions.AddEnrollment)]
         public async Task<IActionResult> ProcessBulkPromotion([FromBody] BulkPromotionSubmitViewModel model)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired. Please log in again." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired. Please log in again.", 401);
             if (model == null || model.Students == null || model.Students.Count == 0)
-                return Json(new { success = false, message = "No students selected for promotion." });
+                return this.JsonAlertWarning("No students selected for promotion.", 422);
 
             try
             {
                 var result = await _service.ProcessBulkPromotionAsync(model, CurrentTenantId);
-                return Json(new { success = result.Success, message = result.Message, details = result });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? "Promotion completed.", null, result)
+                    : this.JsonAlertWarning(result.Message ?? "Promotion failed.", 422);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error processing bulk promotion");
-                return Json(new { success = false, message = "Failed to process promotion: " + ex.Message });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 
@@ -196,17 +232,17 @@ namespace IMS.Web.Controllers
         [Permission(Permissions.AddEnrollment)]
         public async Task<IActionResult> GetStudentPromotionForm(Guid studentId)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired.", 401);
             try
             {
                 var vm = await _service.GetPromotionFormForStudentAsync(studentId, CurrentTenantId);
-                if (vm == null) return Json(new { success = false, message = "Student not found." });
-                return Json(new { success = true, data = vm });
+                if (vm == null) return this.JsonAlertWarning("Student not found.", 404);
+                return this.JsonAlertSuccess("Promotion form loaded.", studentId, vm);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error loading promotion form for student {StudentId}", studentId);
-                return Json(new { success = false, message = ex.Message });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 
@@ -214,25 +250,27 @@ namespace IMS.Web.Controllers
         [Permission(Permissions.AddEnrollment)]
         public async Task<IActionResult> PromoteStudent(StudentPromotionRequestViewModel model)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired. Please log in again." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired. Please log in again.", 401);
 
             if (!ModelState.IsValid)
             {
                 var errors = ModelState
                     .Where(x => x.Value?.Errors.Count > 0)
                     .ToDictionary(k => k.Key, v => v.Value!.Errors.First().ErrorMessage);
-                return Json(new { success = false, message = "Please fill in all required promotion fields.", errors });
+                return this.JsonAlertValidation(errors, "Please fill in all required promotion fields.");
             }
 
             try
             {
                 var result = await _service.PromoteStudentAsync(model, CurrentTenantId);
-                return Json(new { success = result.Success, message = result.Message, id = result.Id });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? "Student promoted.", result.Id)
+                    : this.JsonAlertWarning(result.Message ?? "Promotion failed.", 422);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error promoting student {StudentId}", model.StudentId);
-                return Json(new { success = false, message = "An error occurred while promoting the student: " + ex.Message });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
     }

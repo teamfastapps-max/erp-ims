@@ -1,0 +1,117 @@
+@model IMS.Models.ViewModels.ReadmissionRequestViewModel
+@{ ViewData["Title"] = "Student Readmission Search"; }
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-rotate-left text-primary me-2"></i>Student Readmission</h4>
+        <p class="text-muted small mb-0">Search existing, inactive, alumni, or TC-issued students to reuse their existing Student profile without creating duplicates.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back to Applications
+    </a>
+</div>
+
+<div class="card border-0 shadow-sm rounded-3 mb-4">
+    <div class="card-body p-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-9">
+                <label class="form-label fw-bold small">Search by Admission No., Student Code, Full Name, or Mobile Number</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-primary"></i></span>
+                    <input type="text" id="readmitSearchInput" class="form-control" placeholder="e.g. ADM-2025-0001, Aarav, 9876543210..." />
+                </div>
+            </div>
+            <div class="col-md-3 d-grid">
+                <button type="button" id="btnReadmitSearch" class="btn btn-primary fw-semibold">
+                    <i class="fa-solid fa-search me-1"></i> Find Student Profile
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-light py-2 px-3 d-flex justify-content-between align-items-center">
+        <span class="fw-bold small text-dark"><i class="fa-solid fa-users text-primary me-1"></i> Matching Candidates</span>
+        <span class="badge bg-secondary" id="readmitResultCount">0 results</span>
+    </div>
+    <div class="table-responsive p-3">
+        <table class="table table-hover align-middle mb-0" id="readmitResultsTable">
+            <thead class="table-light">
+                <tr>
+                    <th>Adm # / Code</th>
+                    <th>Student Name</th>
+                    <th>Status &amp; Last Class</th>
+                    <th>Pending Dues</th>
+                    <th>TC Issued</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">Enter a student name, phone, or admission number above to search existing records.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+$(function () {
+    function escapeHtml(v) {
+        return $('<div>').text(v || '').html();
+    }
+
+    function runSearch() {
+        var term = ($('#readmitSearchInput').val() || '').trim();
+        if (!term) {
+            IMSAlert.warning("Please enter a search keyword (Admission #, Name, or Phone).");
+            return;
+        }
+        var $btn = $('#btnReadmitSearch');
+        $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Searching...');
+
+        $.get('/AdmissionApplication/SearchReadmissionCandidates', { term: term }, function (res) {
+            $btn.prop('disabled', false).html('<i class="fa-solid fa-search me-1"></i> Find Student Profile');
+            var list = (res && res.data) || [];
+            $('#readmitResultCount').text(list.length + ' result(s)');
+            var $tbody = $('#readmitResultsTable tbody').empty();
+
+            if (!list.length) {
+                $tbody.append('<tr><td colspan="6" class="text-center text-muted py-4">No matching students found.</td></tr>');
+                return;
+            }
+
+            list.forEach(function (c) {
+                var duesBadge = c.pendingFeeDues > 0
+                    ? '<span class="badge bg-danger">₹' + Number(c.pendingFeeDues).toFixed(2) + ' Due</span>'
+                    : '<span class="badge bg-success-subtle text-success border border-success-subtle">No Dues</span>';
+
+                var tcBadge = c.hasTcIssued
+                    ? '<span class="badge bg-warning text-dark">TC: ' + escapeHtml(c.tcNumber) + '</span>'
+                    : '<span class="text-muted small">None</span>';
+
+                var rowHtml = '<tr>' +
+                    '<td><strong class="text-primary">' + escapeHtml(c.admissionNumber) + '</strong><small class="d-block text-muted">' + escapeHtml(c.studentCode) + '</small></td>' +
+                    '<td><span class="fw-semibold d-block">' + escapeHtml(c.fullName) + '</span><small class="text-muted">' + escapeHtml(c.phone || '-') + '</small></td>' +
+                    '<td><span class="badge bg-info text-dark">' + escapeHtml(c.currentStatus) + '</span> <small class="text-muted d-block">' + escapeHtml(c.lastCourseName || c.lastClassName || '-') + ' (' + escapeHtml(c.lastAcademicYearName || '-') + ')</small></td>' +
+                    '<td>' + duesBadge + '</td>' +
+                    '<td>' + tcBadge + '</td>' +
+                    '<td class="text-end"><a href="/AdmissionApplication/Readmission?studentId=' + encodeURIComponent(c.studentId) + '" class="btn btn-sm btn-primary"><i class="fa-solid fa-arrow-right me-1"></i> Proceed to Readmission</a></td>' +
+                    '</tr>';
+                $tbody.append(rowHtml);
+            });
+        }).fail(function (xhr) {
+            $btn.prop('disabled', false).html('<i class="fa-solid fa-search me-1"></i> Find Student Profile');
+            IMSAlert.handleAjaxError(xhr);
+        });
+    }
+
+    $('#btnReadmitSearch').on('click', runSearch);
+    $('#readmitSearchInput').on('keypress', function (e) {
+        if (e.which === 13) { e.preventDefault(); runSearch(); }
+    });
+});
+</script>
+}

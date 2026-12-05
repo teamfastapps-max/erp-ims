@@ -108,6 +108,207 @@ namespace IMS.DAL.Repositories
             return result != null && Convert.ToInt32(result) > 0;
         }
 
+        public async Task<BatchCapacityInfo?> GetBatchCapacityAsync(Guid batchId, Guid tenantId)
+        {
+            using var conn = _dbHelper.GetConnection();
+            using var cmd = new SqlCommand(@"
+SELECT bt.BT_Id, bt.BT_Name, bt.BT_Capacity,
+       (SELECT COUNT(1) FROM dbo.BatchStudents_BS bs WHERE bs.BS_BatchId = bt.BT_Id AND bs.BS_LeftAt IS NULL) AS EnrolledCount
+FROM dbo.Batches_BT bt
+WHERE bt.BT_Id = @BatchId AND (bt.BT_TenantId = @TenantId OR @TenantId = '11111111-1111-1111-1111-111111111111');", conn);
+            cmd.Parameters.Add("@BatchId", SqlDbType.UniqueIdentifier).Value = batchId;
+            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            await conn.OpenAsync();
+            using var r = await cmd.ExecuteReaderAsync();
+            if (!await r.ReadAsync()) return null;
+            return new BatchCapacityInfo
+            {
+                BatchId = r.GetGuid(0),
+                BatchName = r.GetString(1),
+                Capacity = r.IsDBNull(2) ? null : r.GetInt32(2),
+                EnrolledCount = r.GetInt32(3)
+            };
+        }
+
+        public async Task<(bool Success, string Message)> WithdrawAsync(Guid enrollmentId, Guid tenantId, string reason, Guid performedBy)
+        {
+            using var conn = _dbHelper.GetConnection();
+            await conn.OpenAsync();
+            using var tran = conn.BeginTransaction();
+            try
+            {
+                Guid studentId = Guid.Empty;
+                Guid? batchId = null;
+
+                using (var q = conn.CreateCommand())
+                {
+                    q.Transaction = tran;
+                    q.CommandText = "SELECT E_StudentId, E_BatchId FROM dbo.Enrollments_E WHERE E_Id = @Id AND E_TenantId = @TenantId;";
+                    q.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = enrollmentId;
+                    q.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+                    using var r = await q.ExecuteReaderAsync();
+                    if (!await r.ReadAsync()) return (false, "Enrollment not found.");
+                    studentId = r.GetGuid(0);
+                    batchId = r.IsDBNull(1) ? null : r.GetGuid(1);
+                }
+
+                using (var upE = conn.CreateCommand())
+                {
+                    upE.Transaction = tran;
+                    upE.CommandText = @"
+UPDATE dbo.Enrollments_E
+SET E_Status = 'Withdrawn',
+    E_CompletionDate = CAST(SYSUTCDATETIME() AS DATE),
+    E_Remarks = ISNULL(E_Remarks + ' | ', '') + 'Withdrawn: ' + @Reason,
+    E_UpdatedAt = SYSUTCDATETIME()
+WHERE E_Id = @Id AND E_TenantId = @TenantId;";
+                    upE.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = enrollmentId;
+                    upE.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+                    upE.Parameters.Add("@Reason", SqlDbType.NVarChar, 500).Value = reason ?? "Withdrawn";
+                    await upE.ExecuteNonQueryAsync();
+                }
+
+                if (batchId.HasValue)
+                {
+                    using var rel = conn.CreateCommand();
+                    rel.Transaction = tran;
+                    rel.CommandText = "UPDATE dbo.BatchStudents_BS SET BS_LeftAt = CAST(SYSUTCDATETIME() AS DATE) WHERE BS_StudentId = @Sid AND BS_BatchId = @Bid AND BS_LeftAt IS NULL;";
+                    rel.Parameters.Add("@Sid", SqlDbType.UniqueIdentifier).Value = studentId;
+                    rel.Parameters.Add("@Bid", SqlDbType.UniqueIdentifier).Value = batchId.Value;
+                    await rel.ExecuteNonQueryAsync();
+                }
+
+                using (var logCmd = conn.CreateCommand())
+                {
+                    logCmd.Transaction = tran;
+                    logCmd.CommandText = @"
+INSERT INTO dbo.AuditLogs_AL (AL_Id, AL_TenantId, AL_UserId, AL_Action, AL_EntityType, AL_EntityId, AL_NewValues, AL_CreatedAt)
+VALUES (NEWID(), @TenantId, @UserId, 'ENROLLMENT_WITHDRAWN', 'Enrollment', @EntityId, @Notes, SYSUTCDATETIME());";
+                    logCmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+                    logCmd.Parameters.Add("@UserId", SqlDbType.UniqueIdentifier).Value = performedBy != Guid.Empty ? performedBy : DBNull.Value;
+                    logCmd.Parameters.Add("@EntityId", SqlDbType.UniqueIdentifier).Value = enrollmentId;
+                    logCmd.Parameters.Add("@Notes", SqlDbType.NVarChar, -1).Value = reason ?? "Withdrawn";
+                    await logCmd.ExecuteNonQueryAsync();
+                }
+
+                await tran.CommitAsync();
+                return (true, "Enrollment withdrawn and batch seat released successfully.");
+            }
+            catch (Exception ex)
+            {
+                try { await tran.RollbackAsync(); } catch { }
+                return (false, ex.Message);
+            }
+        }
+
+        public async Task<Guid?> AssignFeeInvoiceForEnrollmentAsync(
+            Guid tenantId, Guid studentId, Guid feeStructureId, AdmissionFeeBreakdownResult breakdown, DateTime invoiceDate, string? notes)
+        {
+            using var conn = _dbHelper.GetConnection();
+            await conn.OpenAsync();
+            using var tran = conn.BeginTransaction();
+            try
+            {
+                using (var sfaCmd = conn.CreateCommand())
+                {
+                    sfaCmd.Transaction = tran;
+                    sfaCmd.CommandText = @"
+INSERT INTO dbo.StudentFeeAssignments_SFA (
+    SFA_Id, SFA_StudentId, SFA_FeeStructureId,
+    SFA_AssignedAmount, SFA_DiscountAmount, SFA_FinalAmount,
+    SFA_AssignedDate, SFA_Status, SFA_CreatedAt, SFA_UpdatedAt
+)
+VALUES (
+    @Id, @StudentId, @FSId, @Gross, @Disc, @Final, @Dt, @Status, SYSUTCDATETIME(), SYSUTCDATETIME()
+);";
+                    sfaCmd.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = Guid.NewGuid();
+                    sfaCmd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
+                    sfaCmd.Parameters.Add("@FSId", SqlDbType.UniqueIdentifier).Value = feeStructureId;
+                    sfaCmd.Parameters.Add("@Gross", SqlDbType.Decimal).Value = breakdown.GrossAmount;
+                    sfaCmd.Parameters.Add("@Disc", SqlDbType.Decimal).Value = breakdown.DiscountAmount;
+                    sfaCmd.Parameters.Add("@Final", SqlDbType.Decimal).Value = breakdown.NetTotalAmount;
+                    sfaCmd.Parameters.Add("@Dt", SqlDbType.Date).Value = invoiceDate.Date;
+                    sfaCmd.Parameters.Add("@Status", SqlDbType.NVarChar, 20).Value = breakdown.NetTotalAmount <= 0m ? "waived" : "active";
+                    await sfaCmd.ExecuteNonQueryAsync();
+                }
+
+                using var numCmd = _dbHelper.CreateCommand("USP_NextDocumentNumber", conn);
+                numCmd.Transaction = tran;
+                numCmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+                numCmd.Parameters.Add("@Prefix", SqlDbType.NVarChar, 20).Value = "INV";
+                numCmd.Parameters.Add("@PadLength", SqlDbType.Int).Value = 4;
+                numCmd.Parameters.Add("@UseShortYear", SqlDbType.Bit).Value = false;
+                var outInv = new SqlParameter("@NextNumber", SqlDbType.NVarChar, 60) { Direction = ParameterDirection.Output };
+                numCmd.Parameters.Add(outInv);
+                await numCmd.ExecuteNonQueryAsync();
+                var invoiceNo = outInv.Value?.ToString() ?? $"INV-{DateTime.UtcNow:yyyy}-0001";
+
+                var invoiceId = Guid.NewGuid();
+                using (var invCmd = conn.CreateCommand())
+                {
+                    invCmd.Transaction = tran;
+                    invCmd.CommandText = @"
+INSERT INTO dbo.FeeInvoices_FI (
+    FI_Id, FI_TenantId, FI_StudentId, FI_InvoiceNumber,
+    FI_InvoiceDate, FI_DueDate, FI_Subtotal, FI_DiscountAmount,
+    FI_TaxAmount, FI_TotalAmount, FI_PaidAmount, FI_BalanceAmount,
+    FI_Status, FI_Notes, FI_InvoiceType, FI_BillingPeriod,
+    FI_CreatedAt, FI_UpdatedAt
+)
+VALUES (
+    @Id, @TenantId, @StudentId, @InvNo,
+    @InvDate, @DueDate, @Subtotal, @Disc,
+    @Tax, @Total, 0, @Total,
+    @Status, @Notes, 'enrollment', @Period,
+    SYSUTCDATETIME(), SYSUTCDATETIME()
+);";
+                    invCmd.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = invoiceId;
+                    invCmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+                    invCmd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
+                    invCmd.Parameters.Add("@InvNo", SqlDbType.NVarChar, 50).Value = invoiceNo;
+                    invCmd.Parameters.Add("@InvDate", SqlDbType.Date).Value = invoiceDate.Date;
+                    invCmd.Parameters.Add("@DueDate", SqlDbType.Date).Value = invoiceDate.Date.AddDays(30);
+                    invCmd.Parameters.Add("@Subtotal", SqlDbType.Decimal).Value = breakdown.GrossAmount + breakdown.LateFeeAmount;
+                    invCmd.Parameters.Add("@Disc", SqlDbType.Decimal).Value = breakdown.DiscountAmount;
+                    invCmd.Parameters.Add("@Tax", SqlDbType.Decimal).Value = breakdown.TaxAmount;
+                    invCmd.Parameters.Add("@Total", SqlDbType.Decimal).Value = breakdown.NetTotalAmount;
+                    invCmd.Parameters.Add("@Status", SqlDbType.NVarChar, 20).Value = breakdown.NetTotalAmount <= 0m ? "paid" : "pending";
+                    invCmd.Parameters.Add("@Notes", SqlDbType.NVarChar, -1).Value = (object?)notes ?? $"Enrollment Fee ({breakdown.FeeStructureName})";
+                    invCmd.Parameters.Add("@Period", SqlDbType.NVarChar, 50).Value = invoiceDate.Year.ToString();
+                    await invCmd.ExecuteNonQueryAsync();
+                }
+
+                foreach (var line in breakdown.Lines)
+                {
+                    using var fiiCmd = conn.CreateCommand();
+                    fiiCmd.Transaction = tran;
+                    fiiCmd.CommandText = @"
+INSERT INTO dbo.FeeInvoiceItems_FII (
+    FII_Id, FII_InvoiceId, FII_FeeCategoryId, FII_Description,
+    FII_Quantity, FII_UnitAmount, FII_DiscountAmount, FII_TaxAmount, FII_TotalAmount
+)
+VALUES (@Id, @InvId, @CatId, @Desc, 1, @Unit, @Disc, @Tax, @Total);";
+                    fiiCmd.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = Guid.NewGuid();
+                    fiiCmd.Parameters.Add("@InvId", SqlDbType.UniqueIdentifier).Value = invoiceId;
+                    fiiCmd.Parameters.Add("@CatId", SqlDbType.UniqueIdentifier).Value = line.FeeCategoryId;
+                    fiiCmd.Parameters.Add("@Desc", SqlDbType.NVarChar, 255).Value = line.FeeHeadName;
+                    fiiCmd.Parameters.Add("@Unit", SqlDbType.Decimal).Value = line.GrossAmount;
+                    fiiCmd.Parameters.Add("@Disc", SqlDbType.Decimal).Value = line.DiscountAmount;
+                    fiiCmd.Parameters.Add("@Tax", SqlDbType.Decimal).Value = line.TaxAmount;
+                    fiiCmd.Parameters.Add("@Total", SqlDbType.Decimal).Value = line.NetAmount;
+                    await fiiCmd.ExecuteNonQueryAsync();
+                }
+
+                await tran.CommitAsync();
+                return invoiceId;
+            }
+            catch
+            {
+                try { await tran.RollbackAsync(); } catch { }
+                return null;
+            }
+        }
+
         private void AddParams(SqlCommand cmd, Enrollment e)
         {
             cmd.Parameters.Add("@E_Id", SqlDbType.UniqueIdentifier).Value = e.E_Id;

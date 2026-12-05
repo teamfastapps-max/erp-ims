@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using IMS.Web.Extensions;
+using IMS.Models.Common;
 using StackExchange.Redis;
 using System.Diagnostics;
 using IMS.Helpers.Constants;
@@ -121,39 +123,18 @@ namespace IMS.Web.Controllers
                     ModelState.Remove("AA_AcademicYearId");
                 }
 
-                if (!ModelState.IsValid)
+                if (!ModelState.IsValid && !model.SaveAsDraft)
                 {
                     var errors = ModelState
                         .Where(x => x.Value?.Errors.Count > 0)
                         .ToDictionary(
                             k => k.Key,
-                            v => v.Value!.Errors.Select(e => e.ErrorMessage).ToArray()
+                            v => v.Value!.Errors.Select(e => e.ErrorMessage).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)) ?? "Invalid value."
                         );
-                    var firstError = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m));
-                    if (isAjax) return Json(new { success = false, message = firstError ?? "Please fill all required fields correctly.", errors });
+                    if (isAjax) return this.JsonAlertValidation(errors);
                     return View("Admission", model);
                 }
 
-                if (string.IsNullOrWhiteSpace(model.AA_FirstName) || string.IsNullOrWhiteSpace(model.AA_LastName))
-                {
-                    if (isAjax) return Json(new { success = false, message = "First Name and Last Name are required." });
-                    ModelState.AddModelError(string.Empty, "First Name and Last Name are required.");
-                    return View("Admission", model);
-                }
-
-                if (string.IsNullOrWhiteSpace(model.AA_Phone))
-                {
-                    if (isAjax) return Json(new { success = false, message = "Contact Mobile Number is required." });
-                    ModelState.AddModelError(string.Empty, "Contact Mobile Number is required.");
-                    return View("Admission", model);
-                }
-
-                if (string.IsNullOrWhiteSpace(model.AA_ApplicationNumber))
-                {
-                    model.AA_ApplicationNumber = "APP-" + DateTime.UtcNow.ToString("yy") + "-" + new Random().Next(1000, 9999);
-                }
-
-                model.AA_Status = "Submitted";
                 var tenantId = HardcodedMasterData.CurrentTenantId;
                 if (User.Identity?.IsAuthenticated == true)
                 {
@@ -166,60 +147,104 @@ namespace IMS.Web.Controllers
                     {
                         var branchObj = masterService.GetById("Branch", model.AA_BranchId.Value);
                         if (branchObj != null && branchObj.TryGetValue("B_TenantId", out var bTenant) && Guid.TryParse(bTenant?.ToString(), out var branchTenant) && branchTenant != Guid.Empty)
-                        {
                             tenantId = branchTenant;
-                        }
                     }
                     catch { }
                 }
 
-                var result = await admissionService.CreateAsync(model, tenantId);
+                var result = model.SaveAsDraft
+                    ? await admissionService.SaveDraftAsync(model, tenantId)
+                    : await admissionService.CreateAsync(model, tenantId);
 
                 if (result.Success)
                 {
-                    try
+                    var appNo = model.AA_ApplicationNumber;
+                    if (result.Data != null)
                     {
-                        // Trigger operational notification safely
-                        await notificationService.RaiseNotificationAsync(
-                            tenantId,
-                            "ADMISSION_SUBMITTED",
-                            $"New Admission Application: {model.AA_FirstName} {model.AA_LastName}",
-                            $"Application #{model.AA_ApplicationNumber} submitted for review.",
-                            "/AdmissionApplication",
-                            "TENANT_ADMIN",
-                            null,
-                            model.AA_Email
-                        );
+                        var prop = result.Data.GetType().GetProperty("applicationNumber");
+                        if (prop != null) appNo = prop.GetValue(result.Data)?.ToString() ?? appNo;
                     }
-                    catch (Exception notifEx)
+
+                    if (!model.SaveAsDraft)
                     {
-                        logger.LogWarning(notifEx, "Notification delivery skipped for {AppNum}", model.AA_ApplicationNumber);
+                        try
+                        {
+                            await notificationService.RaiseNotificationAsync(
+                                tenantId,
+                                "ADMISSION_SUBMITTED",
+                                $"New Admission Application: {model.AA_FirstName} {model.AA_LastName}",
+                                $"Application #{appNo} submitted for review.",
+                                "/AdmissionApplication",
+                                "TENANT_ADMIN",
+                                null,
+                                model.AA_Email
+                            );
+                        }
+                        catch (Exception notifEx)
+                        {
+                            logger.LogWarning(notifEx, "Notification delivery skipped for {AppNum}", appNo);
+                        }
                     }
 
                     if (isAjax)
                     {
-                        return Json(new { 
-                            success = true, 
-                            message = $"Your application has been received! Reference Number: {model.AA_ApplicationNumber}", 
-                            applicationNumber = model.AA_ApplicationNumber 
-                        });
+                        return this.JsonAlertSuccess(
+                            result.Message ?? $"Application saved. Reference Number: {appNo}",
+                            result.Id,
+                            new { applicationNumber = appNo, isDraft = model.SaveAsDraft });
                     }
 
-                    TempData["AdmissionSuccess"] = $"Your application has been received! Your application reference number is: {model.AA_ApplicationNumber}. Our admissions office will contact you soon.";
+                    this.SetFlashAlert("success", $"Your application has been received! Reference Number: {appNo}.");
                     return RedirectToAction(nameof(Admission));
                 }
 
-                if (isAjax) return Json(new { success = false, message = result.Message ?? "Failed to save application." });
+                if (isAjax) return this.JsonAlertWarning(result.Message ?? "Failed to save application.", 422);
                 ModelState.AddModelError(string.Empty, result.Message ?? "Failed to submit application. Please try again.");
                 return View("Admission", model);
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Error submitting public admission application");
-                if (isAjax) return Json(new { success = false, message = "An error occurred while saving: " + ex.Message });
-                ModelState.AddModelError(string.Empty, "An error occurred while saving: " + ex.Message);
+                if (isAjax) return this.JsonAlertError(AlertMessages.Failed, 500);
+                ModelState.AddModelError(string.Empty, AlertMessages.Failed);
                 return View("Admission", model);
             }
+        }
+
+        [AllowAnonymous]
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> SavePublicDraft(
+            IMS.Models.ViewModels.AdmissionApplicationFormViewModel model,
+            [FromServices] IAdmissionApplicationService admissionService,
+            [FromServices] ILogger<HomeController> logger)
+        {
+            try
+            {
+                model.SaveAsDraft = true;
+                var tenantId = HardcodedMasterData.CurrentTenantId;
+                var result = await admissionService.SaveDraftAsync(model, tenantId);
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? "Draft saved.", result.Id, result.Data)
+                    : this.JsonAlertWarning(result.Message ?? "Unable to save draft.", 422);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error saving public draft");
+                return this.JsonAlertError(AlertMessages.Failed, 500);
+            }
+        }
+
+        [AllowAnonymous]
+        [HttpGet]
+        public async Task<IActionResult> GetPublicFeeEstimate(
+            Guid? courseId, Guid? academicYearId, string? admissionType, bool requiresTransport, bool requiresHostel,
+            [FromServices] IAdmissionApplicationService admissionService)
+        {
+            var bd = await admissionService.CalculateAdmissionFeeAsync(
+                HardcodedMasterData.CurrentTenantId, null, null, academicYearId, courseId, null, null,
+                admissionType ?? "New Admission", requiresTransport, requiresHostel, "Full");
+            if (bd == null) return this.JsonAlertWarning("Fee structure not configured for selection.", 404);
+            return this.JsonAlertSuccess("Fee estimate loaded.", bd.FeeStructureId, bd);
         }
 
         [AllowAnonymous]
@@ -248,21 +273,20 @@ namespace IMS.Web.Controllers
             [FromServices] IAdmissionApplicationService admissionService)
         {
             if (string.IsNullOrWhiteSpace(appNumber))
-                return Json(new { success = false, message = "Please enter an Application Reference Number." });
+                return this.JsonAlertWarning("Please enter an Application Reference Number.", 422);
 
             var app = await admissionService.GetDetailsByNumberAsync(appNumber, phone);
             if (app == null)
-                return Json(new { success = false, message = "No application found matching the provided reference number." });
+                return this.JsonAlertWarning("No application found matching the provided reference number.", 404);
 
-            return Json(new { 
-                success = true, 
-                data = new {
+            return this.JsonAlertSuccess("Application status loaded.", app.AA_Id, new {
                     id = app.AA_Id,
                     applicationNumber = app.AA_ApplicationNumber,
                     fullName = app.FullName,
                     phone = app.AA_Phone,
                     email = app.AA_Email,
                     status = app.AA_Status,
+                    admissionType = app.AA_AdmissionType,
                     branchName = app.BranchName,
                     className = app.ClassName,
                     courseName = app.CourseName,
@@ -272,8 +296,7 @@ namespace IMS.Web.Controllers
                     notes = app.AA_Notes,
                     studentCode = app.AdmittedStudentCode,
                     photoUrl = app.AA_StudentPhotoUrl
-                }
-            });
+                });
         }
 
         [AllowAnonymous]

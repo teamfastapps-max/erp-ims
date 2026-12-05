@@ -148,18 +148,28 @@ namespace IMS.Web.Controllers
             try
             {
                 var result = await _feeService.CreateFeeInvoiceAsync(model, CurrentTenantId);
-                return Json(new { success = result.Success, message = result.Message, id = result.Id });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? AlertMessages.Created("Invoice"), result.Id)
+                    : this.JsonAlertWarning(result.Message ?? "Unable to create invoice.", 422);
             }
-            catch (Exception ex) { _logger.LogError(ex, "Error creating invoice"); return Json(new { success = false, message = "Error saving." }); }
+            catch (SqlException ex) { _logger.LogError(ex, "SQL error creating invoice"); return this.JsonFromSqlException(ex, "Fee Invoice"); }
+            catch (Exception ex) { _logger.LogError(ex, "Error creating invoice"); return this.JsonAlertError(AlertMessages.Failed, 500); }
         }
 
         [HttpPost][ValidateAntiForgeryToken]
         [Permission(Permissions.DeleteFees)]
         public async Task<IActionResult> DeleteInvoice(Guid id)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired." });
-            var result = await _feeService.DeleteFeeInvoiceAsync(id, CurrentTenantId);
-            return Json(new { success = result.Success, message = result.Message });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired.", 401);
+            try
+            {
+                var result = await _feeService.DeleteFeeInvoiceAsync(id, CurrentTenantId);
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? AlertMessages.Deleted("Invoice"), id)
+                    : this.JsonAlertWarning(result.Message ?? "Invoice cannot be deleted.", 409);
+            }
+            catch (SqlException ex) { _logger.LogError(ex, "SQL error deleting invoice"); return this.JsonFromSqlException(ex, "Fee Invoice"); }
+            catch (Exception ex) { _logger.LogError(ex, "Error deleting invoice"); return this.JsonAlertError(AlertMessages.Failed, 500); }
         }
 
         [HttpGet]
@@ -196,22 +206,27 @@ namespace IMS.Web.Controllers
         [Permission(Permissions.AddFees)]
         public async Task<IActionResult> AddPayment(PaymentFormViewModel model)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired.", 401);
             try
             {
                 var result = await _feeService.CreatePaymentAsync(model, CurrentTenantId, CurrentUserId);
-                return Json(new { success = result.Success, message = result.Message, id = result.Id });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? AlertMessages.Created("Payment"), result.Id)
+                    : this.JsonAlertWarning(result.Message ?? "Unable to record payment.", 422);
             }
-            catch (Exception ex) { _logger.LogError(ex, "Error creating payment"); return Json(new { success = false, message = "Error saving." }); }
+            catch (SqlException ex) { _logger.LogError(ex, "SQL error creating payment"); return this.JsonFromSqlException(ex, "Payment"); }
+            catch (Exception ex) { _logger.LogError(ex, "Error creating payment"); return this.JsonAlertError(AlertMessages.Failed, 500); }
         }
 
         [HttpPost][ValidateAntiForgeryToken]
         [Permission(Permissions.DeleteFees)]
         public async Task<IActionResult> DeletePayment(Guid id)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired.", 401);
             var result = await _feeService.DeletePaymentAsync(id, CurrentTenantId);
-            return Json(new { success = result.Success, message = result.Message });
+            return result.Success
+                ? this.JsonAlertSuccess(result.Message ?? "Payment cancelled.", id)
+                : this.JsonAlertWarning(result.Message ?? "Unable to cancel payment.", 409);
         }
 
         // =========================================================================
@@ -231,16 +246,19 @@ namespace IMS.Web.Controllers
         [Permission(Permissions.AddFees)]
         public async Task<IActionResult> ProcessCollection(FeeCollectSubmissionModel model)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired.", 401);
             try
             {
                 var result = await _feeService.ProcessFeeCollectionAsync(model, CurrentTenantId, CurrentUserId);
-                return Json(new { success = result.Success, message = result.Message, paymentId = result.Id });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? "Fee payment collected.", result.Id, new { paymentId = result.Id })
+                    : this.JsonAlertWarning(result.Message ?? "Collection validation failed.", 422);
             }
+            catch (SqlException ex) { _logger.LogError(ex, "SQL error processing fee collection"); return this.JsonFromSqlException(ex, "Payment"); }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error processing fee collection");
-                return Json(new { success = false, message = "An error occurred while recording the fee collection." });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 
@@ -302,16 +320,18 @@ namespace IMS.Web.Controllers
         [Permission(Permissions.AddFees)]
         public async Task<IActionResult> AddQuickCharge(AdHocChargeFormViewModel model)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired.", 401);
             try
             {
                 var result = await _feeService.CreateAdHocChargeAsync(model, CurrentTenantId, CurrentUserId);
-                return Json(new { success = result.Success, message = result.Message, invoiceId = result.Id });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? "Quick charge added.", result.Id, new { invoiceId = result.Id })
+                    : this.JsonAlertWarning(result.Message ?? "Unable to add charge.", 422);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error creating quick charge");
-                return Json(new { success = false, message = "Failed to add on-demand fee charge." });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 
@@ -329,16 +349,18 @@ namespace IMS.Web.Controllers
         [Permission(Permissions.AddFees)]
         public async Task<IActionResult> ProcessBatchInvoices(BatchInvoiceGenerateViewModel model)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired.", 401);
             try
             {
                 var result = await _feeService.GenerateBatchInvoicesAsync(model, CurrentTenantId, CurrentUserId);
-                return Json(new { success = result.Success, message = result.Message });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? "Batch invoices generated.", null)
+                    : this.JsonAlertWarning(result.Message ?? "Batch generation failed.", 422);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error generating batch invoices");
-                return Json(new { success = false, message = "Error during scheduled bulk billing generation." });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 
@@ -350,16 +372,18 @@ namespace IMS.Web.Controllers
         [Permission(Permissions.DeleteFees)]
         public async Task<IActionResult> CancelPayment(CancelPaymentViewModel model)
         {
-            if (CurrentTenantId == Guid.Empty) return Json(new { success = false, message = "Session expired." });
+            if (CurrentTenantId == Guid.Empty) return this.JsonAlertError("Session expired.", 401);
             try
             {
                 var result = await _feeService.CancelPaymentAsync(model.PaymentId, model.Reason, CurrentTenantId, CurrentUserId);
-                return Json(new { success = result.Success, message = result.Message });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message ?? "Payment reversed.", model.PaymentId)
+                    : this.JsonAlertWarning(result.Message ?? "Unable to reverse payment.", 422);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error cancelling payment");
-                return Json(new { success = false, message = "Failed to reverse payment transaction." });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
     }

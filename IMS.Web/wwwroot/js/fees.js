@@ -162,6 +162,22 @@
             + '  <input type="number" name="Items[' + nextIdx + '].FSI_DueDays" class="form-control form-control-sm" min="0" value="0" placeholder="e.g. 15" />'
             + '</td>'
             + '<td>'
+            + '  <select name="Items[' + nextIdx + '].FSI_ApplicableFor" class="form-select form-select-sm applicable-select">'
+            + '    <option value="All" selected>All</option>'
+            + '    <option value="New Admission">New Admission</option>'
+            + '    <option value="Readmission">Readmission</option>'
+            + '    <option value="Transport">Transport</option>'
+            + '    <option value="Hostel">Hostel</option>'
+            + '  </select>'
+            + '</td>'
+            + '<td>'
+            + '  <select name="Items[' + nextIdx + '].FSI_IsAdmissionTime" class="form-select form-select-sm admtime-select">'
+            + '    <option value="true" selected>Yes (Upfront)</option>'
+            + '    <option value="false">Later Term</option>'
+            + '  </select>'
+            + '  <input type="hidden" name="Items[' + nextIdx + '].FSI_InstallmentNo" value="1" />'
+            + '</td>'
+            + '<td>'
             + '  <select name="Items[' + nextIdx + '].FSI_IsMandatory" class="form-select form-select-sm mandatory-select">'
             + '    <option value="true" selected>Mandatory</option>'
             + '    <option value="false">Optional</option>'
@@ -200,11 +216,11 @@
             $amt.attr("name", "Items[" + idx + "].FSI_Amount");
             $row.find(".field-error[data-for*='FSI_Amount']").attr("data-for", "Items[" + idx + "].FSI_Amount");
 
-            var $due = $row.find("input[name*='.FSI_DueDays']");
-            $due.attr("name", "Items[" + idx + "].FSI_DueDays");
-
-            var $mand = $row.find(".mandatory-select");
-            $mand.attr("name", "Items[" + idx + "].FSI_IsMandatory");
+            $row.find("input[name*='.FSI_DueDays']").attr("name", "Items[" + idx + "].FSI_DueDays");
+            $row.find(".applicable-select").attr("name", "Items[" + idx + "].FSI_ApplicableFor");
+            $row.find(".admtime-select").attr("name", "Items[" + idx + "].FSI_IsAdmissionTime");
+            $row.find("input[name*='.FSI_InstallmentNo']").attr("name", "Items[" + idx + "].FSI_InstallmentNo");
+            $row.find(".mandatory-select").attr("name", "Items[" + idx + "].FSI_IsMandatory");
         });
     }
 

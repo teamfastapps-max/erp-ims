@@ -385,6 +385,30 @@ namespace IMS.DAL.Repositories
             {
                 var guardianId = g.ExistingGuardianId;
 
+                // Deduplicate against existing active Guardians_G by Phone or Email
+                if (!guardianId.HasValue || guardianId.Value == Guid.Empty)
+                {
+                    var phoneTrim = (g.Phone ?? string.Empty).Trim();
+                    var emailTrim = (g.Email ?? string.Empty).Trim();
+                    if (!string.IsNullOrEmpty(phoneTrim) || !string.IsNullOrEmpty(emailTrim))
+                    {
+                        using var lookupCmd = conn.CreateCommand();
+                        lookupCmd.Transaction = tran;
+                        lookupCmd.CommandText = @"
+SELECT TOP 1 G_Id FROM dbo.Guardians_G
+WHERE G_TenantId = @TenantId AND G_IsActive = 1
+  AND ((@Phone <> '' AND G_Phone = @Phone) OR (@Email <> '' AND LOWER(G_Email) = LOWER(@Email)));";
+                        lookupCmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+                        lookupCmd.Parameters.Add("@Phone", SqlDbType.NVarChar, 30).Value = phoneTrim;
+                        lookupCmd.Parameters.Add("@Email", SqlDbType.NVarChar, 255).Value = emailTrim;
+                        var found = await lookupCmd.ExecuteScalarAsync();
+                        if (found != null && Guid.TryParse(found.ToString(), out var existingId))
+                        {
+                            guardianId = existingId;
+                        }
+                    }
+                }
+
                 if (!guardianId.HasValue || guardianId.Value == Guid.Empty)
                 {
                     guardianId = Guid.NewGuid();
@@ -401,15 +425,15 @@ namespace IMS.DAL.Repositories
                 }
                 else
                 {
-                    // Update existing guardian details
+                    // Update existing guardian details without creating a duplicate login row
                     using var updateCmd = conn.CreateCommand();
                     updateCmd.Transaction = tran;
                     updateCmd.CommandText = @"UPDATE dbo.Guardians_G SET
                         G_FirstName = ISNULL(NULLIF(@G_FirstName, ''), G_FirstName),
                         G_LastName = ISNULL(NULLIF(@G_LastName, ''), G_LastName),
                         G_Phone = ISNULL(NULLIF(@G_Phone, ''), G_Phone),
-                        G_Email = @G_Email,
-                        G_Occupation = @G_Occupation,
+                        G_Email = COALESCE(NULLIF(@G_Email, ''), G_Email),
+                        G_Occupation = COALESCE(NULLIF(@G_Occupation, ''), G_Occupation),
                         G_UpdatedAt = SYSUTCDATETIME()
                         WHERE G_Id = @G_Id";
                     updateCmd.Parameters.Add("@G_Id", SqlDbType.UniqueIdentifier).Value = guardianId.Value;
