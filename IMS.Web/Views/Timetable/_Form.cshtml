@@ -5,119 +5,88 @@
     @Html.HiddenFor(m => m.TT_Id)
 }
 
+<div id="ttConflictBanner" class="alert alert-warning d-none align-items-center mb-3" role="alert">
+    <i class="fa-solid fa-triangle-exclamation me-2"></i>
+    <span id="ttConflictBannerText"></span>
+</div>
+
 <div class="row g-3">
     <div class="col-md-4">
         <label for="TT_BranchId" class="form-label fw-semibold">Branch <span class="text-danger">*</span></label>
-        <select id="TT_BranchId" name="TT_BranchId" class="form-select" data-selected-value="@(Model.TT_BranchId != Guid.Empty ? Model.TT_BranchId.ToString() : "")">
-            <option value="">-- Select Branch --</option>
-            @if (Model.BranchOptions != null)
-            {
-                foreach (var opt in Model.BranchOptions)
-                {
-                    <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
-                }
-            }
-        </select>
+        @Html.DropDownListFor(m => m.TT_BranchId, Model.BranchOptions, "-- Select Branch --", new { @class = "form-select", id = "TT_BranchId", data_selected_value = Model.TT_BranchId == Guid.Empty ? "" : Model.TT_BranchId.ToString() })
         <div class="text-danger small mt-1 field-error" data-for="TT_BranchId"></div>
     </div>
 
     <div class="col-md-4">
-        <label for="TT_BatchId" class="form-label fw-semibold">Batch <span class="text-danger">*</span></label>
-        <select id="TT_BatchId" name="TT_BatchId" class="form-select" data-selected-value="@(Model.TT_BatchId != Guid.Empty ? Model.TT_BatchId.ToString() : "")">
-            <option value="">-- Select Batch --</option>
-            @if (Model.BatchOptions != null)
-            {
-                foreach (var opt in Model.BatchOptions)
-                {
-                    <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
-                }
-            }
-        </select>
+        <label for="TT_AcademicYearId" class="form-label fw-semibold">Academic Year</label>
+        @Html.DropDownListFor(m => m.TT_AcademicYearId, Model.AcademicYearOptions, "-- Default (From Batch) --", new { @class = "form-select", id = "TT_AcademicYearId", data_selected_value = Model.TT_AcademicYearId?.ToString() ?? "" })
+        <div class="text-danger small mt-1 field-error" data-for="TT_AcademicYearId"></div>
+    </div>
+
+    <div class="col-md-4">
+        <label for="TT_BatchId" class="form-label fw-semibold">Batch / Section <span class="text-danger">*</span></label>
+        @Html.DropDownListFor(m => m.TT_BatchId, Model.BatchOptions, "-- Select Batch --", new { @class = "form-select", id = "TT_BatchId", data_selected_value = Model.TT_BatchId == Guid.Empty ? "" : Model.TT_BatchId.ToString() })
         <div class="text-danger small mt-1 field-error" data-for="TT_BatchId"></div>
     </div>
 
     <div class="col-md-4">
         <label for="TT_SubjectId" class="form-label fw-semibold">Subject <span class="text-danger">*</span></label>
-        <select id="TT_SubjectId" name="TT_SubjectId" class="form-select" data-selected-value="@(Model.TT_SubjectId != Guid.Empty ? Model.TT_SubjectId.ToString() : "")">
-            <option value="">-- Select Subject --</option>
-            @if (Model.SubjectOptions != null)
-            {
-                foreach (var opt in Model.SubjectOptions)
-                {
-                    <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
-                }
-            }
-        </select>
+        @Html.DropDownListFor(m => m.TT_SubjectId, Model.SubjectOptions, "-- Select Subject --", new { @class = "form-select", id = "TT_SubjectId", data_selected_value = Model.TT_SubjectId == Guid.Empty ? "" : Model.TT_SubjectId.ToString() })
         <div class="text-danger small mt-1 field-error" data-for="TT_SubjectId"></div>
     </div>
 
     <div class="col-md-4">
-        <label for="TT_StaffId" class="form-label fw-semibold">Staff / Teacher <span class="text-danger">*</span></label>
-        <select id="TT_StaffId" name="TT_StaffId" class="form-select select2-staff" data-selected-value="@(Model.TT_StaffId != Guid.Empty ? Model.TT_StaffId.ToString() : "")">
-            <option value="">-- Select Staff --</option>
-            @if (Model.StaffOptions != null)
-            {
-                foreach (var opt in Model.StaffOptions)
-                {
-                    <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
-                }
-            }
-        </select>
+        <label for="TT_StaffId" class="form-label fw-semibold">Teacher <span class="text-danger">*</span></label>
+        @Html.DropDownListFor(m => m.TT_StaffId, Model.StaffOptions, "-- Select Teacher --", new { @class = "form-select", id = "TT_StaffId", data_selected_value = Model.TT_StaffId == Guid.Empty ? "" : Model.TT_StaffId.ToString() })
         <div class="text-danger small mt-1 field-error" data-for="TT_StaffId"></div>
     </div>
 
     <div class="col-md-4">
-        <label for="TT_ClassroomId" class="form-label fw-semibold">Classroom <span class="text-muted fw-normal">(optional)</span></label>
-        <select id="TT_ClassroomId" name="TT_ClassroomId" class="form-select" data-selected-value="@(Model.TT_ClassroomId?.ToString() ?? "")">
-            <option value="">-- Select Classroom (Optional) --</option>
-            @if (Model.ClassroomOptions != null)
-            {
-                foreach (var opt in Model.ClassroomOptions)
-                {
-                    <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
-                }
-            }
-        </select>
+        <label for="TT_ClassroomId" class="form-label fw-semibold">Classroom / Room</label>
+        @Html.DropDownListFor(m => m.TT_ClassroomId, Model.ClassroomOptions, "-- Optional Room --", new { @class = "form-select", id = "TT_ClassroomId", data_selected_value = Model.TT_ClassroomId?.ToString() ?? "" })
         <div class="text-danger small mt-1 field-error" data-for="TT_ClassroomId"></div>
     </div>
 
     <div class="col-md-4">
         <label for="TT_DayOfWeek" class="form-label fw-semibold">Day of Week <span class="text-danger">*</span></label>
-        <select id="TT_DayOfWeek" name="TT_DayOfWeek" class="form-select" data-selected-value="@(Model.TT_DayOfWeek)">
-            <option value="">-- Select Day --</option>
-            @if (Model.DayOfWeekOptions != null)
-            {
-                foreach (var opt in Model.DayOfWeekOptions)
-                {
-                    <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
-                }
-            }
-        </select>
+        @Html.DropDownListFor(m => m.TT_DayOfWeek, Model.DayOfWeekOptions, "-- Select Day --", new { @class = "form-select", id = "TT_DayOfWeek", data_selected_value = Model.TT_DayOfWeek.ToString() })
         <div class="text-danger small mt-1 field-error" data-for="TT_DayOfWeek"></div>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-md-4">
+        <label for="TT_PeriodSlotId" class="form-label fw-semibold">Period Slot</label>
+        @Html.DropDownListFor(m => m.TT_PeriodSlotId, Model.PeriodSlotOptions, "-- Select Period Slot (Auto-fill Times) --", new { @class = "form-select", id = "TT_PeriodSlotId", data_selected_value = Model.TT_PeriodSlotId?.ToString() ?? "" })
+        <div class="text-danger small mt-1 field-error" data-for="TT_PeriodSlotId"></div>
+    </div>
+
+    <div class="col-md-2">
         <label for="TT_StartTime" class="form-label fw-semibold">Start Time <span class="text-danger">*</span></label>
         @Html.TextBoxFor(m => m.TT_StartTime, new { @class = "form-control", id = "TT_StartTime", type = "time" })
         <div class="text-danger small mt-1 field-error" data-for="TT_StartTime"></div>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-md-2">
         <label for="TT_EndTime" class="form-label fw-semibold">End Time <span class="text-danger">*</span></label>
         @Html.TextBoxFor(m => m.TT_EndTime, new { @class = "form-control", id = "TT_EndTime", type = "time" })
         <div class="text-danger small mt-1 field-error" data-for="TT_EndTime"></div>
     </div>
 
     <div class="col-md-3">
-        <label for="TT_EffectiveFrom" class="form-label fw-semibold">Effective From <span class="text-muted fw-normal">(optional)</span></label>
-        @Html.TextBoxFor(m => m.TT_EffectiveFrom, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", placeholder = "DD/MM/YYYY", @id = "TT_EffectiveFrom" })
+        <label for="TT_EffectiveFrom" class="form-label fw-semibold">Effective From</label>
+        @Html.TextBoxFor(m => m.TT_EffectiveFrom, "{0:yyyy-MM-dd}", new { @class = "form-control", id = "TT_EffectiveFrom", type = "date" })
         <div class="text-danger small mt-1 field-error" data-for="TT_EffectiveFrom"></div>
     </div>
 
     <div class="col-md-3">
-        <label for="TT_EffectiveTo" class="form-label fw-semibold">Effective To <span class="text-muted fw-normal">(optional)</span></label>
-        @Html.TextBoxFor(m => m.TT_EffectiveTo, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", placeholder = "DD/MM/YYYY", @id = "TT_EffectiveTo" })
+        <label for="TT_EffectiveTo" class="form-label fw-semibold">Effective To</label>
+        @Html.TextBoxFor(m => m.TT_EffectiveTo, "{0:yyyy-MM-dd}", new { @class = "form-control", id = "TT_EffectiveTo", type = "date" })
         <div class="text-danger small mt-1 field-error" data-for="TT_EffectiveTo"></div>
+    </div>
+
+    <div class="col-md-6">
+        <label for="TT_Remarks" class="form-label fw-semibold">Remarks / Notes</label>
+        @Html.TextBoxFor(m => m.TT_Remarks, new { @class = "form-control", id = "TT_Remarks", placeholder = "Optional lab / practical instructions" })
+        <div class="text-danger small mt-1 field-error" data-for="TT_Remarks"></div>
     </div>
 </div>
 
@@ -125,7 +94,7 @@
     <a asp-controller="Timetable" asp-action="Index" class="btn btn-outline-secondary">
         <i class="fa-solid fa-xmark me-1"></i> Cancel
     </a>
-    <button type="submit" class="btn btn-primary px-4">
+    <button type="submit" class="btn btn-primary px-4" id="btnSaveTimetable">
         <i class="fa-solid fa-check me-1"></i> Save Timetable Entry
     </button>
 </div>

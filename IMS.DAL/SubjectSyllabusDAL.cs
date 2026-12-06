@@ -131,6 +131,7 @@ namespace IMS.DAL
                     SELECT C_Id, C_Name 
                     FROM dbo.Courses_C 
                     WHERE C_DeletedAt IS NULL
+                      AND LOWER(ISNULL(C_Status, 'active')) = 'active'
                       AND (@TenantId = '00000000-0000-0000-0000-000000000000' OR C_TenantId = @TenantId OR C_TenantId IS NULL)
                     ORDER BY C_Name";
                 using var cmd = new SqlCommand(sql, conn);
@@ -141,19 +142,6 @@ namespace IMS.DAL
                 while (await reader.ReadAsync())
                 {
                     list.Add((reader.GetGuid(0), reader[1] as string ?? ""));
-                }
-
-                if (list.Count == 0 && tenantId != Guid.Empty)
-                {
-                    // Fallback to all non-deleted courses if tenant filter returned none
-                    using var connFallback = _dbHelper.GetConnection();
-                    using var cmdFallback = new SqlCommand("SELECT C_Id, C_Name FROM dbo.Courses_C WHERE C_DeletedAt IS NULL ORDER BY C_Name", connFallback);
-                    await connFallback.OpenAsync();
-                    using var readerFallback = await cmdFallback.ExecuteReaderAsync();
-                    while (await readerFallback.ReadAsync())
-                    {
-                        list.Add((readerFallback.GetGuid(0), readerFallback[1] as string ?? ""));
-                    }
                 }
             }
             catch
@@ -172,7 +160,8 @@ namespace IMS.DAL
                 var sql = @"
                     SELECT SB_Id, SB_Name, ISNULL(SB_Code, '') 
                     FROM dbo.Subjects_SB 
-                    WHERE (@TenantId = '00000000-0000-0000-0000-000000000000' OR SB_TenantId = @TenantId OR SB_TenantId IS NULL)
+                    WHERE ISNULL(SB_IsActive, 1) = 1
+                      AND (@TenantId = '00000000-0000-0000-0000-000000000000' OR SB_TenantId = @TenantId OR SB_TenantId IS NULL)
                     ORDER BY SB_Name";
                 using var cmd = new SqlCommand(sql, conn);
                 cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
@@ -182,19 +171,6 @@ namespace IMS.DAL
                 while (await reader.ReadAsync())
                 {
                     list.Add((reader.GetGuid(0), reader[1] as string ?? "", reader[2] as string ?? ""));
-                }
-
-                if (list.Count == 0 && tenantId != Guid.Empty)
-                {
-                    // Fallback to all subjects if tenant filter returned none
-                    using var connFallback = _dbHelper.GetConnection();
-                    using var cmdFallback = new SqlCommand("SELECT SB_Id, SB_Name, ISNULL(SB_Code, '') FROM dbo.Subjects_SB ORDER BY SB_Name", connFallback);
-                    await connFallback.OpenAsync();
-                    using var readerFallback = await cmdFallback.ExecuteReaderAsync();
-                    while (await readerFallback.ReadAsync())
-                    {
-                        list.Add((readerFallback.GetGuid(0), readerFallback[1] as string ?? "", readerFallback[2] as string ?? ""));
-                    }
                 }
             }
             catch
@@ -210,11 +186,22 @@ namespace IMS.DAL
             cmd.Parameters.Add("@SS_TenantId", SqlDbType.UniqueIdentifier).Value = s.SS_TenantId;
             cmd.Parameters.Add("@SS_CourseId", SqlDbType.UniqueIdentifier).Value = s.SS_CourseId;
             cmd.Parameters.Add("@SS_SubjectId", SqlDbType.UniqueIdentifier).Value = s.SS_SubjectId;
+            cmd.Parameters.Add("@SS_AcademicYearId", SqlDbType.UniqueIdentifier).Value = (object?)s.SS_AcademicYearId ?? DBNull.Value;
             cmd.Parameters.Add("@SS_UnitNumber", SqlDbType.Int).Value = s.SS_UnitNumber;
             cmd.Parameters.Add("@SS_UnitTitle", SqlDbType.NVarChar, 200).Value = s.SS_UnitTitle;
+            cmd.Parameters.Add("@SS_ChapterName", SqlDbType.NVarChar, 200).Value = (object?)s.SS_ChapterName ?? DBNull.Value;
             cmd.Parameters.Add("@SS_Description", SqlDbType.NVarChar, -1).Value = (object?)s.SS_Description ?? DBNull.Value;
+            cmd.Parameters.Add("@SS_Topics", SqlDbType.NVarChar, -1).Value = (object?)s.SS_Topics ?? DBNull.Value;
             cmd.Parameters.Add("@SS_TotalHours", SqlDbType.Int).Value = (object?)s.SS_TotalHours ?? DBNull.Value;
             cmd.Parameters.Add("@SS_FileUrl", SqlDbType.NVarChar, 500).Value = (object?)s.SS_FileUrl ?? DBNull.Value;
+            cmd.Parameters.Add("@SS_IsPublished", SqlDbType.Bit).Value = s.SS_IsPublished;
+        }
+
+        private static bool HasCol(SqlDataReader r, string name)
+        {
+            for (int i = 0; i < r.FieldCount; i++)
+                if (string.Equals(r.GetName(i), name, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         private static SubjectSyllabus Map(SqlDataReader r) => new()
@@ -223,16 +210,21 @@ namespace IMS.DAL
             SS_TenantId = r.GetGuid(r.GetOrdinal("SS_TenantId")),
             SS_CourseId = r.GetGuid(r.GetOrdinal("SS_CourseId")),
             SS_SubjectId = r.GetGuid(r.GetOrdinal("SS_SubjectId")),
+            SS_AcademicYearId = HasCol(r, "SS_AcademicYearId") && r["SS_AcademicYearId"] != DBNull.Value ? (Guid?)r.GetGuid(r.GetOrdinal("SS_AcademicYearId")) : null,
             SS_UnitNumber = r.GetInt32(r.GetOrdinal("SS_UnitNumber")),
             SS_UnitTitle = r["SS_UnitTitle"] as string ?? "",
+            SS_ChapterName = HasCol(r, "SS_ChapterName") ? r["SS_ChapterName"] as string : null,
             SS_Description = r["SS_Description"] as string,
+            SS_Topics = HasCol(r, "SS_Topics") ? r["SS_Topics"] as string : null,
             SS_TotalHours = r["SS_TotalHours"] as int?,
             SS_FileUrl = r["SS_FileUrl"] as string,
             SS_IsCompleted = r.GetBoolean(r.GetOrdinal("SS_IsCompleted")),
+            SS_IsPublished = !HasCol(r, "SS_IsPublished") || r["SS_IsPublished"] == DBNull.Value || Convert.ToBoolean(r["SS_IsPublished"]),
             SS_IsActive = r.GetBoolean(r.GetOrdinal("SS_IsActive")),
             SS_CreatedAt = r.GetDateTime(r.GetOrdinal("SS_CreatedAt")),
             CourseName = r["CourseName"] as string ?? "",
-            SubjectName = r["SubjectName"] as string ?? ""
+            SubjectName = r["SubjectName"] as string ?? "",
+            AcademicYearName = HasCol(r, "AcademicYearName") && r["AcademicYearName"] != DBNull.Value ? r["AcademicYearName"].ToString() ?? "All Years" : "All Years"
         };
     }
 }

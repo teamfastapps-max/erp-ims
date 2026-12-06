@@ -19,6 +19,7 @@ namespace IMS.Web.Extensions
             services.AddScoped<ICourseSubjectDAL, CourseSubjectDAL>();
             services.AddScoped<IEnrollmentDAL, EnrollmentDAL>();
             services.AddScoped<ITimetableDAL, TimetableDAL>();
+            services.AddScoped<IAcademicDeliveryDAL, AcademicDeliveryDAL>();
             services.AddScoped<IAdmissionApplicationDAL, AdmissionApplicationDAL>();
 
             services.AddScoped<IExpenseDAL, ExpenseDAL>();

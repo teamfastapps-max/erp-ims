@@ -200,6 +200,16 @@ namespace IMS.Models.Portal
     {
         public string BatchName { get; set; } = string.Empty;
         public List<TimetableSlotDto> Slots { get; set; } = new();
+        public List<PortalHolidayDto> UpcomingHolidays { get; set; } = new();
+    }
+
+    public class PortalHolidayDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public DateTime HolidayDate { get; set; }
+        public DateTime? EndDate { get; set; }
+        public string HolidayType { get; set; } = "Academic";
+        public string? Description { get; set; }
     }
 
     public class TimetableSlotDto
@@ -237,6 +247,7 @@ namespace IMS.Models.Portal
         public string? CourseDescription { get; set; }
         public string AcademicYearName { get; set; } = string.Empty;
         public string? BranchName { get; set; }
+        public string? ClassTeacherName { get; set; }
         public List<EnrolledSubjectDto> Subjects { get; set; } = new();
     }
 
@@ -249,6 +260,8 @@ namespace IMS.Models.Portal
         public decimal? MaxMarks { get; set; }
         public decimal? PassMarks { get; set; }
         public bool IsMandatory { get; set; }
+        public string SubjectType { get; set; } = "Core";
+        public string? AssignedTeacherName { get; set; }
     }
 
     public class PortalHomeTaskViewModel
@@ -289,6 +302,10 @@ namespace IMS.Models.Portal
     public class PortalSyllabusViewModel
     {
         public List<SyllabusUnitDto> Units { get; set; } = new();
+        public List<IMS.Models.Academic.LessonPlan> LessonPlans { get; set; } = new();
+        public List<IMS.Models.Academic.StudyMaterial> StudyMaterials { get; set; } = new();
+        public List<IMS.Models.Academic.OnlineClassSession> OnlineClasses { get; set; } = new();
+        public List<IMS.Models.Academic.StudentDiaryEntry> DiaryEntries { get; set; } = new();
     }
 
     public class SyllabusUnitDto
@@ -296,7 +313,9 @@ namespace IMS.Models.Portal
         public Guid SyllabusId { get; set; }
         public int UnitNumber { get; set; }
         public string UnitTitle { get; set; } = string.Empty;
+        public string? ChapterName { get; set; }
         public string? Description { get; set; }
+        public string? Topics { get; set; }
         public int? TotalHours { get; set; }
         public string? FileUrl { get; set; }
         public bool IsCompleted { get; set; }

@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using IMS.Helpers.Constants;
+using IMS.Models.Common;
 using IMS.Models.ViewModels;
 using IMS.Services.Interfaces;
 using IMS.Web.Authorization;
+using IMS.Web.Extensions;
 
 namespace IMS.Web.Controllers
 {
@@ -33,9 +35,10 @@ namespace IMS.Web.Controllers
         }
 
         [Permission(Permissions.ViewTimetable)]
-        public async Task<IActionResult> Index(Guid? batchId, Guid? branchId)
+        public async Task<IActionResult> Index(Guid? batchId, Guid? branchId, Guid? academicYearId = null)
         {
-            var vm = await _service.GetListAsync(CurrentTenantId, batchId, branchId);
+            Guid? staffScope = User.IsAcademicAdmin() ? null : User.ResolveUserId();
+            var vm = await _service.GetListAsync(CurrentTenantId, batchId, branchId, staffScope == Guid.Empty ? null : staffScope, academicYearId);
             return View(vm);
         }
 
@@ -70,10 +73,15 @@ namespace IMS.Web.Controllers
 
         [HttpGet]
         [Permission(Permissions.ViewTimetable)]
-        public async Task<IActionResult> CheckConflict(Guid batchId, int dayOfWeek, string startTime, string endTime, Guid? excludeId)
+        public async Task<IActionResult> CheckConflict(
+            Guid batchId, int dayOfWeek, string startTime, string endTime,
+            Guid? staffId = null, Guid? classroomId = null,
+            DateTime? effectiveFrom = null, DateTime? effectiveTo = null, Guid? excludeId = null)
         {
-            var hasConflict = await _service.CheckConflictAsync(CurrentTenantId, batchId, dayOfWeek, startTime, endTime, excludeId);
-            return Json(new { conflict = hasConflict });
+            var reason = await _service.CheckDetailedConflictAsync(
+                CurrentTenantId, batchId, staffId ?? Guid.Empty, classroomId,
+                dayOfWeek, startTime, endTime, effectiveFrom, effectiveTo, excludeId);
+            return Json(new { conflict = !string.IsNullOrWhiteSpace(reason), message = reason });
         }
 
         [HttpPost, ValidateAntiForgeryToken]
@@ -82,9 +90,7 @@ namespace IMS.Web.Controllers
         {
             var errors = ValidateTimetable(model);
             if (errors.Count > 0)
-            {
-                return Json(new { success = false, message = "Please correct the highlighted fields.", errors });
-            }
+                return this.JsonAlertValidation(errors);
 
             try
             {
@@ -92,7 +98,7 @@ namespace IMS.Web.Controllers
                 if (!r.Success)
                 {
                     var customErrors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    if (r.Message != null && r.Message.Contains("conflict", StringComparison.OrdinalIgnoreCase))
+                    if (r.Message != null && (r.Message.Contains("conflict", StringComparison.OrdinalIgnoreCase) || r.Message.Contains("booked", StringComparison.OrdinalIgnoreCase) || r.Message.Contains("occupied", StringComparison.OrdinalIgnoreCase) || r.Message.Contains("scheduled", StringComparison.OrdinalIgnoreCase)))
                     {
                         customErrors["TT_StartTime"] = r.Message;
                         customErrors["TT_EndTime"] = r.Message;
@@ -101,14 +107,14 @@ namespace IMS.Web.Controllers
                     {
                         customErrors["TT_DayOfWeek"] = r.Message;
                     }
-                    return Json(new { success = false, message = r.Message, errors = customErrors });
+                    return this.JsonAlertWarning(r.Message ?? AlertMessages.Validation, 409, customErrors);
                 }
-                return Json(new { success = true, message = r.Message, id = r.Id });
+                return this.JsonAlertSuccess(r.Message ?? AlertMessages.Created("Timetable entry"), r.Id);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error creating timetable");
-                return Json(new { success = false, message = ex.Message ?? "Something went wrong. Please try again." });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 
@@ -123,9 +129,7 @@ namespace IMS.Web.Controllers
             }
 
             if (errors.Count > 0)
-            {
-                return Json(new { success = false, message = "Please correct the highlighted fields.", errors });
-            }
+                return this.JsonAlertValidation(errors);
 
             try
             {
@@ -133,7 +137,7 @@ namespace IMS.Web.Controllers
                 if (!r.Success)
                 {
                     var customErrors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    if (r.Message != null && r.Message.Contains("conflict", StringComparison.OrdinalIgnoreCase))
+                    if (r.Message != null && (r.Message.Contains("conflict", StringComparison.OrdinalIgnoreCase) || r.Message.Contains("booked", StringComparison.OrdinalIgnoreCase) || r.Message.Contains("occupied", StringComparison.OrdinalIgnoreCase) || r.Message.Contains("scheduled", StringComparison.OrdinalIgnoreCase)))
                     {
                         customErrors["TT_StartTime"] = r.Message;
                         customErrors["TT_EndTime"] = r.Message;
@@ -142,14 +146,14 @@ namespace IMS.Web.Controllers
                     {
                         customErrors["TT_DayOfWeek"] = r.Message;
                     }
-                    return Json(new { success = false, message = r.Message, errors = customErrors });
+                    return this.JsonAlertWarning(r.Message ?? AlertMessages.Validation, 409, customErrors);
                 }
-                return Json(new { success = true, message = r.Message, id = r.Id });
+                return this.JsonAlertSuccess(r.Message ?? AlertMessages.Updated("Timetable entry"), r.Id);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error updating timetable");
-                return Json(new { success = false, message = ex.Message ?? "Something went wrong. Please try again." });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 
@@ -160,12 +164,14 @@ namespace IMS.Web.Controllers
             try
             {
                 var r = await _service.DeleteAsync(id, CurrentTenantId);
-                return Json(new { success = r.Success, message = r.Message });
+                return r.Success
+                    ? this.JsonAlertSuccess(r.Message ?? AlertMessages.Deleted("Timetable entry"))
+                    : this.JsonAlertWarning(r.Message ?? AlertMessages.Failed, 409);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error deleting timetable");
-                return Json(new { success = false, message = ex.Message ?? "Something went wrong. Please try again." });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 

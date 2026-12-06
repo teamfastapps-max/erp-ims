@@ -217,6 +217,84 @@ namespace IMS.Models.Common.Master
                 }
             },
 
+            // 4b. Period / Time Slot Master
+            new MasterConfig
+            {
+                EntityType = "PeriodSlot",
+                SpName = "USP_PeriodSlots_PS",
+                TableName = "dbo.PeriodSlots_PS",
+                KeyColumn = "PS_Id",
+                DisplayName = "Period / Time Slot Master",
+                SoftDelete = false,
+                HasAuditColumns = true,
+                MenuOrder = 19,
+                GroupName = "Academic Structure",
+                Icon = "fa-clock",
+
+                ViewPermission = "Master.PeriodSlot.View",
+                CreatePermission = "Master.PeriodSlot.Create",
+                EditPermission = "Master.PeriodSlot.Edit",
+                DeletePermission = "Master.PeriodSlot.Delete",
+
+                Fields = new List<MasterFieldConfig>
+                {
+                    new MasterFieldConfig { ColumnName = "PS_Name", PropertyName = "Name", DisplayName = "Period Name", IsRequired = true, IsUnique = true, MaxLength = 100 },
+                    new MasterFieldConfig { ColumnName = "PS_Code", PropertyName = "Code", DisplayName = "Period Code", IsRequired = true, IsUnique = true, MaxLength = 50 },
+                    new MasterFieldConfig { ColumnName = "PS_BranchId", GridColumnName = "B_Name", PropertyName = "BranchId", DisplayName = "Branch", FieldType = MasterFieldType.Dropdown, LookupEntityType = "Branch", LookupValueField = "B_Id", LookupTextField = "B_Name" },
+                    new MasterFieldConfig { ColumnName = "PS_StartTime", PropertyName = "StartTime", DisplayName = "Start Time (HH:mm)", IsRequired = true, MaxLength = 10 },
+                    new MasterFieldConfig { ColumnName = "PS_EndTime", PropertyName = "EndTime", DisplayName = "End Time (HH:mm)", IsRequired = true, MaxLength = 10 },
+                    new MasterFieldConfig { ColumnName = "PS_SortOrder", PropertyName = "SortOrder", DisplayName = "Sort Order", FieldType = MasterFieldType.Number, IsRequired = true, MinValue = 1, MaxValue = 50 },
+                    new MasterFieldConfig { ColumnName = "PS_IsBreak", PropertyName = "IsBreak", DisplayName = "Is Break / Recess", FieldType = MasterFieldType.Boolean }
+                }
+            },
+
+            // 4c. Holiday Master
+            new MasterConfig
+            {
+                EntityType = "Holiday",
+                SpName = "USP_Holidays_HL",
+                TableName = "dbo.Holidays_HL",
+                KeyColumn = "HL_Id",
+                DisplayName = "Holiday Master",
+                SoftDelete = false,
+                HasAuditColumns = true,
+                MenuOrder = 20,
+                GroupName = "Academic Structure",
+                Icon = "fa-calendar-xmark",
+
+                ViewPermission = "Master.Holiday.View",
+                CreatePermission = "Master.Holiday.Create",
+                EditPermission = "Master.Holiday.Edit",
+                DeletePermission = "Master.Holiday.Delete",
+
+                Fields = new List<MasterFieldConfig>
+                {
+                    new MasterFieldConfig { ColumnName = "HL_Name", PropertyName = "Name", DisplayName = "Holiday Name", IsRequired = true, MaxLength = 150 },
+                    new MasterFieldConfig { ColumnName = "HL_Code", PropertyName = "Code", DisplayName = "Holiday Code", IsRequired = true, IsUnique = true, MaxLength = 50 },
+                    new MasterFieldConfig { ColumnName = "HL_AcademicYearId", GridColumnName = "AY_Name", PropertyName = "AcademicYearId", DisplayName = "Academic Year", FieldType = MasterFieldType.Dropdown, LookupEntityType = "AcademicYear", LookupValueField = "AY_Id", LookupTextField = "AY_Name" },
+                    new MasterFieldConfig { ColumnName = "HL_BranchId", GridColumnName = "B_Name", PropertyName = "BranchId", DisplayName = "Branch", FieldType = MasterFieldType.Dropdown, LookupEntityType = "Branch", LookupValueField = "B_Id", LookupTextField = "B_Name" },
+                    new MasterFieldConfig { ColumnName = "HL_HolidayDate", PropertyName = "HolidayDate", DisplayName = "Start Date", FieldType = MasterFieldType.Date, IsRequired = true },
+                    new MasterFieldConfig { ColumnName = "HL_EndDate", PropertyName = "EndDate", DisplayName = "End Date", FieldType = MasterFieldType.Date, DateRangeStartField = "HL_HolidayDate", DateRangeEndField = "HL_EndDate" },
+                    new MasterFieldConfig
+                    {
+                        ColumnName = "HL_HolidayType",
+                        PropertyName = "HolidayType",
+                        DisplayName = "Holiday Type",
+                        FieldType = MasterFieldType.Dropdown,
+                        IsRequired = true,
+                        MaxLength = 50,
+                        DropdownOptions = new Dictionary<string, string>
+                        {
+                            { "Academic", "Academic Holiday" },
+                            { "National", "National Holiday" },
+                            { "Cultural", "Cultural / Festival" },
+                            { "Emergency", "Unscheduled / Weather" }
+                        }
+                    },
+                    new MasterFieldConfig { ColumnName = "HL_Description", PropertyName = "Description", DisplayName = "Description", FieldType = MasterFieldType.TextArea }
+                }
+            },
+
             // 5. Program Master (Degrees / Streams / Standards)
             new MasterConfig
             {

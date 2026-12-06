@@ -1,78 +1,78 @@
 @model IMS.Models.ViewModels.CourseSubjectFormViewModel
 
+@if (Model.CS_Id.HasValue && Model.CS_Id.Value != Guid.Empty)
+{
+    @Html.HiddenFor(m => m.CS_Id)
+}
+
 <div class="row g-3">
-    <div class="col-md-6">
+    <div class="col-md-4">
+        <label for="CS_AcademicYearId" class="form-label fw-semibold">Academic Year</label>
+        @Html.DropDownListFor(m => m.CS_AcademicYearId, Model.AcademicYearOptions, "All Academic Years (Default)", new { @class = "form-select", id = "CS_AcademicYearId" })
+        <div class="text-danger small mt-1 field-error" data-for="CS_AcademicYearId"></div>
+    </div>
+
+    <div class="col-md-4">
         <label for="CS_CourseId" class="form-label fw-semibold">Course / Class <span class="text-danger">*</span></label>
-        <select id="CS_CourseId" name="CS_CourseId" class="form-select" data-selected-value="@(Model.CS_CourseId != Guid.Empty ? Model.CS_CourseId.ToString() : "")" required>
-            <option value="">-- Select Course / Class --</option>
-            @if (Model.CourseOptions != null && Model.CourseOptions.Any())
-            {
-                foreach (var opt in Model.CourseOptions)
-                {
-                    <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
-                }
-            }
-        </select>
-        <div class="text-danger small field-error" data-for="CS_CourseId"></div>
+        @Html.DropDownListFor(m => m.CS_CourseId, Model.CourseOptions, "-- Select Course --", new { @class = "form-select", id = "CS_CourseId", data_selected_value = Model.CS_CourseId == Guid.Empty ? "" : Model.CS_CourseId.ToString() })
+        <div class="text-danger small mt-1 field-error" data-for="CS_CourseId"></div>
+    </div>
+
+    <div class="col-md-4">
+        <label for="CS_SubjectId" class="form-label fw-semibold">Subject <span class="text-danger">*</span></label>
+        @Html.DropDownListFor(m => m.CS_SubjectId, Model.SubjectOptions, "-- Select Subject --", new { @class = "form-select", id = "CS_SubjectId", data_selected_value = Model.CS_SubjectId == Guid.Empty ? "" : Model.CS_SubjectId.ToString() })
+        <div class="text-danger small mt-1 field-error" data-for="CS_SubjectId"></div>
+    </div>
+
+    <div class="col-md-3">
+        <label for="CS_SubjectType" class="form-label fw-semibold">Subject Type</label>
+        @Html.DropDownListFor(m => m.CS_SubjectType, Model.SubjectTypeOptions, new { @class = "form-select", id = "CS_SubjectType" })
+        <div class="text-danger small mt-1 field-error" data-for="CS_SubjectType"></div>
+    </div>
+
+    <div class="col-md-3">
+        <label for="CS_Stream" class="form-label fw-semibold">Stream / Group</label>
+        @Html.TextBoxFor(m => m.CS_Stream, new { @class = "form-control", id = "CS_Stream", placeholder = "e.g. Science / Arts / Common" })
+        <div class="text-danger small mt-1 field-error" data-for="CS_Stream"></div>
+    </div>
+
+    <div class="col-md-2">
+        <label for="CS_SequenceNo" class="form-label fw-semibold">Sequence <span class="text-danger">*</span></label>
+        @Html.TextBoxFor(m => m.CS_SequenceNo, new { @class = "form-control", id = "CS_SequenceNo", type = "number", min = "1" })
+        <div class="text-danger small mt-1 field-error" data-for="CS_SequenceNo"></div>
+    </div>
+
+    <div class="col-md-2">
+        <label for="CS_WeeklyPeriods" class="form-label fw-semibold">Periods / Week</label>
+        @Html.TextBoxFor(m => m.CS_WeeklyPeriods, new { @class = "form-control", id = "CS_WeeklyPeriods", type = "number", min = "1", max = "50", placeholder = "e.g. 5" })
+        <div class="text-danger small mt-1 field-error" data-for="CS_WeeklyPeriods"></div>
+    </div>
+
+    <div class="col-md-2 d-flex align-items-end pb-1">
+        <div class="form-check form-switch">
+            @Html.CheckBoxFor(m => m.CS_IsMandatory, new { @class = "form-check-input", id = "CS_IsMandatory" })
+            <label for="CS_IsMandatory" class="form-check-label fw-semibold">Compulsory</label>
+        </div>
     </div>
 
     <div class="col-md-6">
-        <label for="CS_SubjectId" class="form-label fw-semibold">Subject <span class="text-danger">*</span></label>
-        <select id="CS_SubjectId" name="CS_SubjectId" class="form-select" data-selected-value="@(Model.CS_SubjectId != Guid.Empty ? Model.CS_SubjectId.ToString() : "")" required>
-            <option value="">-- Select Subject --</option>
-            @if (Model.SubjectOptions != null && Model.SubjectOptions.Any())
-            {
-                foreach (var opt in Model.SubjectOptions)
-                {
-                    <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
-                }
-            }
-        </select>
-        <div class="text-danger small field-error" data-for="CS_SubjectId"></div>
-    </div>
-
-    <div class="col-md-4">
-        <label for="CS_SequenceNo" class="form-label fw-semibold">Sequence Number</label>
-        <div class="input-group">
-            <span class="input-group-text"><i class="fa-solid fa-arrow-down-1-9"></i></span>
-            @Html.TextBoxFor(m => m.CS_SequenceNo, new { @class = "form-control", type = "number", min = "1", @id = "CS_SequenceNo", @placeholder = "Auto-assigned if left blank" })
-        </div>
-        <small class="text-muted" style="font-size: 0.78rem;">Order in which this subject appears in the curriculum.</small>
-        <div class="text-danger small field-error" data-for="CS_SequenceNo"></div>
-    </div>
-
-    <div class="col-md-4">
         <label for="CS_MaxMarks" class="form-label fw-semibold">Maximum Marks</label>
-        <div class="input-group">
-            <span class="input-group-text"><i class="fa-solid fa-award"></i></span>
-            @Html.TextBoxFor(m => m.CS_MaxMarks, new { @class = "form-control", type = "number", step = "0.01", min = "0", @id = "CS_MaxMarks", @placeholder = "e.g. 100" })
-        </div>
-        <div class="text-danger small field-error" data-for="CS_MaxMarks"></div>
+        @Html.TextBoxFor(m => m.CS_MaxMarks, new { @class = "form-control", id = "CS_MaxMarks", type = "number", step = "0.5", min = "0", placeholder = "e.g. 100" })
+        <div class="text-danger small mt-1 field-error" data-for="CS_MaxMarks"></div>
     </div>
 
-    <div class="col-md-4">
+    <div class="col-md-6">
         <label for="CS_PassMarks" class="form-label fw-semibold">Passing Marks</label>
-        <div class="input-group">
-            <span class="input-group-text"><i class="fa-solid fa-circle-check"></i></span>
-            @Html.TextBoxFor(m => m.CS_PassMarks, new { @class = "form-control", type = "number", step = "0.01", min = "0", @id = "CS_PassMarks", @placeholder = "e.g. 33 or 40" })
-        </div>
-        <div class="text-danger small field-error" data-for="CS_PassMarks"></div>
-    </div>
-
-    <div class="col-12">
-        <div class="form-check form-switch mt-2">
-            @Html.CheckBoxFor(m => m.CS_IsMandatory, new { @class = "form-check-input", @id = "CS_IsMandatory" })
-            <label class="form-check-label fw-semibold" for="CS_IsMandatory">Mandatory / Compulsory Subject for this Course</label>
-        </div>
-        <small class="text-muted d-block ms-5" style="font-size: 0.8rem;">Uncheck if this is an optional or elective subject.</small>
+        @Html.TextBoxFor(m => m.CS_PassMarks, new { @class = "form-control", id = "CS_PassMarks", type = "number", step = "0.5", min = "0", placeholder = "e.g. 33" })
+        <div class="text-danger small mt-1 field-error" data-for="CS_PassMarks"></div>
     </div>
 </div>
 
-<div class="d-flex justify-content-end gap-2 mt-4">
-    <a asp-controller="CourseSubject" asp-action="Index" class="btn btn-outline-secondary px-4">
-        <i class="fa-solid fa-arrow-left me-1"></i> Cancel
+<div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+    <a asp-controller="CourseSubject" asp-action="Index" class="btn btn-outline-secondary">
+        <i class="fa-solid fa-xmark me-1"></i> Cancel
     </a>
-    <button type="submit" id="btnSaveCourseSubject" class="btn btn-primary px-4">
+    <button type="submit" class="btn btn-primary px-4" id="btnSaveCourseSubject">
         <i class="fa-solid fa-check me-1"></i> Save Subject Mapping
     </button>
 </div>

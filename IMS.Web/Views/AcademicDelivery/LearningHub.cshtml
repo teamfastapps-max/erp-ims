@@ -1,0 +1,450 @@
+@model IMS.Models.Academic.LearningHubAdminViewModel
+@{
+    ViewData["Title"] = "Academic Learning Hub";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-graduation-cap text-primary me-2"></i>Academic Learning Hub</h4>
+        <p class="text-muted small mb-0">Manage Lesson Plans, Study Materials, Online Classes, and Student Diary remarks scoped to your classes.</p>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        @using (Html.BeginForm("LearningHub", "AcademicDelivery", FormMethod.Get, new { @class = "row g-3 align-items-end" }))
+        {
+            <div class="col-md-4">
+                <label class="form-label">Batch / Section</label>
+                <select name="batchId" class="form-select">
+                    <option value="">All My Batches</option>
+                    @foreach (var opt in Model.BatchOptions)
+                    {
+                        <option value="@opt.Value" selected="@(Model.BatchFilter?.ToString() == opt.Value)">@opt.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Subject</label>
+                <select name="subjectId" class="form-select">
+                    <option value="">All Subjects</option>
+                    @foreach (var opt in Model.SubjectOptions)
+                    {
+                        <option value="@opt.Value" selected="@(Model.SubjectFilter?.ToString() == opt.Value)">@opt.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-primary flex-grow-1"><i class="fa-solid fa-search me-1"></i> Filter</button>
+                <a asp-action="LearningHub" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        }
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabLessons" type="button">Lesson Plans (@Model.LessonPlans.Count)</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMaterials" type="button">Study Materials (@Model.StudyMaterials.Count)</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabOnline" type="button">Online Classes (@Model.OnlineClasses.Count)</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDiary" type="button">Student Diary (@Model.DiaryEntries.Count)</button></li>
+</ul>
+
+<div class="tab-content">
+    <!-- LESSON PLANS -->
+    <div class="tab-pane fade show active" id="tabLessons">
+        <div class="d-flex justify-content-end mb-2">
+            <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#lessonModal"><i class="fa-solid fa-plus me-1"></i> Add Lesson Plan</button>
+        </div>
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Date</th><th>Batch / Subject</th><th>Lesson Title</th><th>Shared</th><th>Status</th><th class="text-end">Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.LessonPlans.Any())
+                        {
+                            <tr><td colspan="6" class="text-center text-muted py-4">No lesson plans yet.</td></tr>
+                        }
+                        else
+                        {
+                            foreach (var lp in Model.LessonPlans)
+                            {
+                                <tr id="lp-row-@lp.LP_Id">
+                                    <td>@lp.LP_PlannedDate.ToString("dd MMM yyyy")</td>
+                                    <td>@lp.BatchName • @lp.SubjectName</td>
+                                    <td><strong>@lp.LP_Title</strong><div class="small text-muted">@lp.LP_Objectives</div></td>
+                                    <td><span class="badge @(lp.LP_IsSharedWithStudents ? "bg-success" : "bg-secondary")">@(lp.LP_IsSharedWithStudents ? "Shared" : "Private")</span></td>
+                                    <td>@lp.LP_Status</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-outline-danger btn-hub-delete" data-url="/AcademicDelivery/DeleteLessonPlan" data-id="@lp.LP_Id" data-row="#lp-row-@lp.LP_Id"><i class="fa-solid fa-trash"></i></button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- STUDY MATERIALS -->
+    <div class="tab-pane fade" id="tabMaterials">
+        <div class="d-flex justify-content-end mb-2">
+            <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#materialModal"><i class="fa-solid fa-upload me-1"></i> Upload Study Material</button>
+        </div>
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Batch / Subject</th><th>Title &amp; Type</th><th>Resource</th><th>Published</th><th class="text-end">Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.StudyMaterials.Any())
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">No study materials uploaded.</td></tr>
+                        }
+                        else
+                        {
+                            foreach (var sm in Model.StudyMaterials)
+                            {
+                                <tr id="sm-row-@sm.SM_Id">
+                                    <td>@sm.BatchName • @sm.SubjectName</td>
+                                    <td><strong>@sm.SM_Title</strong> <span class="badge bg-light text-dark border">@sm.SM_MaterialType</span></td>
+                                    <td><a href="@sm.SM_FileUrl" target="_blank" class="btn btn-sm btn-outline-info">Open Resource</a></td>
+                                    <td>
+                                        <div class="form-check form-switch">
+                                            <input type="checkbox" class="form-check-input btn-sm-toggle" data-id="@sm.SM_Id" @(sm.SM_IsPublished ? "checked" : "") />
+                                        </div>
+                                    </td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-outline-danger btn-hub-delete" data-url="/AcademicDelivery/DeleteStudyMaterial" data-id="@sm.SM_Id" data-row="#sm-row-@sm.SM_Id"><i class="fa-solid fa-trash"></i></button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ONLINE CLASSES -->
+    <div class="tab-pane fade" id="tabOnline">
+        <div class="d-flex justify-content-end mb-2">
+            <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#onlineModal"><i class="fa-solid fa-video me-1"></i> Schedule Online Class</button>
+        </div>
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Date &amp; Time</th><th>Batch / Subject</th><th>Session</th><th>Meeting Link</th><th>Status</th><th class="text-end">Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.OnlineClasses.Any())
+                        {
+                            <tr><td colspan="6" class="text-center text-muted py-4">No online classes scheduled.</td></tr>
+                        }
+                        else
+                        {
+                            foreach (var oc in Model.OnlineClasses)
+                            {
+                                <tr id="oc-row-@oc.OC_Id">
+                                    <td>@oc.OC_ScheduledDate.ToString("dd MMM yyyy")<div class="small text-muted">@oc.OC_StartTime.ToString(@"hh\:mm") - @oc.OC_EndTime.ToString(@"hh\:mm")</div></td>
+                                    <td>@oc.BatchName • @oc.SubjectName</td>
+                                    <td><strong>@oc.OC_Title</strong><div class="small text-muted">@oc.OC_Platform</div></td>
+                                    <td><a href="@oc.OC_MeetingUrl" target="_blank" class="btn btn-sm btn-outline-success">Join Link</a></td>
+                                    <td><span class="badge @(oc.OC_Status == "Live" ? "bg-danger" : oc.OC_Status == "Completed" ? "bg-secondary" : "bg-primary")">@oc.OC_Status</span></td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-outline-danger btn-hub-delete" data-url="/AcademicDelivery/DeleteOnlineClass" data-id="@oc.OC_Id" data-row="#oc-row-@oc.OC_Id"><i class="fa-solid fa-trash"></i></button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- STUDENT DIARY -->
+    <div class="tab-pane fade" id="tabDiary">
+        <div class="d-flex justify-content-end mb-2">
+            <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#diaryModal"><i class="fa-solid fa-note-sticky me-1"></i> Add Diary Note / Remark</button>
+        </div>
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Date</th><th>Target</th><th>Category</th><th>Note</th><th class="text-end">Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.DiaryEntries.Any())
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">No diary remarks recorded.</td></tr>
+                        }
+                        else
+                        {
+                            foreach (var d in Model.DiaryEntries)
+                            {
+                                <tr id="sd-row-@d.SD_Id">
+                                    <td>@d.SD_EntryDate.ToString("dd MMM yyyy")</td>
+                                    <td>@(string.IsNullOrWhiteSpace(d.StudentName) ? d.BatchName + " (Entire Batch)" : d.StudentName)</td>
+                                    <td><span class="badge bg-info text-dark">@d.SD_Category</span></td>
+                                    <td><strong>@d.SD_Title</strong><div class="small text-muted">@d.SD_Note</div></td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-outline-danger btn-hub-delete" data-url="/AcademicDelivery/DeleteDiaryEntry" data-id="@d.SD_Id" data-row="#sd-row-@d.SD_Id"><i class="fa-solid fa-trash"></i></button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Lesson Plan Modal -->
+<div class="modal fade" id="lessonModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Add Lesson Plan</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form id="lessonForm">
+                @Html.AntiForgeryToken()
+                <div class="modal-body row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Batch</label>
+                        <select name="LP_BatchId" class="form-select hub-batch" data-subject-target="#lpSubjectId" required>
+                            <option value="">-- Select Batch --</option>
+                            @foreach (var opt in Model.BatchOptions) { <option value="@opt.Value">@opt.Text</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Subject</label>
+                        <select name="LP_SubjectId" id="lpSubjectId" class="form-select" required>
+                            <option value="">-- Select Subject --</option>
+                            @foreach (var opt in Model.SubjectOptions) { <option value="@opt.Value">@opt.Text</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-8"><label class="form-label">Title</label><input type="text" name="LP_Title" class="form-control" required /></div>
+                    <div class="col-md-4"><label class="form-label">Planned Date</label><input type="date" name="LP_PlannedDate" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" required /></div>
+                    <div class="col-md-6"><label class="form-label">Objectives</label><textarea name="LP_Objectives" class="form-control" rows="2"></textarea></div>
+                    <div class="col-md-6"><label class="form-label">Lesson Content / Activities</label><textarea name="LP_Content" class="form-control" rows="2"></textarea></div>
+                    <div class="col-md-6">
+                        <label class="form-label">Status</label>
+                        <select name="LP_Status" class="form-select"><option value="Draft">Draft</option><option value="Published" selected>Published</option><option value="Completed">Completed</option></select>
+                    </div>
+                    <div class="col-md-6 d-flex align-items-end pb-1">
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" name="LP_IsSharedWithStudents" value="true" id="lpShare" checked />
+                            <label class="form-check-label" for="lpShare">Share With Students &amp; Guardians</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Lesson Plan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Study Material Modal -->
+<div class="modal fade" id="materialModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Upload Study Material</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form id="materialForm" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <div class="modal-body row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Batch</label>
+                        <select name="SM_BatchId" class="form-select hub-batch" data-subject-target="#smSubjectId" required>
+                            <option value="">-- Select Batch --</option>
+                            @foreach (var opt in Model.BatchOptions) { <option value="@opt.Value">@opt.Text</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Subject</label>
+                        <select name="SM_SubjectId" id="smSubjectId" class="form-select" required>
+                            <option value="">-- Select Subject --</option>
+                            @foreach (var opt in Model.SubjectOptions) { <option value="@opt.Value">@opt.Text</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-8"><label class="form-label">Title</label><input type="text" name="SM_Title" class="form-control" required /></div>
+                    <div class="col-md-4">
+                        <label class="form-label">Type</label>
+                        <select name="SM_MaterialType" class="form-select"><option value="Document">Document</option><option value="Notes">Notes</option><option value="Video">Video</option><option value="Link">External Link</option></select>
+                    </div>
+                    <div class="col-md-6"><label class="form-label">Upload File (PDF/DOC/PPT/ZIP, max 15 MB)</label><input type="file" name="UploadFile" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.png,.jpg,.jpeg,.webp,.zip" /></div>
+                    <div class="col-md-6"><label class="form-label">Or File / Resource URL</label><input type="text" name="SM_FileUrl" class="form-control" placeholder="https://..." /></div>
+                    <div class="col-12"><label class="form-label">Description</label><textarea name="SM_Description" class="form-control" rows="2"></textarea></div>
+                    <div class="col-12">
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" name="SM_IsPublished" value="true" id="smPub" checked />
+                            <label class="form-check-label" for="smPub">Published (Visible in Student Portal)</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Study Material</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Online Class Modal -->
+<div class="modal fade" id="onlineModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Schedule Online Class</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form id="onlineForm">
+                @Html.AntiForgeryToken()
+                <div class="modal-body row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Batch</label>
+                        <select name="OC_BatchId" class="form-select hub-batch" data-subject-target="#ocSubjectId" required>
+                            <option value="">-- Select Batch --</option>
+                            @foreach (var opt in Model.BatchOptions) { <option value="@opt.Value">@opt.Text</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Subject</label>
+                        <select name="OC_SubjectId" id="ocSubjectId" class="form-select" required>
+                            <option value="">-- Select Subject --</option>
+                            @foreach (var opt in Model.SubjectOptions) { <option value="@opt.Value">@opt.Text</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-8"><label class="form-label">Topic / Title</label><input type="text" name="OC_Title" class="form-control" required /></div>
+                    <div class="col-md-4"><label class="form-label">Platform</label><select name="OC_Platform" class="form-select"><option value="Google Meet">Google Meet</option><option value="Zoom">Zoom</option><option value="MS Teams">MS Teams</option></select></div>
+                    <div class="col-md-4"><label class="form-label">Date</label><input type="date" name="OC_ScheduledDate" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" required /></div>
+                    <div class="col-md-4"><label class="form-label">Start Time</label><input type="time" name="OC_StartTime" class="form-control" value="10:00" required /></div>
+                    <div class="col-md-4"><label class="form-label">End Time</label><input type="time" name="OC_EndTime" class="form-control" value="10:45" required /></div>
+                    <div class="col-12"><label class="form-label">Meeting URL</label><input type="url" name="OC_MeetingUrl" class="form-control" placeholder="https://meet.google.com/..." required /></div>
+                    <input type="hidden" name="OC_IsPublished" value="true" />
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Schedule Session</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Diary Modal -->
+<div class="modal fade" id="diaryModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Add Student Diary Remark</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form id="diaryForm">
+                @Html.AntiForgeryToken()
+                <div class="modal-body row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Batch</label>
+                        <select name="SD_BatchId" class="form-select" required>
+                            <option value="">-- Select Batch --</option>
+                            @foreach (var opt in Model.BatchOptions) { <option value="@opt.Value">@opt.Text</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Student (Optional = Whole Batch)</label>
+                        <select name="SD_StudentId" class="form-select">
+                            <option value="">Entire Batch</option>
+                            @foreach (var opt in Model.StudentOptions) { <option value="@opt.Value">@opt.Text</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-6"><label class="form-label">Category</label><select name="SD_Category" class="form-select"><option value="General">General</option><option value="Appreciation">Appreciation</option><option value="Reminder">Reminder</option><option value="Behavior">Behavior</option></select></div>
+                    <div class="col-md-6"><label class="form-label">Date</label><input type="date" name="SD_EntryDate" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" required /></div>
+                    <div class="col-12"><label class="form-label">Title</label><input type="text" name="SD_Title" class="form-control" required /></div>
+                    <div class="col-12"><label class="form-label">Remark / Note</label><textarea name="SD_Note" class="form-control" rows="3" required></textarea></div>
+                    <input type="hidden" name="SD_IsPublished" value="true" />
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Remark</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            $(document).on("change", ".hub-batch", function () {
+                var bId = $(this).val();
+                var target = $(this).data("subject-target");
+                if (!bId || !target) return;
+                $.get("/AcademicDelivery/GetBatchSubjects", { batchId: bId }, function (res) {
+                    if (!res || !res.success || !Array.isArray(res.data) || res.data.length === 0) return;
+                    var $s = $(target).empty().append('<option value="">-- Select Subject --</option>');
+                    res.data.forEach(function (x) { $s.append($('<option>').val(x.value).text(x.text)); });
+                });
+            });
+
+            function bindForm(formId, modalId, url, isMultipart) {
+                $(formId).on("submit", function (e) {
+                    e.preventDefault();
+                    var ajaxOpts = {
+                        url: url,
+                        type: "POST",
+                        data: isMultipart ? new FormData(this) : $(this).serialize(),
+                        success: function (r) {
+                            if (IMSAlert.handleResponse(r, "Saved successfully.")) {
+                                $(modalId).modal("hide");
+                                setTimeout(function () { window.location.reload(); }, 600);
+                            }
+                        },
+                        error: function (xhr) { IMSAlert.handleAjaxError(xhr); }
+                    };
+                    if (isMultipart) {
+                        ajaxOpts.processData = false;
+                        ajaxOpts.contentType = false;
+                    }
+                    $.ajax(ajaxOpts);
+                });
+            }
+
+            bindForm("#lessonForm", "#lessonModal", "/AcademicDelivery/SaveLessonPlan", false);
+            bindForm("#materialForm", "#materialModal", "/AcademicDelivery/SaveStudyMaterial", true);
+            bindForm("#onlineForm", "#onlineModal", "/AcademicDelivery/SaveOnlineClass", false);
+            bindForm("#diaryForm", "#diaryModal", "/AcademicDelivery/CreateDiaryEntry", false);
+
+            $(document).on("change", ".btn-sm-toggle", function () {
+                var $el = $(this);
+                var id = $el.data("id");
+                var pub = $el.is(":checked");
+                $.post("/AcademicDelivery/ToggleStudyMaterialPublish", {
+                    id: id, isPublished: pub, __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val()
+                }).done(function (r) {
+                    if (!IMSAlert.handleResponse(r, "Visibility updated.")) $el.prop("checked", !pub);
+                }).fail(function (xhr) {
+                    IMSAlert.handleAjaxError(xhr);
+                    $el.prop("checked", !pub);
+                });
+            });
+
+            $(document).on("click", ".btn-hub-delete", function () {
+                var url = $(this).data("url");
+                var id = $(this).data("id");
+                var row = $(this).data("row");
+                IMSAlert.confirm("Delete this item permanently?", {
+                    title: "Confirm Delete",
+                    onConfirm: function (done) {
+                        $.post(url, { id: id, __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val() })
+                            .done(function (r) {
+                                if (IMSAlert.handleResponse(r, "Deleted successfully.")) $(row).fadeOut(300, function () { $(this).remove(); });
+                            })
+                            .fail(function (xhr) { IMSAlert.handleAjaxError(xhr); })
+                            .always(done);
+                    }
+                });
+            });
+        });
+    </script>
+}

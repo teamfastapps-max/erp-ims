@@ -2,23 +2,8 @@
 (function () {
     "use strict";
 
-    if (window.toastr) {
-        toastr.options = { closeButton: true, progressBar: true, positionClass: "toast-top-right", timeOut: 3500, preventDuplicates: true };
-    }
-
-    function ensureFallbackToastContainer() {
-        if ($("#imsToastContainer").length) return;
-        $("body").append('<div id="imsToastContainer" class="ims-toast-container"></div>');
-    }
-    function showFallbackToast(type, message) {
-        ensureFallbackToastContainer();
-        const $toast = $(`<div class="ims-toast ims-toast-${type}">${message}</div>`);
-        $("#imsToastContainer").append($toast);
-        requestAnimationFrame(() => $toast.addClass("show"));
-        setTimeout(() => { $toast.removeClass("show"); setTimeout(() => $toast.remove(), 250); }, 3500);
-    }
-    function showSuccess(msg) { window.toastr ? toastr.success(msg) : showFallbackToast("success", msg); }
-    function showError(msg) { window.toastr ? toastr.error(msg) : showFallbackToast("error", msg); }
+    function showSuccess(msg) { window.IMSAlert && window.IMSAlert.success(msg); }
+    function showError(msg) { window.IMSAlert && window.IMSAlert.error(msg); }
 
     function clearFieldErrors($form) {
         $form.find(".is-invalid").removeClass("is-invalid");
@@ -85,7 +70,8 @@
                     }
                 },
                 error: function (xhr) {
-                    showError("Request failed: " + (xhr.responseText || xhr.statusText));
+                    if (window.IMSAlert) IMSAlert.handleAjaxError(xhr, $form);
+                    else showError("Something went wrong. Please try again.");
                     $btn.prop("disabled", false).html(original);
                 }
             });

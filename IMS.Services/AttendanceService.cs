@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using IMS.DAL.Interfaces;
-using IMS.Helpers.Constants;
 using IMS.Models.Entities;
 using IMS.Models.Portal;
 using IMS.Models.ViewModels;
+using IMS.Services.Common;
 using IMS.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
@@ -50,7 +50,7 @@ namespace IMS.Services
                 PageNumber = pageNumber,
                 PageSize = pageSize,
                 TotalCount = totalCount,
-                BranchOptions = HardcodedMasterData.GetBranchSelectList(branchId),
+                BranchOptions = GetMasterSelectList("Branch", branchId?.ToString()),
                 BatchOptions = GetMasterSelectList("Batch", batchId?.ToString())
             };
 
@@ -239,40 +239,16 @@ namespace IMS.Services
 
         public void PopulateSessionDropdowns(AttendanceSessionFormViewModel vm)
         {
-            vm.BranchOptions = HardcodedMasterData.GetBranchSelectList(vm.AS_BranchId);
+            vm.BranchOptions = GetMasterSelectList("Branch", vm.AS_BranchId != Guid.Empty ? vm.AS_BranchId.ToString() : null);
             vm.BatchOptions = GetMasterSelectList("Batch", vm.AS_BatchId.ToString());
             vm.SubjectOptions = GetMasterSelectList("Subject", vm.AS_SubjectId?.ToString());
-            vm.StaffOptions = GetMasterSelectList("Staff", vm.AS_StaffId?.ToString());
+            vm.StaffOptions = GetMasterSelectList("Teacher", vm.AS_StaffId?.ToString());
+            if (vm.StaffOptions.Count == 0)
+                vm.StaffOptions = GetMasterSelectList("Staff", vm.AS_StaffId?.ToString());
         }
 
-        private List<SelectListItem> GetMasterSelectList(string entityType, string selectedValue = null)
-        {
-            var items = _masterService.GetAll(entityType);
-            var list = new List<SelectListItem>();
-            if (items == null) return list;
-            foreach (var item in items)
-            {
-                var keyEntry = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_Id"));
-                var id = keyEntry.Value?.ToString() ?? "";
-
-                string displayName = null;
-                var nameEntry = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_Name"));
-                if (nameEntry.Value != null) displayName = nameEntry.Value.ToString();
-
-                if (string.IsNullOrEmpty(displayName))
-                {
-                    var firstName = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_FirstName")).Value?.ToString() ?? "";
-                    var lastName = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_LastName")).Value?.ToString() ?? "";
-                    displayName = $"{firstName} {lastName}".Trim();
-                }
-
-                if (string.IsNullOrEmpty(displayName))
-                    displayName = item.Values.ElementAtOrDefault(1)?.ToString() ?? id;
-
-                list.Add(new SelectListItem { Value = id, Text = displayName, Selected = id == selectedValue });
-            }
-            return list;
-        }
+        private List<SelectListItem> GetMasterSelectList(string entityType, string selectedValue = null) =>
+            MasterSelectListHelper.BuildSelectList(null, _masterService, entityType, selectedValue, activeOnly: true);
 
         private static AttendanceSession MapToEntity(AttendanceSessionFormViewModel m, Guid tenantId, Guid id) => new()
         {

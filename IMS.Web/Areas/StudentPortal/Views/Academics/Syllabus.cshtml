@@ -1,94 +1,220 @@
 @model IMS.Models.Portal.PortalSyllabusViewModel
 @{
-    ViewData["Title"] = "Subject Syllabus";
-    var grouped = Model.Units.GroupBy(u => u.SubjectName).ToList();
+    ViewData["Title"] = "Syllabus & Learning Resources";
+    var subjectGroups = Model.Units.GroupBy(u => u.SubjectName).OrderBy(g => g.Key).ToList();
 }
 
-<div class="d-flex align-items-center justify-content-between mb-4">
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
     <div>
-        <h4 class="fw-bold mb-1"><i class="fa-solid fa-book-bookmark text-primary me-2"></i>Subject Syllabus</h4>
-        <p class="text-muted small mb-0">Curriculum units, module outlines, and lesson plan downloads</p>
+        <h3 class="mb-1 fw-bold"><i class="fa-solid fa-book-open-reader text-primary me-2"></i>Syllabus &amp; Learning Feed</h3>
+        <p class="text-muted mb-0">Course syllabus units, shared lesson plans, downloadable study materials, live classes, and teacher diary remarks.</p>
     </div>
 </div>
 
-@if (grouped.Count == 0)
-{
-    <div class="portal-card text-center py-5">
-        <i class="fa-solid fa-book-open fs-1 text-muted mb-2"></i>
-        <h5 class="fw-bold text-dark">No Syllabus Units Published</h5>
-        <p class="text-muted mb-0">Course syllabus units will appear here as soon as teachers publish them.</p>
-    </div>
-}
-else
-{
-    <div class="row g-3">
-        @foreach (var group in grouped)
+<ul class="nav nav-pills mb-4 gap-2" role="tablist">
+    <li class="nav-item">
+        <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#spSyllabus" type="button">
+            Syllabus Units <span class="badge bg-light text-dark ms-1">@Model.Units.Count</span>
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#spLessons" type="button">
+            Lesson Plans <span class="badge bg-light text-dark ms-1">@Model.LessonPlans.Count</span>
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#spMaterials" type="button">
+            Study Materials <span class="badge bg-light text-dark ms-1">@Model.StudyMaterials.Count</span>
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#spOnline" type="button">
+            Online Classes <span class="badge bg-light text-dark ms-1">@Model.OnlineClasses.Count</span>
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#spDiary" type="button">
+            Teacher Diary <span class="badge bg-light text-dark ms-1">@Model.DiaryEntries.Count</span>
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="spSyllabus">
+        @if (!subjectGroups.Any())
         {
-            <div class="col-12">
-                <div class="portal-card">
-                    <div class="portal-card-header bg-light">
-                        <h5 class="portal-card-title">
-                            <i class="fa-solid fa-layer-group text-primary"></i>@group.Key
-                        </h5>
-                        <span class="badge bg-primary-subtle text-primary">@group.Count() Units</span>
+            <div class="card border-0 shadow-sm"><div class="card-body text-center text-muted py-4">No syllabus units published yet.</div></div>
+        }
+        else
+        {
+            foreach (var grp in subjectGroups)
+            {
+                <div class="card border-0 shadow-sm mb-3">
+                    <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+                        <span><i class="fa-solid fa-book text-primary me-2"></i>@grp.Key</span>
+                        <span class="badge bg-primary-subtle text-primary">@grp.Count() unit(s)</span>
                     </div>
-                    <div class="portal-card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th class="ps-3" style="width: 80px;">Unit</th>
-                                        <th>Title &amp; Topics</th>
-                                        <th>Hours</th>
-                                        <th>Status</th>
-                                        <th class="text-end pe-3">Document</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var unit in group.OrderBy(u => u.UnitNumber))
-                                    {
-                                        <tr>
-                                            <td class="ps-3 fw-bold text-primary">Unit @unit.UnitNumber</td>
-                                            <td>
-                                                <div class="fw-semibold text-dark">@unit.UnitTitle</div>
-                                                @if (!string.IsNullOrEmpty(unit.Description))
-                                                {
-                                                    <div class="text-muted small">@unit.Description</div>
-                                                }
-                                            </td>
-                                            <td>@(unit.TotalHours.HasValue ? $"{unit.TotalHours} hrs" : "-")</td>
-                                            <td>
-                                                @if (unit.IsCompleted)
-                                                {
-                                                    <span class="badge bg-success-subtle text-success">
-                                                        <i class="fa-solid fa-circle-check me-1"></i>Completed
-                                                    </span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="badge bg-secondary-subtle text-secondary">In Progress</span>
-                                                }
-                                            </td>
-                                            <td class="text-end pe-3">
-                                                @if (!string.IsNullOrEmpty(unit.FileUrl))
-                                                {
-                                                    <a href="@unit.FileUrl" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill">
-                                                        <i class="fa-solid fa-download me-1"></i>Syllabus PDF
-                                                    </a>
-                                                }
-                                                else
-                                                {
-                                                    <span class="text-muted small">No file</span>
-                                                }
-                                            </td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
+                    <div class="list-group list-group-flush">
+                        @foreach (var u in grp.OrderBy(x => x.UnitNumber))
+                        {
+                            <div class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                    <div>
+                                        <span class="badge bg-light text-dark border me-1">Unit @u.UnitNumber</span>
+                                        <strong>@u.UnitTitle</strong>
+                                        @if (!string.IsNullOrWhiteSpace(u.ChapterName))
+                                        {
+                                            <span class="text-muted small ms-1">• @u.ChapterName</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(u.Topics))
+                                        {
+                                            <div class="small text-muted mt-1">@u.Topics</div>
+                                        }
+                                        else if (!string.IsNullOrWhiteSpace(u.Description))
+                                        {
+                                            <div class="small text-muted mt-1">@u.Description</div>
+                                        }
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        @if (u.TotalHours.HasValue)
+                                        {
+                                            <span class="badge bg-light text-dark border">@u.TotalHours hrs</span>
+                                        }
+                                        <span class="badge @(u.IsCompleted ? "bg-success" : "bg-warning text-dark")">
+                                            @(u.IsCompleted ? "Completed" : "In Progress")
+                                        </span>
+                                        @if (!string.IsNullOrWhiteSpace(u.FileUrl))
+                                        {
+                                            <a href="@u.FileUrl" target="_blank" class="btn btn-sm btn-outline-info">PDF</a>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        }
+    </div>
+
+    <div class="tab-pane fade" id="spLessons">
+        @if (!Model.LessonPlans.Any())
+        {
+            <div class="card border-0 shadow-sm"><div class="card-body text-center text-muted py-4">No shared lesson plans available yet.</div></div>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var lp in Model.LessonPlans)
+                {
+                    <div class="col-md-6">
+                        <div class="card border-0 shadow-sm h-100">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="badge bg-primary-subtle text-primary">@lp.SubjectName</span>
+                                    <span class="text-muted small">@lp.LP_PlannedDate.ToString("dd MMM yyyy")</span>
+                                </div>
+                                <h6 class="fw-bold mb-1">@lp.LP_Title</h6>
+                                @if (!string.IsNullOrWhiteSpace(lp.LP_Objectives))
+                                {
+                                    <p class="small text-muted mb-1"><strong>Objectives:</strong> @lp.LP_Objectives</p>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(lp.LP_Content))
+                                {
+                                    <p class="small mb-0">@lp.LP_Content</p>
+                                }
+                            </div>
                         </div>
                     </div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="tab-pane fade" id="spMaterials">
+        @if (!Model.StudyMaterials.Any())
+        {
+            <div class="card border-0 shadow-sm"><div class="card-body text-center text-muted py-4">No study materials published yet.</div></div>
+        }
+        else
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="list-group list-group-flush">
+                    @foreach (var sm in Model.StudyMaterials)
+                    {
+                        <div class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <span class="badge bg-light text-dark border me-1">@sm.SM_MaterialType</span>
+                                <strong>@sm.SM_Title</strong>
+                                <span class="text-muted small ms-1">(@sm.SubjectName)</span>
+                                @if (!string.IsNullOrWhiteSpace(sm.SM_Description))
+                                {
+                                    <div class="small text-muted mt-1">@sm.SM_Description</div>
+                                }
+                            </div>
+                            <a href="@sm.SM_FileUrl" target="_blank" class="btn btn-sm btn-outline-primary">
+                                <i class="fa-solid fa-download me-1"></i> Open / Download
+                            </a>
+                        </div>
+                    }
                 </div>
             </div>
         }
     </div>
-}
+
+    <div class="tab-pane fade" id="spOnline">
+        @if (!Model.OnlineClasses.Any())
+        {
+            <div class="card border-0 shadow-sm"><div class="card-body text-center text-muted py-4">No online classes scheduled for your subjects.</div></div>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var oc in Model.OnlineClasses)
+                {
+                    <div class="col-md-6">
+                        <div class="card border-0 shadow-sm h-100">
+                            <div class="card-body d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="badge @(oc.OC_Status == "Live" ? "bg-danger" : "bg-success") me-1">@oc.OC_Status</span>
+                                    <span class="badge bg-light text-dark border">@oc.OC_Platform</span>
+                                    <h6 class="fw-bold mt-2 mb-1">@oc.OC_Title</h6>
+                                    <div class="small text-muted">@oc.SubjectName • @oc.OC_ScheduledDate.ToString("dd MMM yyyy") @oc.OC_StartTime.ToString(@"hh\:mm")-@oc.OC_EndTime.ToString(@"hh\:mm")</div>
+                                </div>
+                                <a href="@oc.OC_MeetingUrl" target="_blank" class="btn btn-sm btn-success">Join Class</a>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="tab-pane fade" id="spDiary">
+        @if (!Model.DiaryEntries.Any())
+        {
+            <div class="card border-0 shadow-sm"><div class="card-body text-center text-muted py-4">No teacher diary remarks yet.</div></div>
+        }
+        else
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="list-group list-group-flush">
+                    @foreach (var d in Model.DiaryEntries)
+                    {
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <span class="badge bg-info text-dark me-1">@d.SD_Category</span>
+                                    <strong>@d.SD_Title</strong>
+                                </div>
+                                <span class="text-muted small">@d.SD_EntryDate.ToString("dd MMM yyyy")</span>
+                            </div>
+                            <p class="small mb-1 mt-1">@d.SD_Note</p>
+                            <div class="text-muted" style="font-size:0.78rem;">By @d.TeacherName @(!string.IsNullOrWhiteSpace(d.SubjectName) ? $"• {d.SubjectName}" : "")</div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>

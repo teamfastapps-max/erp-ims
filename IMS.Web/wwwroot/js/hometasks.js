@@ -1,55 +1,15 @@
 /* ==========================================================================
-   Home Tasks Module — Client-side logic
-   - Form validation
-   - AJAX Create/Edit with toastr notifications
-   - AJAX Delete with modal confirmation
-   - AJAX Toggle Active switch
-   Requires: jQuery, Bootstrap 5 JS, toastr.js
+   Home Tasks Module — Client-side logic (IMSAlert standardized)
+   - Form validation + FormData upload
+   - Batch -> Subject cascading dropdown
+   - AJAX Delete with submission-exists guard via IMSAlert.confirm
+   - AJAX Toggle Active & Submission Grading
    ========================================================================== */
-
 (function () {
     "use strict";
 
-    // Toastr setup
-    if (window.toastr) {
-        toastr.options = {
-            closeButton: true,
-            progressBar: true,
-            positionClass: "toast-top-right",
-            timeOut: 3500,
-            preventDuplicates: true
-        };
-    }
-
-    function ensureFallbackToastContainer() {
-        if ($("#imsToastContainer").length) return;
-        $("body").append('<div id="imsToastContainer" class="ims-toast-container"></div>');
-    }
-
-    function showFallbackToast(type, message) {
-        ensureFallbackToastContainer();
-        const $toast = $(`<div class="ims-toast ims-toast-${type}">${message}</div>`);
-        $("#imsToastContainer").append($toast);
-        requestAnimationFrame(() => $toast.addClass("show"));
-        setTimeout(function () {
-            $toast.removeClass("show");
-            setTimeout(() => $toast.remove(), 250);
-        }, 3500);
-    }
-
-    function showSuccess(message) {
-        if (window.toastr) toastr.success(message);
-        else showFallbackToast("success", message);
-    }
-
-    function showError(message) {
-        if (window.toastr) toastr.error(message);
-        else showFallbackToast("error", message);
-    }
-
-    // ------------------------------------------------------------------
-    // Validation
-    // ------------------------------------------------------------------
+    function showSuccess(message) { window.IMSAlert && window.IMSAlert.success(message); }
+    function showError(message) { window.IMSAlert && window.IMSAlert.error(message); }
 
     function clearFieldErrors($form) {
         $form.find(".is-invalid").removeClass("is-invalid");
@@ -79,6 +39,7 @@
         required($form.find("[name='HT_BatchId']"), "Batch");
         required($form.find("[name='HT_SubjectId']"), "Subject");
         required($form.find("[name='HT_Title']"), "Task Title");
+        required($form.find("[name='HT_Description']"), "Description");
         required($form.find("[name='HT_DueDate']"), "Due Date");
 
         const $maxMarks = $form.find("[name='HT_MaxMarks']");
@@ -93,51 +54,62 @@
         if (!isValid) {
             showError("Please complete all required fields correctly.");
         }
-
         return isValid;
     }
 
-    // ------------------------------------------------------------------
-    // AJAX Form Submit
-    // ------------------------------------------------------------------
+    function wireBatchSubjectCascade() {
+        $(document).on("change", "#HT_BatchId", function () {
+            const batchId = $(this).val();
+            const $subject = $("#HT_SubjectId");
+            if (!batchId || !$subject.length) return;
+
+            $.get("/AcademicDelivery/GetBatchSubjects", { batchId: batchId }, function (res) {
+                if (!res || !res.success || !Array.isArray(res.data) || res.data.length === 0) return;
+                const current = $subject.val();
+                $subject.empty().append($("<option>").val("").text("Select Subject"));
+                res.data.forEach(function (item) {
+                    const $opt = $("<option>").val(item.value).text(item.text);
+                    if (current && item.value.toLowerCase() === current.toLowerCase()) {
+                        $opt.prop("selected", true);
+                    }
+                    $subject.append($opt);
+                });
+            });
+        });
+    }
 
     function wireAjaxFormSubmit(formSelector, redirectUrl) {
         $(document).on("submit", formSelector, function (e) {
             e.preventDefault();
             const $form = $(this);
-
             if (!validateHomeTaskForm($form)) return;
 
             const $submitBtn = $form.find("button[type='submit']");
             const originalText = $submitBtn.html();
             $submitBtn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-1"></span> Saving...');
 
+            const formData = new FormData($form[0]);
             $.ajax({
                 url: $form.attr("action"),
                 type: "POST",
-                data: $form.serialize(),
+                data: formData,
+                processData: false,
+                contentType: false,
                 success: function (response) {
-                    if (response.success) {
-                        showSuccess(response.message || "Home task saved successfully.");
-                        setTimeout(function () {
-                            window.location.href = redirectUrl;
-                        }, 700);
+                    if (window.IMSAlert ? IMSAlert.handleResponse(response, "Home task saved successfully.", $form) : response.success) {
+                        setTimeout(function () { window.location.href = redirectUrl; }, 700);
                     } else {
-                        showError(response.message || "Something went wrong.");
                         $submitBtn.prop("disabled", false).html(originalText);
                     }
                 },
                 error: function (xhr) {
-                    showError("Request failed: " + (xhr.responseText || xhr.statusText));
+                    if (window.IMSAlert) IMSAlert.handleAjaxError(xhr, $form);
+                    else showError("Something went wrong. Please try again.");
                     $submitBtn.prop("disabled", false).html(originalText);
                 }
             });
         });
     }
-
-    // ------------------------------------------------------------------
-    // AJAX Toggle Active
-    // ------------------------------------------------------------------
 
     function wireToggleActive() {
         $(document).on("change", ".hometask-toggle-active", function () {
@@ -149,79 +121,98 @@
             $.ajax({
                 url: "/HomeTasks/ToggleActiveAjax",
                 type: "POST",
-                data: {
-                    id: id,
-                    isActive: isActive,
-                    __RequestVerificationToken: token
-                },
+                data: { id: id, isActive: isActive, __RequestVerificationToken: token },
                 success: function (response) {
-                    if (response.success) {
-                        showSuccess(response.message || "Status updated.");
-                    } else {
-                        showError(response.message || "Failed to update status.");
-                        $switch.prop("checked", !isActive);
+                    if (IMSAlert.handleResponse(response, "Status updated.")) {
+                        return;
                     }
+                    $switch.prop("checked", !isActive);
                 },
-                error: function () {
-                    showError("Request failed. Reverting status.");
+                error: function (xhr) {
+                    IMSAlert.handleAjaxError(xhr);
                     $switch.prop("checked", !isActive);
                 }
             });
         });
     }
 
-    // ------------------------------------------------------------------
-    // AJAX Delete
-    // ------------------------------------------------------------------
-
     function wireAjaxDelete() {
         $(document).on("click", ".confirm-delete-hometask-btn", function () {
             const id = $(this).data("id");
-            const $modal = $("#deleteModal-" + id);
-            $modal.modal("show");
+            const title = $(this).data("title") || "this home task";
+            const submissions = parseInt($(this).data("submissions") || "0", 10);
+            const token = $("input[name='__RequestVerificationToken']").val();
 
-            $modal.find(".do-delete-hometask-btn").off("click").on("click", function () {
-                const $btn = $(this);
-                $btn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-1"></span> Deleting...');
+            const msg = submissions > 0
+                ? `Warning: "${title}" already has ${submissions} student submission(s). Deleting it will permanently remove those submissions. Proceed?`
+                : `Are you sure you want to delete "${title}"? This action cannot be undone.`;
 
-                const token = $("input[name='__RequestVerificationToken']").val();
-
-                $.ajax({
-                    url: "/HomeTasks/DeleteAjax",
-                    type: "POST",
-                    data: {
-                        id: id,
-                        __RequestVerificationToken: token
-                    },
-                    success: function (response) {
-                        $modal.modal("hide");
-                        if (response.success) {
-                            showSuccess(response.message || "Home task deleted.");
-                            $("#task-row-" + id).fadeOut(300, function () { $(this).remove(); });
-                        } else {
-                            showError(response.message || "Unable to delete home task.");
-                        }
-                    },
-                    error: function () {
-                        $modal.modal("hide");
-                        showError("Request failed. Please try again.");
-                    },
-                    complete: function () {
-                        $btn.prop("disabled", false).html("Delete Task");
-                    }
-                });
+            IMSAlert.confirm(msg, {
+                title: submissions > 0 ? "Delete Home Task With Submissions?" : "Delete Home Task",
+                confirmText: "Yes, Delete",
+                type: "warning",
+                onConfirm: function (done) {
+                    $.ajax({
+                        url: "/HomeTasks/DeleteAjax",
+                        type: "POST",
+                        data: {
+                            id: id,
+                            confirmWithSubmissions: submissions > 0,
+                            __RequestVerificationToken: token
+                        },
+                        success: function (response) {
+                            if (IMSAlert.handleResponse(response, "Home task deleted.")) {
+                                $("#task-row-" + id).fadeOut(300, function () { $(this).remove(); });
+                            }
+                        },
+                        error: function (xhr) { IMSAlert.handleAjaxError(xhr); },
+                        complete: function () { if (typeof done === "function") done(); }
+                    });
+                }
             });
         });
     }
 
-    // ------------------------------------------------------------------
-    // Init
-    // ------------------------------------------------------------------
+    function wireGradeSubmission() {
+        $(document).on("click", ".btn-open-grade-modal", function () {
+            const $btn = $(this);
+            $("#grade_HTS_Id").val($btn.data("hts-id"));
+            $("#gradeStudentLabel").text($btn.data("student-name") || "Student");
+            $("#grade_MarksObtained").val($btn.data("marks") ?? "");
+            $("#grade_TeacherRemarks").val($btn.data("remarks") || "");
+            $("#gradeSubmissionModal").modal("show");
+        });
+
+        $(document).on("submit", "#gradeSubmissionForm", function (e) {
+            e.preventDefault();
+            const $form = $(this);
+            const $btn = $("#btnSaveGrade").prop("disabled", true);
+            $.ajax({
+                url: "/HomeTasks/GradeSubmission",
+                type: "POST",
+                data: $form.serialize(),
+                success: function (res) {
+                    if (IMSAlert.handleResponse(res, "Submission graded successfully.")) {
+                        $("#gradeSubmissionModal").modal("hide");
+                        setTimeout(function () { window.location.reload(); }, 600);
+                    } else {
+                        $btn.prop("disabled", false);
+                    }
+                },
+                error: function (xhr) {
+                    IMSAlert.handleAjaxError(xhr);
+                    $btn.prop("disabled", false);
+                }
+            });
+        });
+    }
 
     $(function () {
+        wireBatchSubjectCascade();
         wireAjaxFormSubmit("#homeTaskCreateForm", "/HomeTasks/Index");
         wireAjaxFormSubmit("#homeTaskEditForm", "/HomeTasks/Index");
         wireToggleActive();
         wireAjaxDelete();
+        wireGradeSubmission();
     });
 })();

@@ -26,12 +26,8 @@
                 success: function () {
                     window.location.reload();
                 },
-                error: function () {
-                    if (typeof toastr !== 'undefined') {
-                        toastr.error('Failed to switch active student.');
-                    } else {
-                        alert('Failed to switch student.');
-                    }
+                error: function (xhr) {
+                    if (window.IMSAlert) IMSAlert.handleAjaxError(xhr);
                 }
             });
         }
@@ -57,7 +53,7 @@
         var attachmentUrl = $('#hwAttachmentUrl').val();
 
         if (!content && !attachmentUrl) {
-            if (typeof toastr !== 'undefined') toastr.warning('Please enter submission details or an attachment link.');
+            if (window.IMSAlert) IMSAlert.warning('Please enter submission details or an attachment link.');
             return;
         }
 
@@ -77,20 +73,20 @@
             },
             success: function (res) {
                 btn.prop('disabled', false).text('Submit Task');
-                if (res.success) {
-                    if (typeof toastr !== 'undefined') toastr.success(res.message);
+                if (res && res.success) {
+                    if (window.IMSAlert) IMSAlert.success(res.message || 'Home task submitted successfully.');
                     var modalEl = document.getElementById('homeworkSubmitModal');
                     if (modalEl) {
                         bootstrap.Modal.getInstance(modalEl)?.hide();
                     }
                     setTimeout(function () { location.reload(); }, 600);
                 } else {
-                    if (typeof toastr !== 'undefined') toastr.error(res.message || 'Submission failed.');
+                    if (window.IMSAlert) IMSAlert.handleResponse(res, '');
                 }
             },
-            error: function () {
+            error: function (xhr) {
                 btn.prop('disabled', false).text('Submit Task');
-                if (typeof toastr !== 'undefined') toastr.error('Submission failed. Please check connection.');
+                if (window.IMSAlert) IMSAlert.handleAjaxError(xhr);
             }
         });
     };

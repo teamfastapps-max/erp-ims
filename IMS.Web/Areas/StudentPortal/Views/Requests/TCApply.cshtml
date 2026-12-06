@@ -150,17 +150,12 @@
                     type: 'POST',
                     data: { tcId: tcId, __RequestVerificationToken: token },
                     success: function (res) {
-                        if (res.success) {
-                            if (window.toastr) toastr.success(res.message || "Transfer Certificate request cancelled.");
+                        if (IMSAlert.handleResponse(res, "Transfer Certificate request cancelled.")) {
                             $(`#portal-tc-card-${tcId}`).fadeOut(300, function() { $(this).remove(); });
-                        } else {
-                            if (window.toastr) toastr.error(res.message || "Failed to cancel request.");
-                            else alert(res.message || "Failed to cancel request.");
                         }
                     },
-                    error: function () {
-                        if (window.toastr) toastr.error("Request failed. Please try again.");
-                        else alert("Request failed. Please try again.");
+                    error: function (xhr) {
+                        IMSAlert.handleAjaxError(xhr);
                     }
                 });
             }
