@@ -98,43 +98,31 @@
                                 </a>
                             </td>
                             <td>
-                                <span class="badge @(t.HT_Status == "Active" ? "bg-success" : "bg-secondary")">
-                                    @t.HT_Status
-                                </span>
+                                @{
+                                    var statusBadge = t.HT_Status switch
+                                    {
+                                        "Draft" => "bg-secondary",
+                                        "Closed" => "bg-dark",
+                                        _ => "bg-success"
+                                    };
+                                }
+                                <span class="badge @statusBadge">@t.HT_Status</span>
                             </td>
                             <td>
                                 <div class="form-check form-switch">
-                                    <input type="checkbox" class="form-check-input toggle-active-switch"
+                                    <input type="checkbox" class="form-check-input hometask-toggle-active"
                                            data-id="@t.HT_Id" @(t.HT_IsActive ? "checked" : "") />
                                 </div>
                             </td>
                             <td class="text-end">
                                 <a asp-controller="HomeTasks" asp-action="Details" asp-route-id="@t.HT_Id"
-                                   class="btn btn-sm btn-outline-secondary" title="View Submissions"><i class="bi bi-eye"></i></a>
+                                   class="btn btn-sm btn-outline-secondary" title="View Submissions &amp; Grade"><i class="bi bi-eye"></i></a>
                                 <a asp-controller="HomeTasks" asp-action="Edit" asp-route-id="@t.HT_Id"
                                    class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
-                                <button type="button" class="btn btn-sm btn-outline-danger confirm-delete-btn"
-                                        data-id="@t.HT_Id" data-bs-toggle="modal" data-bs-target="#deleteModal-@t.HT_Id" title="Delete">
+                                <button type="button" class="btn btn-sm btn-outline-danger confirm-delete-hometask-btn"
+                                        data-id="@t.HT_Id" data-title="@t.HT_Title" data-submissions="@t.SubmissionCount" title="Delete">
                                     <i class="bi bi-trash"></i>
                                 </button>
-
-                                <div class="modal fade" id="deleteModal-@t.HT_Id" tabindex="-1">
-                                    <div class="modal-dialog">
-                                        <div class="modal-content">
-                                            <div class="modal-header">
-                                                <h5 class="modal-title">Delete Home Task</h5>
-                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                            </div>
-                                            <div class="modal-body text-start">
-                                                Are you sure you want to delete "<strong>@t.HT_Title</strong>"? This will also remove any student submissions.
-                                            </div>
-                                            <div class="modal-footer">
-                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                                <button type="button" class="btn btn-danger do-delete-btn">Delete</button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
                             </td>
                         </tr>
                     }

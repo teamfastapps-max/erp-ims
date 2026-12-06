@@ -5,12 +5,11 @@
 (function ($) {
     "use strict";
 
-    // Toast helpers
     function showNotification(type, message) {
-        if (window.toastr) {
-            toastr[type](message);
-        } else {
-            alert(message);
+        if (window.IMSAlert && typeof IMSAlert[type] === "function") {
+            IMSAlert[type](message);
+        } else if (window.IMSAlert) {
+            IMSAlert.info(message);
         }
     }
 
@@ -49,7 +48,8 @@
                         }
                     },
                     error: function (xhr) {
-                        showNotification("error", "Request failed: " + (xhr.responseText || xhr.statusText));
+                        if (window.IMSAlert) IMSAlert.handleAjaxError(xhr, $form);
+                        else showNotification("error", "Something went wrong. Please try again.");
                         $submitBtn.prop("disabled", false).html(originalHtml);
                     }
                 });
@@ -320,7 +320,15 @@
             });
         }
 
-        if (window.IMSConfirm && window.IMSConfirm.delete) {
+        if (window.IMSAlert && typeof IMSAlert.confirm === "function") {
+            IMSAlert.confirm(message, {
+                title: "Delete Attendance Session",
+                confirmText: "Delete Permanently",
+                onConfirm: function (done) {
+                    executeDelete(done);
+                }
+            });
+        } else if (window.IMSConfirm && window.IMSConfirm.delete) {
             IMSConfirm.delete({
                 title: "Delete Attendance Session",
                 message: message,
@@ -329,10 +337,6 @@
                     executeDelete(done);
                 }
             });
-        } else {
-            if (confirm("Are you sure you want to delete the attendance session for " + batchName + " on " + dateStr + "?")) {
-                executeDelete();
-            }
         }
     });
 

@@ -1,7 +1,8 @@
 using IMS.DAL.Interfaces;
-using IMS.Helpers.Constants;
 using IMS.Models.Announcement;
+using IMS.Services.Common;
 using IMS.Services.Interfaces;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using System;
 using System.Collections.Generic;
 using System.Data.SqlClient;
@@ -14,10 +15,14 @@ namespace IMS.Services
     public class AnnouncementService : IAnnouncementService
     {
         private readonly IAnnouncementDAL _repo;
+        private readonly IDropdownService? _dropdownService;
+        private readonly IMasterService? _masterService;
 
-        public AnnouncementService(IAnnouncementDAL repo)
+        public AnnouncementService(IAnnouncementDAL repo, IDropdownService? dropdownService = null, IMasterService? masterService = null)
         {
             _repo = repo;
+            _dropdownService = dropdownService;
+            _masterService = masterService;
         }
 
         public async Task<AnnouncementIndexViewModel> GetListAsync(
@@ -36,7 +41,7 @@ namespace IMS.Services
                 PageNumber = page,
                 PageSize = pageSize,
                 TotalCount = total,
-                BranchOptions = HardcodedMasterData.GetBranchSelectList(branchId),
+                BranchOptions = MasterSelectListHelper.BuildSelectList(_dropdownService, _masterService, "Branch", branchId?.ToString(), activeOnly: true),
                 StatusOptions = new()
                 {
                     new() { Value = "Draft", Text = "Draft", Selected = status == "Draft" },
@@ -51,7 +56,7 @@ namespace IMS.Services
                     Title = a.ANN_Title,
                     BranchName = !string.IsNullOrWhiteSpace(a.BranchName)
                         ? a.BranchName
-                        : (a.ANN_BranchId.HasValue ? HardcodedMasterData.GetBranchName(a.ANN_BranchId.Value) : "All Branches"),
+                        : "All Branches",
                     Status = a.ComputedStatus,
                     PublishedAt = a.ANN_PublishedAt,
                     ExpiresAt = a.ANN_ExpiresAt,
@@ -75,7 +80,7 @@ namespace IMS.Services
                 PublishedAt = a.ANN_PublishedAt,
                 ExpiresAt = a.ANN_ExpiresAt,
                 IsActive = a.ANN_IsActive,
-                BranchOptions = HardcodedMasterData.GetBranchSelectList(a.ANN_BranchId)
+                BranchOptions = MasterSelectListHelper.BuildSelectList(_dropdownService, _masterService, "Branch", a.ANN_BranchId?.ToString(), activeOnly: true)
             };
         }
 

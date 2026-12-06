@@ -13,10 +13,12 @@ namespace IMS.Services
     public class StudentPortalService : IStudentPortalService
     {
         private readonly IStudentPortalDAL _dal;
+        private readonly IAcademicDeliveryDAL? _academicDeliveryDal;
 
-        public StudentPortalService(IStudentPortalDAL dal)
+        public StudentPortalService(IStudentPortalDAL dal, IAcademicDeliveryDAL? academicDeliveryDal = null)
         {
             _dal = dal;
+            _academicDeliveryDal = academicDeliveryDal;
         }
 
         public async Task<PortalAuthResult> AuthenticateAsync(string email, string password)
@@ -92,9 +94,14 @@ namespace IMS.Services
             return _dal.GetAttendanceCalendarAsync(studentId, tenantId, m, y);
         }
 
-        public Task<PortalTimetableViewModel> GetTimetableAsync(Guid studentId, Guid tenantId)
+        public async Task<PortalTimetableViewModel> GetTimetableAsync(Guid studentId, Guid tenantId)
         {
-            return _dal.GetTimetableAsync(studentId, tenantId);
+            var vm = await _dal.GetTimetableAsync(studentId, tenantId);
+            if (_academicDeliveryDal != null)
+            {
+                vm.UpcomingHolidays = await _academicDeliveryDal.GetUpcomingHolidaysAsync(tenantId, 10);
+            }
+            return vm;
         }
 
         public Task<PortalClassDetailsViewModel> GetClassDetailsAsync(Guid studentId, Guid tenantId)
@@ -112,9 +119,18 @@ namespace IMS.Services
             return _dal.SubmitHomeTaskAsync(taskId, studentId, content, attachmentUrl);
         }
 
-        public Task<PortalSyllabusViewModel> GetSyllabusAsync(Guid studentId, Guid tenantId)
+        public async Task<PortalSyllabusViewModel> GetSyllabusAsync(Guid studentId, Guid tenantId)
         {
-            return _dal.GetSyllabusAsync(studentId, tenantId);
+            var vm = await _dal.GetSyllabusAsync(studentId, tenantId);
+            if (_academicDeliveryDal != null)
+            {
+                var (lessons, materials, classes, diary) = await _academicDeliveryDal.GetStudentLearningFeedAsync(tenantId, studentId);
+                vm.LessonPlans = lessons;
+                vm.StudyMaterials = materials;
+                vm.OnlineClasses = classes;
+                vm.DiaryEntries = diary;
+            }
+            return vm;
         }
 
         public Task<PortalMockTestViewModel> GetMockTestsAsync(Guid studentId, Guid tenantId)

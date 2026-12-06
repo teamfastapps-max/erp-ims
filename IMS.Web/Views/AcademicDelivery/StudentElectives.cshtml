@@ -1,0 +1,187 @@
+@model IMS.Models.Academic.StudentElectivePageViewModel
+@{
+    ViewData["Title"] = "Student Elective Enrollments";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-list-check text-primary me-2"></i>Student Elective &amp; Optional Subjects</h4>
+        <p class="text-muted small mb-0">Enroll individual students into Elective or Optional subjects mapped to their class/batch.</p>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        @using (Html.BeginForm("StudentElectives", "AcademicDelivery", FormMethod.Get, new { @class = "row g-3 align-items-end" }))
+        {
+            <div class="col-md-4">
+                <label class="form-label">Academic Year</label>
+                <select name="academicYearId" class="form-select">
+                    <option value="">All Academic Years</option>
+                    @foreach (var opt in Model.AcademicYearOptions)
+                    {
+                        <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Batch / Section</label>
+                <select name="batchId" class="form-select">
+                    <option value="">All Batches</option>
+                    @foreach (var opt in Model.BatchOptions)
+                    {
+                        <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-primary flex-grow-1"><i class="fa-solid fa-search me-1"></i> Load Batch</button>
+                <a asp-action="StudentElectives" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white fw-bold">
+                <i class="fa-solid fa-user-pen text-primary me-2"></i>Assign Electives to Student
+            </div>
+            <div class="card-body">
+                <form id="studentElectiveForm">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Academic Year <span class="text-danger">*</span></label>
+                        <select name="academicYearId" class="form-select" required>
+                            @foreach (var opt in Model.AcademicYearOptions)
+                            {
+                                <option value="@opt.Value" selected="@(Model.AcademicYearId?.ToString() == opt.Value)">@opt.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Batch / Section <span class="text-danger">*</span></label>
+                        <select name="batchId" id="elBatchId" class="form-select" required>
+                            <option value="">-- Select Batch --</option>
+                            @foreach (var opt in Model.BatchOptions)
+                            {
+                                <option value="@opt.Value" selected="@(Model.BatchId?.ToString() == opt.Value)">@opt.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Student <span class="text-danger">*</span></label>
+                        <select name="studentId" class="form-select" required>
+                            <option value="">-- Select Student --</option>
+                            @foreach (var opt in Model.StudentOptions)
+                            {
+                                <option value="@opt.Value">@opt.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Elective / Optional Subjects</label>
+                        <div id="elSubjectContainer" class="border rounded p-2" style="max-height:200px;overflow-y:auto;">
+                            @if (!Model.ElectiveSubjectOptions.Any())
+                            {
+                                <div class="text-muted small">Select a batch to view Elective/Optional subjects.</div>
+                            }
+                            else
+                            {
+                                foreach (var sub in Model.ElectiveSubjectOptions)
+                                {
+                                    <div class="form-check">
+                                        <input type="checkbox" class="form-check-input" name="subjectIds" value="@sub.Value" id="el-@sub.Value" />
+                                        <label class="form-check-label" for="el-@sub.Value">@sub.Text</label>
+                                    </div>
+                                }
+                            }
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100" id="btnSaveElectives">Save Student Electives</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white fw-bold">
+                <i class="fa-solid fa-table text-primary me-2"></i>Current Elective Enrollments (@Model.Enrollments.Count)
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Student Code</th><th>Student Name</th><th>Elective / Optional Subject</th><th>Type</th></tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Enrollments.Any())
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-4">No elective enrollments found for the selected filter.</td></tr>
+                        }
+                        else
+                        {
+                            foreach (var e in Model.Enrollments)
+                            {
+                                <tr>
+                                    <td><span class="badge bg-light text-dark border">@e.StudentCode</span></td>
+                                    <td><strong>@e.StudentName</strong></td>
+                                    <td>@e.SubjectName (@e.SubjectCode)</td>
+                                    <td><span class="badge bg-info text-dark">@e.SSB_SubjectType</span></td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            $("#elBatchId").on("change", function () {
+                var bId = $(this).val();
+                if (!bId) return;
+                $.get("/AcademicDelivery/GetBatchElectives", { batchId: bId }, function (res) {
+                    var $c = $("#elSubjectContainer").empty();
+                    if (!res || !res.success || !Array.isArray(res.data) || res.data.length === 0) {
+                        $c.html('<div class="text-muted small">No Elective or Optional subjects mapped to this course/year.</div>');
+                        return;
+                    }
+                    res.data.forEach(function (x) {
+                        $c.append(
+                            `<div class="form-check">
+                                <input type="checkbox" class="form-check-input" name="subjectIds" value="${x.value}" id="el-${x.value}" />
+                                <label class="form-check-label" for="el-${x.value}">${x.text}</label>
+                            </div>`
+                        );
+                    });
+                });
+            });
+
+            $("#studentElectiveForm").on("submit", function (e) {
+                e.preventDefault();
+                var $btn = $("#btnSaveElectives").prop("disabled", true);
+                $.ajax({
+                    url: "/AcademicDelivery/SaveStudentElectives",
+                    type: "POST",
+                    data: $(this).serialize(),
+                    success: function (r) {
+                        if (IMSAlert.handleResponse(r, "Student electives updated.")) {
+                            setTimeout(function () { window.location.reload(); }, 600);
+                        } else {
+                            $btn.prop("disabled", false);
+                        }
+                    },
+                    error: function (xhr) {
+                        IMSAlert.handleAjaxError(xhr);
+                        $btn.prop("disabled", false);
+                    }
+                });
+            });
+        });
+    </script>
+}

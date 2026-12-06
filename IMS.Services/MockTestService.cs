@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using IMS.DAL.Interfaces;
 using IMS.Models.MockTest;
+using IMS.Services.Common;
 using IMS.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
@@ -184,33 +185,7 @@ namespace IMS.Services
             };
         }
 
-        private List<SelectListItem> GetMasterSelectList(string entityType, string? selectedValue = null)
-        {
-            var items = _masterService?.GetAll(entityType);
-            var list = new List<SelectListItem>();
-            if (items == null) return list;
-            foreach (var item in items)
-            {
-                var keyEntry = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_Id"));
-                var id = keyEntry.Value?.ToString() ?? "";
-
-                string? displayName = null;
-                var nameEntry = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_Name"));
-                if (nameEntry.Value != null) displayName = nameEntry.Value.ToString();
-
-                if (string.IsNullOrEmpty(displayName))
-                {
-                    var firstName = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_FirstName")).Value?.ToString() ?? "";
-                    var lastName = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_LastName")).Value?.ToString() ?? "";
-                    displayName = $"{firstName} {lastName}".Trim();
-                }
-
-                if (string.IsNullOrEmpty(displayName))
-                    displayName = item.Values.ElementAtOrDefault(1)?.ToString() ?? id;
-
-                list.Add(new SelectListItem { Value = id, Text = displayName, Selected = id == selectedValue });
-            }
-            return list;
-        }
+        private List<SelectListItem> GetMasterSelectList(string entityType, string? selectedValue = null) =>
+            MasterSelectListHelper.BuildSelectList(null, _masterService, entityType, selectedValue, activeOnly: true);
     }
 }

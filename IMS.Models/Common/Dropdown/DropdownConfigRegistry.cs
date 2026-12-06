@@ -106,6 +106,7 @@ namespace IMS.Models.Common.Dropdown
             TextColumn = "B_Name",
             CodeColumn = "B_Code",
             ActiveColumn = "B_Status",
+            AdditionalWhereClause = "B_DeletedAt IS NULL",
             OrderByColumn = "B_Name"
         },
 
@@ -123,6 +124,7 @@ namespace IMS.Models.Common.Dropdown
             TextColumn = "C_Name",
             CodeColumn = "C_Code",
             ActiveColumn = "C_Status",
+            AdditionalWhereClause = "C_DeletedAt IS NULL",
             OrderByColumn = "C_Name"
         },
 
@@ -628,8 +630,9 @@ namespace IMS.Models.Common.Dropdown
             EntityType = "DayOfWeek",
             TableName = "dbo.DropdownValues_DV",
             KeyColumn = "DV_Id",
-            ValueColumn = "DV_Value",
+            ValueColumn = "DV_SortOrder",
             TextColumn = "DV_Text",
+            CodeColumn = "DV_Value",
             ActiveColumn = "DV_IsActive",
             AdditionalWhereClause = "DV_EntityType = 'DayOfWeek'",
             OrderByColumn = "DV_SortOrder"
@@ -873,6 +876,44 @@ namespace IMS.Models.Common.Dropdown
             ActiveColumn = "DV_IsActive",
             AdditionalWhereClause = "DV_EntityType = 'StudentLeaveType'",
             OrderByColumn = "DV_SortOrder"
+        },
+
+        new DropdownConfig
+        {
+            EntityType = "PeriodSlot",
+            TableName = "dbo.PeriodSlots_PS",
+            KeyColumn = "PS_Id",
+            ValueColumn = "PS_Id",
+            TextColumn = "PS_Name",
+            CodeColumn = "PS_Code",
+            ActiveColumn = "PS_IsActive",
+            AdditionalWhereClause = "ISNULL(PS_IsBreak, 0) = 0",
+            OrderByColumn = "PS_SortOrder"
+        },
+
+        new DropdownConfig
+        {
+            EntityType = "Holiday",
+            TableName = "dbo.Holidays_HL",
+            KeyColumn = "HL_Id",
+            ValueColumn = "HL_Id",
+            TextColumn = "HL_Name",
+            CodeColumn = "HL_Code",
+            ActiveColumn = "HL_IsActive",
+            OrderByColumn = "HL_HolidayDate"
+        },
+
+        new DropdownConfig
+        {
+            EntityType = "Teacher",
+            TableName = "dbo.Teachers_T",
+            KeyColumn = "T_Id",
+            ValueColumn = "T_Id",
+            TextColumn = "T_FullName",
+            CodeColumn = "T_EmployeeCode",
+            ActiveColumn = "T_IsActive",
+            AdditionalWhereClause = "T_Status = 'Active'",
+            OrderByColumn = "T_EmployeeCode"
         },
 
         #endregion

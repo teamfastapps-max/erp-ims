@@ -1,0 +1,151 @@
+@model IMS.Models.Academic.AcademicDeliveryReportsViewModel
+@{
+    ViewData["Title"] = "Academic Delivery Health Reports";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-chart-column text-primary me-2"></i>Academic Delivery Health Reports</h4>
+        <p class="text-muted small mb-0">Identify curriculum gaps, unassigned subjects, missing class teachers, teacher overload, and missing syllabi.</p>
+    </div>
+    <form method="get" class="d-flex gap-2 align-items-center">
+        <select name="academicYearId" class="form-select form-select-sm" style="width:220px;" onchange="this.form.submit()">
+            <option value="">All Academic Years</option>
+            @foreach (var opt in Model.AcademicYearOptions)
+            {
+                <option value="@opt.Value" selected="@(Model.AcademicYearFilter?.ToString() == opt.Value)">@opt.Text</option>
+            }
+        </select>
+    </form>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-bold d-flex justify-content-between">
+                <span><i class="fa-solid fa-triangle-exclamation text-warning me-2"></i>Unassigned Batch Subjects</span>
+                <span class="badge bg-warning text-dark">@Model.UnassignedSubjects.Count</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light"><tr><th>Course</th><th>Batch</th><th>Subject</th></tr></thead>
+                    <tbody>
+                        @if (!Model.UnassignedSubjects.Any())
+                        {
+                            <tr><td colspan="3" class="text-center text-success py-3">All mapped subjects have teachers assigned!</td></tr>
+                        }
+                        else
+                        {
+                            foreach (var r in Model.UnassignedSubjects)
+                            {
+                                <tr><td>@r.PrimaryLabel</td><td>@r.SecondaryLabel</td><td>@r.DetailLabel</td></tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-bold d-flex justify-content-between">
+                <span><i class="fa-solid fa-user-slash text-danger me-2"></i>Batches Without Class Teacher</span>
+                <span class="badge bg-danger">@Model.BatchesWithoutClassTeacher.Count</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light"><tr><th>Batch / Section</th><th>Course</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @if (!Model.BatchesWithoutClassTeacher.Any())
+                        {
+                            <tr><td colspan="3" class="text-center text-success py-3">Every active batch has a Class Teacher!</td></tr>
+                        }
+                        else
+                        {
+                            foreach (var r in Model.BatchesWithoutClassTeacher)
+                            {
+                                <tr><td>@r.PrimaryLabel</td><td>@r.SecondaryLabel</td><td><span class="badge bg-danger-subtle text-danger">@r.DetailLabel</span></td></tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-bold d-flex justify-content-between">
+                <span><i class="fa-solid fa-user-clock text-secondary me-2"></i>Teachers With Zero Load</span>
+                <span class="badge bg-secondary">@Model.TeachersWithNoLoad.Count</span>
+            </div>
+            <div class="list-group list-group-flush">
+                @if (!Model.TeachersWithNoLoad.Any())
+                {
+                    <div class="p-3 text-center text-success small">All active teachers have classes assigned.</div>
+                }
+                else
+                {
+                    foreach (var r in Model.TeachersWithNoLoad)
+                    {
+                        <div class="list-group-item d-flex justify-content-between">
+                            <span>@r.PrimaryLabel</span>
+                            <span class="text-muted small">@r.SecondaryLabel</span>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-bold d-flex justify-content-between">
+                <span><i class="fa-solid fa-gauge-high text-danger me-2"></i>Overloaded Teachers</span>
+                <span class="badge bg-danger">@Model.OverloadedTeachers.Count</span>
+            </div>
+            <div class="list-group list-group-flush">
+                @if (!Model.OverloadedTeachers.Any())
+                {
+                    <div class="p-3 text-center text-success small">No teacher exceeds weekly period limit.</div>
+                }
+                else
+                {
+                    foreach (var r in Model.OverloadedTeachers)
+                    {
+                        <div class="list-group-item">
+                            <strong>@r.PrimaryLabel</strong>
+                            <div class="small text-danger">@r.SecondaryLabel (@r.CountValue periods)</div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-bold d-flex justify-content-between">
+                <span><i class="fa-solid fa-book-open text-info me-2"></i>Subjects Without Syllabus</span>
+                <span class="badge bg-info text-dark">@Model.SubjectsWithoutSyllabus.Count</span>
+            </div>
+            <div class="list-group list-group-flush">
+                @if (!Model.SubjectsWithoutSyllabus.Any())
+                {
+                    <div class="p-3 text-center text-success small">All course subjects have syllabus units!</div>
+                }
+                else
+                {
+                    foreach (var r in Model.SubjectsWithoutSyllabus)
+                    {
+                        <div class="list-group-item d-flex justify-content-between">
+                            <span>@r.PrimaryLabel — <strong>@r.SecondaryLabel</strong></span>
+                            <span class="text-muted small">@r.DetailLabel</span>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</div>

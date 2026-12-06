@@ -3,14 +3,22 @@
     ViewData["Title"] = "Course Subjects";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
         <h4 class="mb-0 fw-bold"><i class="fa-solid fa-book-bookmark text-primary me-2"></i>Course Subjects</h4>
-        <p class="text-muted small mb-0">Configure curriculum subjects, credits, and course structures.</p>
+        <p class="text-muted small mb-0">Configure class-subject curriculum by academic year, subject type (Core / Elective / Optional), weekly periods, and marks.</p>
     </div>
-    <a asp-controller="CourseSubject" asp-action="Create" asp-route-courseId="@Model.CourseFilter" class="btn btn-primary shadow-sm">
-        <i class="fa-solid fa-plus me-1"></i> Add Subject
-    </a>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-secondary shadow-sm" data-bs-toggle="modal" data-bs-target="#copyYearModal">
+            <i class="fa-solid fa-copy me-1"></i> Copy Year
+        </button>
+        <button type="button" class="btn btn-outline-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#bulkAssignModal">
+            <i class="fa-solid fa-layer-group me-1"></i> Bulk Assign
+        </button>
+        <a asp-controller="CourseSubject" asp-action="Create" asp-route-courseId="@Model.CourseFilter" asp-route-academicYearId="@Model.AcademicYearFilter" class="btn btn-primary shadow-sm">
+            <i class="fa-solid fa-plus me-1"></i> Add Subject
+        </a>
+    </div>
 </div>
 
 <div class="card shadow-sm mb-3">
@@ -18,20 +26,30 @@
         @using (Html.BeginForm("Index", "CourseSubject", FormMethod.Get, new { @class = "row g-3 align-items-end" }))
         {
             <div class="col-md-4">
-                <label for="courseId" class="form-label">Course</label>
+                <label for="academicYearId" class="form-label">Academic Year</label>
+                <select name="academicYearId" id="academicYearId" class="form-select">
+                    <option value="">All Academic Years</option>
+                    @foreach (var opt in Model.AcademicYearOptions)
+                    {
+                        <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="courseId" class="form-label">Course / Class</label>
                 <select name="courseId" id="courseId" class="form-select" data-selected-value="@(Model.CourseFilter?.ToString())">
                     <option value="">All Courses</option>
-                    @if (Model.CourseOptions != null && Model.CourseOptions.Any())
+                    @foreach (var opt in Model.CourseOptions)
                     {
-                        foreach (var opt in Model.CourseOptions)
-                        {
-                            <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
-                        }
+                        <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
                     }
                 </select>
             </div>
             <div class="col-md-2 d-grid">
                 <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-search me-1"></i> Filter</button>
+            </div>
+            <div class="col-md-2 d-grid">
+                <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
             </div>
         }
     </div>
@@ -43,12 +61,14 @@
             <thead class="table-light">
                 <tr>
                     <th>#</th>
-                    <th>Course</th>
+                    <th>Academic Year</th>
+                    <th>Course / Class</th>
                     <th>Subject</th>
-                    <th>Sequence</th>
-                    <th>Mandatory</th>
-                    <th>Max Marks</th>
-                    <th>Pass Marks</th>
+                    <th>Type</th>
+                    <th>Stream</th>
+                    <th>Periods/Wk</th>
+                    <th>Seq</th>
+                    <th>Max / Pass</th>
                     <th class="text-end">Actions</th>
                 </tr>
             </thead>
@@ -58,16 +78,27 @@
                     foreach (var item in Model.Items)
                     {
                         idx++;
+                        var typeBadge = item.CS_SubjectType switch
+                        {
+                            "Elective" => "bg-info text-dark",
+                            "Optional" => "bg-warning text-dark",
+                            _ => "bg-primary"
+                        };
                         <tr id="cs-row-@item.CS_CourseId-@item.CS_SubjectId">
                             <td>@idx</td>
+                            <td><span class="badge bg-light text-dark border">@item.AcademicYearName</span></td>
                             <td>@item.CourseName</td>
-                            <td>@item.SubjectName</td>
+                            <td><strong>@item.SubjectName</strong></td>
+                            <td><span class="badge @typeBadge">@item.CS_SubjectType</span></td>
+                            <td>@(string.IsNullOrWhiteSpace(item.CS_Stream) ? "-" : item.CS_Stream)</td>
+                            <td>@(item.CS_WeeklyPeriods?.ToString() ?? "-")</td>
                             <td>@item.CS_SequenceNo</td>
-                            <td><span class="badge @(item.CS_IsMandatory ? "bg-primary" : "bg-secondary")">@(item.CS_IsMandatory ? "Yes" : "No")</span></td>
-                            <td>@(item.CS_MaxMarks?.ToString() ?? "-")</td>
-                            <td>@(item.CS_PassMarks?.ToString() ?? "-")</td>
+                            <td>@(item.CS_MaxMarks?.ToString("0.##") ?? "-") / @(item.CS_PassMarks?.ToString("0.##") ?? "-")</td>
                             <td class="text-end">
-                                <a asp-controller="CourseSubject" asp-action="Edit" asp-route-courseId="@item.CS_CourseId" asp-route-subjectId="@item.CS_SubjectId"
+                                <a asp-controller="CourseSubject" asp-action="Edit"
+                                   asp-route-courseId="@item.CS_CourseId"
+                                   asp-route-subjectId="@item.CS_SubjectId"
+                                   asp-route-academicYearId="@item.CS_AcademicYearId"
                                    class="btn btn-sm btn-outline-primary" title="Edit"><i class="fa-solid fa-pen"></i></a>
                                 <button type="button" class="btn btn-sm btn-outline-danger cs-delete-btn"
                                         data-course-id="@item.CS_CourseId" data-subject-id="@item.CS_SubjectId"
@@ -81,39 +112,216 @@
     </div>
 </div>
 
+<!-- Bulk Assign Modal -->
+<div class="modal fade" id="bulkAssignModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa-solid fa-layer-group me-2 text-primary"></i>Bulk Assign Subjects to Course</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="bulkAssignForm">
+                @Html.AntiForgeryToken()
+                <div class="modal-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Academic Year</label>
+                            <select name="academicYearId" class="form-select">
+                                <option value="">Default (All Years)</option>
+                                @foreach (var opt in Model.AcademicYearOptions)
+                                {
+                                    <option value="@opt.Value" selected="@(Model.AcademicYearFilter?.ToString() == opt.Value)">@opt.Text</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Course / Class <span class="text-danger">*</span></label>
+                            <select name="courseId" id="bulkCourseId" class="form-select" required>
+                                <option value="">-- Select Course --</option>
+                                @foreach (var opt in Model.CourseOptions)
+                                {
+                                    <option value="@opt.Value" selected="@(Model.CourseFilter?.ToString() == opt.Value)">@opt.Text</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Subject Type</label>
+                            <select name="subjectType" class="form-select">
+                                <option value="Core" selected>Core</option>
+                                <option value="Elective">Elective</option>
+                                <option value="Optional">Optional</option>
+                            </select>
+                        </div>
+                    </div>
+                    <label class="form-label fw-semibold">Select Subjects <span class="text-danger">*</span></label>
+                    <div class="border rounded p-2" style="max-height:240px;overflow-y:auto;">
+                        <div class="row g-2">
+                            @foreach (var sub in Model.SubjectOptions)
+                            {
+                                <div class="col-md-6">
+                                    <div class="form-check">
+                                        <input class="form-check-input bulk-subject-chk" type="checkbox" name="subjectIds" value="@sub.Value" id="blk-@sub.Value" />
+                                        <label class="form-check-label" for="blk-@sub.Value">@sub.Text</label>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btnBulkAssign">Assign Selected Subjects</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Copy Year Modal -->
+<div class="modal fade" id="copyYearModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa-solid fa-copy me-2 text-primary"></i>Copy Curriculum From Previous Year</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="copyYearForm">
+                @Html.AntiForgeryToken()
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Source Academic Year <span class="text-danger">*</span></label>
+                        <select name="sourceAcademicYearId" class="form-select" required>
+                            <option value="">-- Select Source Year --</option>
+                            @foreach (var opt in Model.AcademicYearOptions)
+                            {
+                                <option value="@opt.Value">@opt.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Target Academic Year <span class="text-danger">*</span></label>
+                        <select name="targetAcademicYearId" class="form-select" required>
+                            <option value="">-- Select Target Year --</option>
+                            @foreach (var opt in Model.AcademicYearOptions)
+                            {
+                                <option value="@opt.Value">@opt.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold">Course (Optional — blank copies all courses)</label>
+                        <select name="courseId" class="form-select">
+                            <option value="">All Courses</option>
+                            @foreach (var opt in Model.CourseOptions)
+                            {
+                                <option value="@opt.Value">@opt.Text</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btnCopyYear">Copy Curriculum</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @Html.AntiForgeryToken()
 
 @section Scripts {
     <script>
         $(function () {
-            $('#dataTable').DataTable({ pageLength: 10, lengthMenu: [10, 25, 50, 100], order: [[0, 'asc']] });
-            Dropdown.load({ element: '#courseId', entityType: 'Course', defaultText: 'All Courses', includeDefault: true, selectedValue: $('#courseId').data('selected-value') });
+            $('#dataTable').DataTable({ pageLength: 15, lengthMenu: [10, 15, 25, 50, 100], order: [[2, 'asc'], [7, 'asc']] });
+
             $(document).on("click", ".cs-delete-btn", function () {
                 var courseId = $(this).data("course-id");
                 var subjectId = $(this).data("subject-id");
                 var name = $(this).data("name");
-                var promptMsg = name
-                    ? "Remove subject '" + name + "' from this course? This action cannot be undone."
-                    : "Remove this subject mapping? This action cannot be undone.";
-                IMSAlert.confirm(promptMsg, {
-                    title: "Confirm Delete",
-                    confirmText: "Yes, Remove",
-                    type: "warning",
-                    onConfirm: function (done) {
-                        $.ajax({
-                            url: "/CourseSubject/DeleteCourseSubject",
-                            type: "POST",
-                            data: { courseId: courseId, subjectId: subjectId, __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val() },
-                            success: function (r) {
-                                if (IMSAlert.handleResponse(r, IMSAlert.messages.deleted("Subject Mapping"))) {
-                                    $("#cs-row-" + courseId + "-" + subjectId).fadeOut(300, function () { $(this).remove(); });
-                                }
-                            },
-                            error: function (xhr) {
-                                IMSAlert.handleAjaxError(xhr);
-                            },
-                            complete: function () { if (typeof done === "function") done(); }
-                        });
+
+                $.get("/CourseSubject/GetImpact", { courseId: courseId, subjectId: subjectId }, function (impRes) {
+                    var imp = impRes && impRes.data ? impRes.data : {};
+                    var parts = [];
+                    if (imp.timetableCount > 0) parts.push(imp.timetableCount + " timetable period(s)");
+                    if (imp.homeTaskCount > 0) parts.push(imp.homeTaskCount + " homework task(s)");
+                    if (imp.allocationCount > 0) parts.push(imp.allocationCount + " teacher allocation(s)");
+                    if (imp.studentCount > 0) parts.push(imp.studentCount + " elective enrollment(s)");
+
+                    var promptMsg = parts.length > 0
+                        ? "Warning: '" + name + "' currently has " + parts.join(", ") + " linked! Remove mapping anyway?"
+                        : "Remove subject '" + name + "' from this course? This action cannot be undone.";
+
+                    IMSAlert.confirm(promptMsg, {
+                        title: parts.length > 0 ? "Dependency Impact Warning" : "Confirm Delete",
+                        confirmText: "Yes, Remove",
+                        type: "warning",
+                        onConfirm: function (done) {
+                            $.ajax({
+                                url: "/CourseSubject/DeleteCourseSubject",
+                                type: "POST",
+                                data: { courseId: courseId, subjectId: subjectId, __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val() },
+                                success: function (r) {
+                                    if (IMSAlert.handleResponse(r, IMSAlert.messages.deleted("Subject Mapping"))) {
+                                        $("#cs-row-" + courseId + "-" + subjectId).fadeOut(300, function () { $(this).remove(); });
+                                    }
+                                },
+                                error: function (xhr) { IMSAlert.handleAjaxError(xhr); },
+                                complete: function () { if (typeof done === "function") done(); }
+                            });
+                        }
+                    });
+                });
+            });
+
+            $("#bulkAssignForm").on("submit", function (e) {
+                e.preventDefault();
+                if (!$("#bulkCourseId").val()) {
+                    IMSAlert.warning("Please select a Course / Class.");
+                    return;
+                }
+                if ($(".bulk-subject-chk:checked").length === 0) {
+                    IMSAlert.warning("Please select at least one Subject.");
+                    return;
+                }
+                var $btn = $("#btnBulkAssign").prop("disabled", true);
+                $.ajax({
+                    url: "/CourseSubject/BulkAssign",
+                    type: "POST",
+                    data: $(this).serialize(),
+                    success: function (r) {
+                        if (IMSAlert.handleResponse(r, "Subjects assigned successfully.")) {
+                            $("#bulkAssignModal").modal("hide");
+                            setTimeout(function () { window.location.reload(); }, 700);
+                        } else {
+                            $btn.prop("disabled", false);
+                        }
+                    },
+                    error: function (xhr) {
+                        IMSAlert.handleAjaxError(xhr);
+                        $btn.prop("disabled", false);
+                    }
+                });
+            });
+
+            $("#copyYearForm").on("submit", function (e) {
+                e.preventDefault();
+                var $btn = $("#btnCopyYear").prop("disabled", true);
+                $.ajax({
+                    url: "/CourseSubject/CopyYear",
+                    type: "POST",
+                    data: $(this).serialize(),
+                    success: function (r) {
+                        if (IMSAlert.handleResponse(r, "Curriculum copied successfully.")) {
+                            $("#copyYearModal").modal("hide");
+                            setTimeout(function () { window.location.reload(); }, 700);
+                        } else {
+                            $btn.prop("disabled", false);
+                        }
+                    },
+                    error: function (xhr) {
+                        IMSAlert.handleAjaxError(xhr);
+                        $btn.prop("disabled", false);
                     }
                 });
             });

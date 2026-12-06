@@ -152,17 +152,12 @@
                     type: 'POST',
                     data: { leaveId: leaveId, __RequestVerificationToken: token },
                     success: function (res) {
-                        if (res.success) {
-                            if (window.toastr) toastr.success(res.message || "Leave application cancelled.");
+                        if (IMSAlert.handleResponse(res, "Leave application cancelled.")) {
                             $(`#portal-leave-row-${leaveId}`).fadeOut(300, function() { $(this).remove(); });
-                        } else {
-                            if (window.toastr) toastr.error(res.message || "Failed to cancel leave.");
-                            else alert(res.message || "Failed to cancel leave.");
                         }
                     },
-                    error: function () {
-                        if (window.toastr) toastr.error("Request failed. Please try again.");
-                        else alert("Request failed. Please try again.");
+                    error: function (xhr) {
+                        IMSAlert.handleAjaxError(xhr);
                     }
                 });
             }

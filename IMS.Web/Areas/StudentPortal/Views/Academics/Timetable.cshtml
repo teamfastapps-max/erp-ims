@@ -1,109 +1,109 @@
 @model IMS.Models.Portal.PortalTimetableViewModel
 @{
     ViewData["Title"] = "Class Timetable";
-    var days = new[] {
-        new { Id = 1, Name = "Monday" },
-        new { Id = 2, Name = "Tuesday" },
-        new { Id = 3, Name = "Wednesday" },
-        new { Id = 4, Name = "Thursday" },
-        new { Id = 5, Name = "Friday" },
-        new { Id = 6, Name = "Saturday" },
-        new { Id = 7, Name = "Sunday" }
-    };
-    // System standard: 1 = Monday ... 7 = Sunday
-    // .NET DayOfWeek: Sunday = 0, Monday = 1 ... Saturday = 6
-    int todayId = DateTime.Now.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)DateTime.Now.DayOfWeek;
+    var grouped = Model.Slots.GroupBy(s => s.DayOfWeek).OrderBy(g => g.Key).ToList();
+    var todayHoliday = Model.UpcomingHolidays.FirstOrDefault(h =>
+        h.HolidayDate.Date <= DateTime.Today && (h.EndDate ?? h.HolidayDate).Date >= DateTime.Today);
 }
 
-<div class="d-flex align-items-center justify-content-between mb-4 no-print">
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
     <div>
-        <h4 class="fw-bold mb-1"><i class="fa-solid fa-calendar-week text-primary me-2"></i>Weekly Class Timetable</h4>
-        <p class="text-muted small mb-0">Period-by-period schedule for your enrolled batch</p>
+        <h3 class="mb-1 fw-bold"><i class="fa-solid fa-calendar-days text-primary me-2"></i>Weekly Class Timetable</h3>
+        <p class="text-muted mb-0">Batch: <strong>@Model.BatchName</strong></p>
     </div>
-    <button onclick="window.print()" class="btn btn-outline-primary rounded-pill btn-sm">
-        <i class="fa-solid fa-print me-1"></i>Print Timetable
-    </button>
 </div>
 
-<!-- Timetable Day Tabs -->
-<ul class="nav nav-pills mb-3 gap-2 no-print" id="timetableTabs" role="tablist">
-    @foreach (var d in days)
-    {
-        var isToday = d.Id == todayId;
-        <li class="nav-item" role="presentation">
-            <button class="nav-link rounded-pill px-3 py-2 fw-semibold @(isToday ? "active" : "")"
-                    id="tab-@d.Id"
-                    data-bs-toggle="pill"
-                    data-bs-target="#content-@d.Id"
-                    type="button"
-                    role="tab">
-                @d.Name
-                @if (isToday)
+@if (todayHoliday != null)
+{
+    <div class="alert alert-warning shadow-sm d-flex align-items-center mb-4">
+        <i class="fa-solid fa-umbrella-beach fs-4 me-3"></i>
+        <div>
+            <strong>Holiday Today: @todayHoliday.Name</strong> (@todayHoliday.HolidayType)
+            @if (!string.IsNullOrWhiteSpace(todayHoliday.Description))
+            {
+                <div class="small">@todayHoliday.Description</div>
+            }
+        </div>
+    </div>
+}
+
+@if (Model.UpcomingHolidays.Any())
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-bold">
+            <i class="fa-solid fa-calendar-check text-warning me-2"></i>Upcoming Academic Holidays
+        </div>
+        <div class="card-body py-2">
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var h in Model.UpcomingHolidays.Take(6))
                 {
-                    <span class="badge bg-white text-primary ms-1">Today</span>
+                    <div class="border rounded px-3 py-2 bg-light">
+                        <div class="fw-semibold small">@h.Name</div>
+                        <div class="text-muted" style="font-size:0.78rem;">
+                            @h.HolidayDate.ToString("dd MMM yyyy")
+                            @(h.EndDate.HasValue && h.EndDate.Value.Date != h.HolidayDate.Date ? $"– {h.EndDate.Value:dd MMM yyyy}" : "")
+                            • @h.HolidayType
+                        </div>
+                    </div>
                 }
-            </button>
-        </li>
-    }
-</ul>
-
-<div class="tab-content" id="timetableTabContent">
-    @foreach (var d in days)
-    {
-        var isToday = d.Id == todayId;
-        var daySlots = Model.Slots.Where(s => s.DayOfWeek == d.Id).OrderBy(s => s.StartTime).ToList();
-
-        <div class="tab-pane fade @(isToday ? "show active" : "")" id="content-@d.Id" role="tabpanel">
-            <div class="portal-card">
-                <div class="portal-card-header">
-                    <h5 class="portal-card-title">
-                        <i class="fa-regular fa-clock text-primary"></i>@d.Name Schedule
-                    </h5>
-                    <span class="badge bg-primary-subtle text-primary">@daySlots.Count Periods</span>
-                </div>
-                <div class="portal-card-body">
-                    @if (daySlots.Count == 0)
-                    {
-                        <div class="text-center py-4 text-muted">
-                            <i class="fa-solid fa-mug-hot fs-2 mb-2 text-secondary"></i>
-                            <p class="mb-0 fw-semibold">No classes scheduled on @d.Name</p>
-                            <small>Enjoy your self-study time or extracurricular activities.</small>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="schedule-list">
-                            @foreach (var slot in daySlots)
-                            {
-                                <div class="schedule-item">
-                                    <div class="schedule-time">
-                                        <div class="fw-bold">@slot.StartTime.ToString(@"hh\:mm")</div>
-                                        <small class="text-muted">to @slot.EndTime.ToString(@"hh\:mm")</small>
-                                    </div>
-                                    <div class="flex-grow-1">
-                                        <div class="schedule-subject">
-                                            @slot.SubjectName
-                                            @if (!string.IsNullOrEmpty(slot.SubjectCode))
-                                            {
-                                                <span class="badge bg-light text-muted border ms-1">@slot.SubjectCode</span>
-                                            }
-                                        </div>
-                                        <div class="schedule-teacher">
-                                            <i class="fa-regular fa-user me-1"></i>@(slot.TeacherName ?? "Assigned Faculty")
-                                            @if (!string.IsNullOrEmpty(slot.ClassroomName))
-                                            {
-                                                <span class="ms-2 badge bg-light text-dark border">
-                                                    <i class="fa-solid fa-door-open me-1"></i>Room: @slot.ClassroomName
-                                                </span>
-                                            }
-                                        </div>
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                    }
-                </div>
             </div>
         </div>
-    }
-</div>
+    </div>
+}
+
+@if (!grouped.Any())
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-5 text-muted">
+            <i class="fa-regular fa-calendar-xmark fa-2x mb-2"></i>
+            <p class="mb-0">No timetable periods scheduled for your batch yet.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var dayGroup in grouped)
+        {
+            var dayName = dayGroup.First().DayName;
+            var isToday = (int)DateTime.Today.DayOfWeek == (dayGroup.Key == 7 ? 0 : dayGroup.Key);
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100 @(isToday ? "border border-primary border-2" : "")">
+                    <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+                        <span>@dayName</span>
+                        @if (isToday)
+                        {
+                            <span class="badge bg-primary">Today</span>
+                        }
+                    </div>
+                    <div class="list-group list-group-flush">
+                        @foreach (var slot in dayGroup.OrderBy(s => s.StartTime))
+                        {
+                            <div class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <strong>@slot.SubjectName</strong>
+                                        @if (!string.IsNullOrWhiteSpace(slot.SubjectCode))
+                                        {
+                                            <span class="text-muted small">(@slot.SubjectCode)</span>
+                                        }
+                                        <div class="small text-muted mt-1">
+                                            <i class="fa-solid fa-chalkboard-user me-1"></i>@(slot.TeacherName ?? "Teacher TBA")
+                                            @if (!string.IsNullOrWhiteSpace(slot.ClassroomName))
+                                            {
+                                                <span class="ms-2"><i class="fa-solid fa-door-open me-1"></i>@slot.ClassroomName</span>
+                                            }
+                                        </div>
+                                    </div>
+                                    <span class="badge bg-light text-dark border">
+                                        @slot.StartTime.ToString(@"hh\:mm") - @slot.EndTime.ToString(@"hh\:mm")
+                                    </span>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

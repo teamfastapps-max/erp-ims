@@ -52,9 +52,14 @@ namespace IMS.Services
                 PageSize = pageSize,
                 //TotalCount = apiPage.Meta?.TotalDocs ?? apiPage.Docs.Count,
                 TotalCount = teacherDocs.Count,
-                BranchOptions = HardcodedMasterData.GetBranchSelectList(branchId),
+                BranchOptions = Common.MasterSelectListHelper.BuildSelectList(_dropdownService, null, "Branch", branchId?.ToString(), activeOnly: true),
                 StatusOptions = BuildTeacherStatusOptions(status)
             };
+
+            var branchLookup = (vm.BranchOptions ?? new List<SelectListItem>())
+                .Where(b => !string.IsNullOrWhiteSpace(b.Value))
+                .GroupBy(b => b.Value)
+                .ToDictionary(g => g.Key, g => g.First().Text ?? "-", StringComparer.OrdinalIgnoreCase);
 
             foreach (var u in teacherDocs)
             {
@@ -70,6 +75,10 @@ namespace IMS.Services
                     if (haystack.IndexOf(searchTerm, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 }
 
+                var bName = "-";
+                if (!isPending && profile != null && branchLookup.TryGetValue(profile.T_BranchId.ToString(), out var foundBranch))
+                    bName = foundBranch;
+
                 vm.Teachers.Add(new TeacherListItemViewModel
                 {
                     T_Id = id,
@@ -77,7 +86,7 @@ namespace IMS.Services
                     FullName = u.FullName,
                     Email = u.Email,
                     Phone = u.Phone,
-                    BranchName = isPending ? "-" : HardcodedMasterData.GetBranchName(profile.T_BranchId),
+                    BranchName = bName,
                     Designation = isPending ? "-" : (profile?.DesignationName ?? profile?.T_Designation ?? "-"),
                     Department = isPending ? "-" : (profile?.DepartmentName ?? profile?.T_Department ?? "-"),
                     T_Status = isPending ? PendingSetupLabel : profile.T_Status,

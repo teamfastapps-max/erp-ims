@@ -25,39 +25,64 @@
     </div>
 
     <div class="col-md-12">
-        <label for="HT_Description" class="form-label">Description / Instructions</label>
+        <label for="HT_Description" class="form-label">Description / Instructions <span class="text-danger">*</span></label>
         @Html.TextAreaFor(m => m.HT_Description, 4, 0, new { @class = "form-control", placeholder = "Provide instructions or questions for the students...", id = "HT_Description" })
         <div class="text-danger small field-error" data-for="HT_Description"></div>
     </div>
 
-    <div class="col-md-4">
+    <div class="col-md-3">
+        <label for="HT_AssignedDate" class="form-label">Assigned Date</label>
+        @Html.TextBoxFor(m => m.HT_AssignedDate, "{0:yyyy-MM-dd}", new { @class = "form-control", type = "date", id = "HT_AssignedDate" })
+        <div class="text-danger small field-error" data-for="HT_AssignedDate"></div>
+    </div>
+
+    <div class="col-md-3">
         <label for="HT_DueDate" class="form-label">Due Date <span class="text-danger">*</span></label>
         @Html.TextBoxFor(m => m.HT_DueDate, "{0:yyyy-MM-dd}", new { @class = "form-control", type = "date", id = "HT_DueDate" })
         <div class="text-danger small field-error" data-for="HT_DueDate"></div>
     </div>
 
-    <div class="col-md-4">
+    <div class="col-md-3">
         <label for="HT_MaxMarks" class="form-label">Max Marks</label>
         @Html.TextBoxFor(m => m.HT_MaxMarks, new { @class = "form-control", type = "number", step = "0.5", min = "0", placeholder = "e.g. 50", id = "HT_MaxMarks" })
         <div class="text-danger small field-error" data-for="HT_MaxMarks"></div>
     </div>
 
-    <div class="col-md-4">
+    <div class="col-md-3">
         <label for="HT_TeacherId" class="form-label">Assigned Teacher</label>
         @Html.DropDownListFor(m => m.HT_TeacherId, Model.TeacherOptions, "Select Teacher (Optional)", new { @class = "form-select", id = "HT_TeacherId" })
         <div class="text-danger small field-error" data-for="HT_TeacherId"></div>
     </div>
 
-    <div class="col-md-12">
-        <label for="HT_AttachmentUrl" class="form-label">Attachment / Resource Link (URL or Document Reference)</label>
-        @Html.TextBoxFor(m => m.HT_AttachmentUrl, new { @class = "form-control", placeholder = "https://... or resource path", id = "HT_AttachmentUrl" })
-        <div class="text-danger small field-error" data-for="HT_AttachmentUrl"></div>
+    <div class="col-md-6">
+        <label for="AttachmentFile" class="form-label">Upload Reference File (PDF/DOCX/Image/ZIP, max 15 MB)</label>
+        <input type="file" class="form-control" name="AttachmentFile" id="AttachmentFile" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.png,.jpg,.jpeg,.webp,.zip" />
     </div>
 
     <div class="col-md-6">
-        <label for="HT_Status" class="form-label">Status</label>
-        @Html.DropDownListFor(m => m.HT_Status, Model.StatusOptions, "Select Status", new { @class = "form-select", id = "HT_Status" })
+        <label for="HT_AttachmentUrl" class="form-label">Or External Resource URL</label>
+        @Html.TextBoxFor(m => m.HT_AttachmentUrl, new { @class = "form-control", placeholder = "https://... or /uploads/...", id = "HT_AttachmentUrl" })
+        <div class="text-danger small field-error" data-for="HT_AttachmentUrl"></div>
+    </div>
+
+    <div class="col-md-4">
+        <label for="HT_Status" class="form-label">Publish Status</label>
+        @Html.DropDownListFor(m => m.HT_Status, Model.StatusOptions, new { @class = "form-select", id = "HT_Status" })
         <div class="text-danger small field-error" data-for="HT_Status"></div>
+    </div>
+
+    <div class="col-md-4 d-flex align-items-end pb-1">
+        <div class="form-check form-switch">
+            @Html.CheckBoxFor(m => m.HT_IsLateAllowed, new { @class = "form-check-input", id = "HT_IsLateAllowed" })
+            <label class="form-check-label" for="HT_IsLateAllowed">Allow Late Submissions</label>
+        </div>
+    </div>
+
+    <div class="col-md-4 d-flex align-items-end pb-1">
+        <div class="form-check form-switch">
+            @Html.CheckBoxFor(m => m.HT_AllowResubmit, new { @class = "form-check-input", id = "HT_AllowResubmit" })
+            <label class="form-check-label" for="HT_AllowResubmit">Allow Resubmission Before Grading</label>
+        </div>
     </div>
 </div>
 

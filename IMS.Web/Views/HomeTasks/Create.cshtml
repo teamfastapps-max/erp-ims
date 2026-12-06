@@ -12,7 +12,7 @@
 
 <div class="card shadow-sm">
     <div class="card-body p-4">
-        @using (Html.BeginForm("CreateAjax", "HomeTasks", FormMethod.Post, new { id = "homeTaskCreateForm" }))
+        @using (Html.BeginForm("CreateAjax", "HomeTasks", FormMethod.Post, new { id = "homeTaskCreateForm", enctype = "multipart/form-data" }))
         {
             @Html.AntiForgeryToken()
             @await Html.PartialAsync("_Form", Model)

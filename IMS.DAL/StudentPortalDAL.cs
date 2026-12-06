@@ -427,8 +427,9 @@ namespace IMS.DAL
                 vm.CourseName = reader["CourseName"]?.ToString() ?? string.Empty;
                 vm.CourseCode = reader["CourseCode"]?.ToString();
                 vm.CourseDescription = reader["CourseDescription"]?.ToString();
-                vm.AcademicYearName = reader["AcademicYearName"]?.ToString() ?? string.Empty;
+                    vm.AcademicYearName = reader["AcademicYearName"]?.ToString() ?? string.Empty;
                 vm.BranchName = reader["BranchName"]?.ToString();
+                vm.ClassTeacherName = HasColumn(reader, "ClassTeacherName") ? reader["ClassTeacherName"]?.ToString() : null;
             }
 
             if (await reader.NextResultAsync())
@@ -443,7 +444,9 @@ namespace IMS.DAL
                         Credits = reader["Credits"] != DBNull.Value ? (decimal?)reader["Credits"] : null,
                         MaxMarks = reader["MaxMarks"] != DBNull.Value ? (decimal?)reader["MaxMarks"] : null,
                         PassMarks = reader["PassMarks"] != DBNull.Value ? (decimal?)reader["PassMarks"] : null,
-                        IsMandatory = Convert.ToBoolean(reader["IsMandatory"])
+                        IsMandatory = Convert.ToBoolean(reader["IsMandatory"]),
+                        SubjectType = HasColumn(reader, "SubjectType") ? (reader["SubjectType"]?.ToString() ?? "Core") : (Convert.ToBoolean(reader["IsMandatory"]) ? "Core" : "Elective"),
+                        AssignedTeacherName = HasColumn(reader, "AssignedTeacherName") ? reader["AssignedTeacherName"]?.ToString() : null
                     });
                 }
             }
@@ -522,7 +525,9 @@ namespace IMS.DAL
                     SyllabusId = (Guid)reader["SyllabusId"],
                     UnitNumber = Convert.ToInt32(reader["UnitNumber"]),
                     UnitTitle = reader["UnitTitle"]?.ToString() ?? string.Empty,
+                    ChapterName = HasColumn(reader, "ChapterName") ? reader["ChapterName"]?.ToString() : null,
                     Description = reader["Description"]?.ToString(),
+                    Topics = HasColumn(reader, "Topics") ? reader["Topics"]?.ToString() : null,
                     TotalHours = reader["TotalHours"] != DBNull.Value ? (int?)reader["TotalHours"] : null,
                     FileUrl = reader["FileUrl"]?.ToString(),
                     IsCompleted = Convert.ToBoolean(reader["IsCompleted"]),

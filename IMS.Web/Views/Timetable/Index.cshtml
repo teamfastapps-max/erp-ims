@@ -31,7 +31,7 @@
     <div class="table-responsive p-3">
         <table id="dataTable" class="table table-hover align-middle mb-0">
             <thead class="table-light">
-                <tr><th>Day</th><th>Time</th><th>Subject</th><th>Staff</th><th>Room</th><th class="text-end">Actions</th></tr>
+                <tr><th>Day</th><th>Batch</th><th>Time</th><th>Subject</th><th>Teacher</th><th>Room</th><th class="text-end">Actions</th></tr>
             </thead>
             <tbody>
                 @{
@@ -40,7 +40,14 @@
                     {
                         <tr id="tt-row-@t.TT_Id">
                             <td><span class="badge bg-secondary">@t.DayName</span></td>
-                            <td>@t.TT_StartTime.ToString(@"hh\:mm") - @t.TT_EndTime.ToString(@"hh\:mm")</td>
+                            <td>@t.BatchName</td>
+                            <td>
+                                @t.TT_StartTime.ToString(@"hh\:mm") - @t.TT_EndTime.ToString(@"hh\:mm")
+                                @if (!string.IsNullOrWhiteSpace(t.PeriodSlotName))
+                                {
+                                    <div class="small text-muted">@t.PeriodSlotName</div>
+                                }
+                            </td>
                             <td>@t.SubjectName</td>
                             <td>@t.StaffName</td>
                             <td>@t.ClassroomName</td>
@@ -71,26 +78,27 @@ $(function () {
         var time = row.find("td:nth-child(2)").text().trim();
         var label = subject ? `${subject} on ${day} (${time})` : "this timetable entry";
 
-        IMSConfirm.delete(`Are you sure you want to delete <strong>${label}</strong>? This action cannot be undone.`, function (done) {
-            $.ajax({ 
-                url: "/Timetable/DeleteTimetable/" + id, 
-                type: "POST",
-                data: { __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val() },
-                success: function (r) { 
-                    if (r.success) { 
-                        if (window.toastr) toastr.success(r.message || "Deleted."); 
-                        $("#tt-row-" + id).fadeOut(300, function(){$(this).remove();}); 
-                    } else { 
-                        if (window.toastr) toastr.error(r.message || "Delete failed."); 
-                    } 
-                },
-                error: function () { 
-                    if (window.toastr) toastr.error("Request failed."); 
-                },
-                complete: function () {
-                    done();
-                }
-            });
+        IMSAlert.confirm(`Are you sure you want to delete ${label}? This action cannot be undone.`, {
+            title: "Delete Timetable Entry",
+            confirmText: "Yes, Delete",
+            onConfirm: function (done) {
+                $.ajax({
+                    url: "/Timetable/DeleteTimetable/" + id,
+                    type: "POST",
+                    data: { __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val() },
+                    success: function (r) {
+                        if (IMSAlert.handleResponse(r, "Timetable entry deleted successfully.")) {
+                            $("#tt-row-" + id).fadeOut(300, function () { $(this).remove(); });
+                        }
+                    },
+                    error: function (xhr) {
+                        IMSAlert.handleAjaxError(xhr);
+                    },
+                    complete: function () {
+                        done();
+                    }
+                });
+            }
         });
     });
 });

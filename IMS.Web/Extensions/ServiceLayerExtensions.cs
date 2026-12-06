@@ -21,6 +21,7 @@ namespace IMS.Web.Extensions
             services.AddScoped<ICourseSubjectService, CourseSubjectService>();
             services.AddScoped<IEnrollmentService, EnrollmentService>();
             services.AddScoped<ITimetableService, TimetableService>();
+            services.AddScoped<IAcademicDeliveryService, AcademicDeliveryService>();
             services.AddScoped<IAdmissionApplicationService, AdmissionApplicationService>();
             services.AddScoped<ITeacherService, TeacherService>();
             services.AddScoped<IExpenseService, ExpenseService>();
