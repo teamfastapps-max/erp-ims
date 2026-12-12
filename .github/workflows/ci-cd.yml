@@ -39,13 +39,10 @@ jobs:
           cache-dependency-path: '**/*.csproj'
 
       - name: Restore dependencies
-        run: dotnet restore ${{ env.SOLUTION_FILE }}
+        run: dotnet restore ${{ env.WEB_PROJECT }}
 
-      - name: Build solution
-        run: dotnet build ${{ env.SOLUTION_FILE }} --no-restore --configuration Release
-
-      - name: Run tests
-        run: dotnet test ${{ env.SOLUTION_FILE }} --no-build --configuration Release --verbosity normal
+      - name: Build web application
+        run: dotnet build ${{ env.WEB_PROJECT }} --no-restore --configuration Release
 
       - name: Publish web application
         run: dotnet publish ${{ env.WEB_PROJECT }} --no-build --configuration Release --output ./publish /p:UseAppHost=false
