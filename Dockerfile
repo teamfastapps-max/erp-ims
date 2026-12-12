@@ -1,16 +1,16 @@
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
-COPY erp-vims.sln ./
-COPY VIMS.Web/VIMS.Web.csproj VIMS.Web/
-COPY VIMS.DAL/VIMS.DAL.csproj VIMS.DAL/
-COPY VIMS.Models/VIMS.Models.csproj VIMS.Models/
-COPY VIMS.Helpers/VIMS.Helpers.csproj VIMS.Helpers/
-COPY VIMS.Services/VIMS.Services.csproj VIMS.Services/
+COPY erp-ims.sln ./
+COPY IMS.Web/IMS.Web.csproj IMS.Web/
+COPY IMS.DAL/IMS.DAL.csproj IMS.DAL/
+COPY IMS.Models/IMS.Models.csproj IMS.Models/
+COPY IMS.Helpers/IMS.Helpers.csproj IMS.Helpers/
+COPY IMS.Services/IMS.Services.csproj IMS.Services/
 RUN dotnet restore
 
 COPY . ./
-RUN dotnet publish VIMS.Web/VIMS.Web.csproj -c Release -o /app/publish /p:UseAppHost=false
+RUN dotnet publish IMS.Web/IMS.Web.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app
@@ -21,4 +21,4 @@ COPY --from=build /app/publish ./
 
 EXPOSE 8080
 
-ENTRYPOINT ["dotnet", "VIMS.Web.dll"]
+ENTRYPOINT ["dotnet", "IMS.Web.dll"]
