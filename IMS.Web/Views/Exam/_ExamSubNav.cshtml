@@ -10,36 +10,26 @@
 
 <ul class="nav nav-pills flex-wrap gap-2 mb-3 pb-2 border-bottom d-print-none">
     <li class="nav-item">
-        <a class="nav-link @(action == "Index" || action == "Create" || action == "Edit" || action == "Details" ? "active" : "")"
-           asp-controller="Exam" asp-action="Index">
-            <i class="fa-solid fa-layer-group me-1"></i> Examinations
-        </a>
+        <a class="ims-seg-btn @(action == "Index" || action == "Create" || action == "Edit" || action == "Details" ? "active" : "")"
+           asp-controller="Exam" asp-action="Index">Examinations</a>
     </li>
     @if (isAdmin)
     {
         <li class="nav-item">
-            <a class="nav-link @(action == "ExamTypes" ? "active" : "")"
-               asp-controller="Exam" asp-action="ExamTypes">
-                <i class="fa-solid fa-tags me-1"></i> Exam Types
-            </a>
+            <a class="ims-seg-btn @(action == "ExamTypes" ? "active" : "")"
+               asp-controller="Exam" asp-action="ExamTypes">Exam Types</a>
         </li>
         <li class="nav-item">
-            <a class="nav-link @(action == "GradeScales" || action == "GradeScaleItems" ? "active" : "")"
-               asp-controller="Exam" asp-action="GradeScales">
-                <i class="fa-solid fa-award me-1"></i> Grade System
-            </a>
+            <a class="ims-seg-btn @(action == "GradeScales" || action == "GradeScaleItems" ? "active" : "")"
+               asp-controller="Exam" asp-action="GradeScales">Grade System</a>
         </li>
     }
     <li class="nav-item">
-        <a class="nav-link @(action == "MyExams" || action == "BulkMarksEntry" || action == "SubjectResultSummary" ? "active" : "")"
-           asp-controller="Exam" asp-action="MyExams">
-            <i class="fa-solid fa-chalkboard-user me-1"></i> My Exam Papers (Marks &amp; Summary)
-        </a>
+        <a class="ims-seg-btn @(action == "MyExams" || action == "BulkMarksEntry" || action == "SubjectResultSummary" ? "active" : "")"
+           asp-controller="Exam" asp-action="MyExams">My Exam Papers</a>
     </li>
     <li class="nav-item">
-        <a class="nav-link @(action == "MyInvigilation" ? "active" : "")"
-           asp-controller="Exam" asp-action="MyInvigilation">
-            <i class="fa-solid fa-user-shield me-1"></i> Invigilation Duties
-        </a>
+        <a class="ims-seg-btn @(action == "MyInvigilation" ? "active" : "")"
+           asp-controller="Exam" asp-action="MyInvigilation">Invigilation Duties</a>
     </li>
 </ul>

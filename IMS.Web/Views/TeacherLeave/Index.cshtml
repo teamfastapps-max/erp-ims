@@ -3,123 +3,129 @@
     ViewData["Title"] = "Leave Requests";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-calendar-xmark text-primary me-2"></i>Teacher Leave Requests</h4>
-        <p class="text-muted small mb-0">Manage teaching faculty leave applications and approvals.</p>
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">Teacher leave requests</h1>
     </div>
-</div>
 
-<div class="card shadow-sm mb-3">
-    <div class="card-body">
-        @using (Html.BeginForm("Index", "TeacherLeave", FormMethod.Get, new { @class = "row g-3 align-items-end" }))
+    @Html.AntiForgeryToken()
+
+    <div class="ims-card">
+        @using (Html.BeginForm("Index", "TeacherLeave", FormMethod.Get, new { @class = "ims-toolbar" }))
         {
-            <div class="col-md-3">
-                <label class="form-label">Status</label>
-                <select name="status" id="filterStatus" class="form-select" data-selected-value="@(Model.StatusFilter)"></select>
+            <div class="ims-toolbar-left">
+                <select name="status" id="filterStatus" class="ims-select form-select" data-selected-value="@(Model.StatusFilter)"></select>
+                <button type="submit" class="ims-btn">Filter</button>
+                @if (!string.IsNullOrWhiteSpace(Model.StatusFilter))
+                {
+                    <a asp-action="Index" class="ims-btn ims-btn-ghost">Reset</a>
+                }
             </div>
-            <div class="col-md-2 d-grid">
-                <button type="submit" class="btn btn-outline-primary">Filter</button>
+        }
+
+        <div class="ims-table-wrap">
+            <table class="ims-table">
+                <thead>
+                    <tr>
+                        <th>Teacher</th>
+                        <th>Type</th>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Days</th>
+                        <th>Reason</th>
+                        <th>Status</th>
+                        <th>Applied</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Requests.Any())
+                    {
+                        <tr><td colspan="9" class="ims-empty">No leave requests found.</td></tr>
+                    }
+                    else
+                    {
+                        foreach (var r in Model.Requests)
+                        {
+                            var pillClass = r.Status switch
+                            {
+                                "Approved" => "ims-pill-ok",
+                                "Rejected" => "ims-pill-err",
+                                "Cancelled" => "ims-pill-neutral",
+                                _ => "ims-pill-warn"
+                            };
+                            <tr>
+                                <td>@r.TeacherName</td>
+                                <td>@r.LeaveType</td>
+                                <td>@r.FromDate.ToString("dd MMM yyyy")</td>
+                                <td>@r.ToDate.ToString("dd MMM yyyy")</td>
+                                <td>@r.TotalDays</td>
+                                <td><div class="ims-truncate" title="@r.Reason">@(r.Reason ?? "—")</div></td>
+                                <td>
+                                    <span class="ims-pill @pillClass">@r.Status</span>
+                                    @if (r.Status == "Rejected" && !string.IsNullOrEmpty(r.RejectionReason))
+                                    {
+                                        <div class="ims-cell-sub">@r.RejectionReason</div>
+                                    }
+                                </td>
+                                <td>@r.AppliedAt.ToString("dd MMM yyyy")</td>
+                                <td class="text-end">
+                                    @if (r.Status == "Pending")
+                                    {
+                                        <div class="ims-actions">
+                                            <button type="button" class="ims-btn ims-btn-sm approve-leave-btn" data-id="@r.TL_Id">Approve</button>
+                                            <button type="button" class="ims-btn ims-btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal-@r.TL_Id">Reject</button>
+                                        </div>
+
+                                        <div class="modal fade text-start" id="rejectModal-@r.TL_Id" tabindex="-1" data-leave-id="@r.TL_Id">
+                                            <div class="modal-dialog">
+                                                <div class="modal-content">
+                                                    <div class="modal-header">
+                                                        <h5 class="modal-title">Reject Leave Request</h5>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                    </div>
+                                                    <div class="modal-body">
+                                                        <label class="form-label">Reason for rejection</label>
+                                                        <textarea class="form-control reject-reason-input" rows="3"></textarea>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="ims-btn" data-bs-dismiss="modal">Cancel</button>
+                                                        <button type="button" class="ims-btn ims-btn-danger do-reject-btn">Reject</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="ims-foot">
+                <span>Page @Model.PageNumber of @Model.TotalPages</span>
+                <div class="ims-pager">
+                    <a class="ims-page-btn @(Model.PageNumber <= 1 ? "disabled" : "")" href="@Url.Action("Index", new { status = Model.StatusFilter, page = Math.Max(1, Model.PageNumber - 1) })">‹</a>
+                    @for (int p = 1; p <= Model.TotalPages; p++)
+                    {
+                        <a class="ims-page-btn @(p == Model.PageNumber ? "active" : "")" href="@Url.Action("Index", new { status = Model.StatusFilter, page = p })">@p</a>
+                    }
+                    <a class="ims-page-btn @(Model.PageNumber >= Model.TotalPages ? "disabled" : "")" href="@Url.Action("Index", new { status = Model.StatusFilter, page = Math.Min(Model.TotalPages, Model.PageNumber + 1) })">›</a>
+                </div>
             </div>
         }
     </div>
 </div>
 
-@Html.AntiForgeryToken()
-
-<div class="card shadow-sm">
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Teacher</th><th>Type</th><th>From</th><th>To</th><th>Days</th>
-                    <th>Reason</th><th>Status</th><th>Applied</th><th class="text-end">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (!Model.Requests.Any())
-                {
-                    <tr><td colspan="9" class="text-center text-muted py-4">No leave requests found.</td></tr>
-                }
-                else
-                {
-                    foreach (var r in Model.Requests)
-                    {
-                        <tr>
-                            <td>@r.TeacherName</td>
-                            <td>@r.LeaveType</td>
-                            <td>@r.FromDate.ToString("dd-MMM-yyyy")</td>
-                            <td>@r.ToDate.ToString("dd-MMM-yyyy")</td>
-                            <td>@r.TotalDays</td>
-                            <td>@(r.Reason ?? "-")</td>
-                            <td>
-                                <span class="badge @(r.Status switch {
-                                    "Approved" => "bg-success", "Rejected" => "bg-danger",
-                                    "Cancelled" => "bg-secondary", _ => "bg-warning text-dark" })">@r.Status</span>
-                                @if (r.Status == "Rejected" && !string.IsNullOrEmpty(r.RejectionReason))
-                                {
-                                    <div class="small text-muted mt-1">@r.RejectionReason</div>
-                                }
-                            </td>
-                            <td>@r.AppliedAt.ToString("dd-MMM-yyyy")</td>
-                            <td class="text-end">
-                                @if (r.Status == "Pending")
-                                {
-                                    <button class="btn btn-sm btn-outline-success approve-leave-btn" data-id="@r.TL_Id">
-                                        <i class="bi bi-check-lg"></i> Approve
-                                    </button>
-                                    <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectModal-@r.TL_Id">
-                                        <i class="bi bi-x-lg"></i> Reject
-                                    </button>
-
-                                    <div class="modal fade" id="rejectModal-@r.TL_Id" tabindex="-1" data-leave-id="@r.TL_Id">
-                                        <div class="modal-dialog">
-                                            <div class="modal-content">
-                                                <div class="modal-header">
-                                                    <h5 class="modal-title">Reject Leave Request</h5>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                                </div>
-                                                <div class="modal-body">
-                                                    <label class="form-label">Reason for rejection</label>
-                                                    <textarea class="form-control reject-reason-input" rows="3"></textarea>
-                                                </div>
-                                                <div class="modal-footer">
-                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                                    <button type="button" class="btn btn-danger do-reject-btn">Reject</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                }
-                            </td>
-                        </tr>
-                    }
-                }
-            </tbody>
-        </table>
-    </div>
-</div>
-
-@if (Model.TotalPages > 1)
-{
-    <nav class="mt-3">
-        <ul class="pagination justify-content-center">
-            @for (int p = 1; p <= Model.TotalPages; p++)
-            {
-                <li class="page-item @(p == Model.PageNumber ? "active" : "")">
-                    <a class="page-link" href="@Url.Action("Index", new { status = Model.StatusFilter, page = p })">@p</a>
-                </li>
-            }
-        </ul>
-    </nav>
-}
-
 @section Scripts {
-    <link rel="stylesheet" href="~/css/teacherHr.css" />
     <script src="~/js/teacherLeave.js"></script>
     <script>
         $(function () {
-            Dropdown.load({ element: '#filterStatus', entityType: 'ActiveStatus', defaultText: 'All Statuses', includeDefault: true, selectedValue: $('#filterStatus').data('selected-value') });
+            Dropdown.load({ element: '#filterStatus', entityType: 'ActiveStatus', defaultText: 'All statuses', includeDefault: true, selectedValue: $('#filterStatus').data('selected-value') });
         });
     </script>
 }

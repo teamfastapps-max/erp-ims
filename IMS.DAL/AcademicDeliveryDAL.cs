@@ -187,24 +187,10 @@ namespace IMS.DAL
         {
             var list = new List<TeacherSubstitution>();
             using var conn = _db.GetConnection();
-            var sql = $@"
-                SELECT tsb.*, bt.BT_Name AS BatchName, sb.SB_Name AS SubjectName,
-                       ISNULL(orig.TeacherName, '-') AS OriginalTeacherName,
-                       ISNULL(sub.TeacherName, '-') AS SubstituteTeacherName
-                FROM dbo.TeacherSubstitutions_TSB tsb
-                INNER JOIN dbo.Batches_BT bt ON bt.BT_Id = tsb.TSB_BatchId
-                INNER JOIN dbo.Subjects_SB sb ON sb.SB_Id = tsb.TSB_SubjectId
-                {string.Format(TeacherNameOuterApply, "tsb.TSB_OriginalTeacherId")} orig
-                {string.Format(TeacherNameOuterApply.Replace("_tx", "_ty"), "tsb.TSB_SubstituteTeacherId")} sub
-                WHERE tsb.TSB_TenantId = @TenantId
-                  AND (@BatchId IS NULL OR tsb.TSB_BatchId = @BatchId)
-                  AND (@SubId IS NULL OR tsb.TSB_SubstituteTeacherId = @SubId)
-                  AND (@OnDate IS NULL OR tsb.TSB_SubstitutionDate = @OnDate)
-                ORDER BY tsb.TSB_SubstitutionDate DESC, tsb.TSB_StartTime";
-            using var cmd = new SqlCommand(sql, conn);
+            using var cmd = _db.CreateCommand("USP_TeacherSubstitutions_Get", conn);
             cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
             cmd.Parameters.Add("@BatchId", SqlDbType.UniqueIdentifier).Value = (object?)batchId ?? DBNull.Value;
-            cmd.Parameters.Add("@SubId", SqlDbType.UniqueIdentifier).Value = (object?)substituteTeacherId ?? DBNull.Value;
+            cmd.Parameters.Add("@SubstituteTeacherId", SqlDbType.UniqueIdentifier).Value = (object?)substituteTeacherId ?? DBNull.Value;
             cmd.Parameters.Add("@OnDate", SqlDbType.Date).Value = (object?)onDate ?? DBNull.Value;
 
             await conn.OpenAsync();
@@ -403,15 +389,9 @@ namespace IMS.DAL
         public async Task<string?> CheckHolidayOnDateAsync(Guid tenantId, DateTime date, Guid? branchId = null)
         {
             using var conn = _db.GetConnection();
-            const string sql = @"
-                SELECT TOP 1 HL_Name
-                FROM dbo.Holidays_HL
-                WHERE HL_TenantId = @TenantId AND HL_IsActive = 1
-                  AND (@BranchId IS NULL OR HL_BranchId IS NULL OR HL_BranchId = @BranchId)
-                  AND @Dt BETWEEN HL_HolidayDate AND ISNULL(HL_EndDate, HL_HolidayDate)";
-            using var cmd = new SqlCommand(sql, conn);
+            using var cmd = _db.CreateCommand("USP_AcademicDelivery_CheckHoliday", conn);
             cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
-            cmd.Parameters.Add("@Dt", SqlDbType.Date).Value = date.Date;
+            cmd.Parameters.Add("@Date", SqlDbType.Date).Value = date.Date;
             cmd.Parameters.Add("@BranchId", SqlDbType.UniqueIdentifier).Value = (object?)branchId ?? DBNull.Value;
             await conn.OpenAsync();
             var res = await cmd.ExecuteScalarAsync();
@@ -673,25 +653,12 @@ namespace IMS.DAL
         {
             var list = new List<OnlineClassSession>();
             using var conn = _db.GetConnection();
-            var sql = $@"
-                SELECT oc.*, bt.BT_Name AS BatchName, sb.SB_Name AS SubjectName,
-                       ISNULL(tch.TeacherName, '-') AS TeacherName
-                FROM dbo.OnlineClasses_OC oc
-                INNER JOIN dbo.Batches_BT bt ON bt.BT_Id = oc.OC_BatchId
-                INNER JOIN dbo.Subjects_SB sb ON sb.SB_Id = oc.OC_SubjectId
-                {string.Format(TeacherNameOuterApply, "oc.OC_TeacherId")} tch
-                WHERE oc.OC_TenantId = @TenantId AND oc.OC_IsActive = 1
-                  AND (@BatchId IS NULL OR oc.OC_BatchId = @BatchId)
-                  AND (@SubjectId IS NULL OR oc.OC_SubjectId = @SubjectId)
-                  AND (@TeacherId IS NULL OR oc.OC_TeacherId = @TeacherId OR EXISTS (SELECT 1 FROM dbo.Teachers_T t WHERE t.T_Id = oc.OC_TeacherId AND t.T_UserId = @TeacherId))
-                  AND (@StudentOnly = 0 OR (oc.OC_IsPublished = 1 AND oc.OC_Status <> 'Cancelled'))
-                ORDER BY oc.OC_ScheduledDate DESC, oc.OC_StartTime";
-            using var cmd = new SqlCommand(sql, conn);
+            using var cmd = _db.CreateCommand("USP_OnlineClasses_Get", conn);
             cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
             cmd.Parameters.Add("@BatchId", SqlDbType.UniqueIdentifier).Value = (object?)batchId ?? DBNull.Value;
             cmd.Parameters.Add("@SubjectId", SqlDbType.UniqueIdentifier).Value = (object?)subjectId ?? DBNull.Value;
             cmd.Parameters.Add("@TeacherId", SqlDbType.UniqueIdentifier).Value = (object?)teacherId ?? DBNull.Value;
-            cmd.Parameters.Add("@StudentOnly", SqlDbType.Bit).Value = studentViewOnly ? 1 : 0;
+            cmd.Parameters.Add("@StudentViewOnly", SqlDbType.Bit).Value = studentViewOnly;
 
             await conn.OpenAsync();
             using var r = await cmd.ExecuteReaderAsync();
@@ -962,61 +929,17 @@ namespace IMS.DAL
         {
             var vm = new TeacherWorkspaceViewModel { IsAdmin = isAdmin };
             var today = DateTime.UtcNow.Date;
-            int isoDay = today.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)today.DayOfWeek;
 
             vm.TodayHolidayName = await CheckHolidayOnDateAsync(tenantId, today);
             vm.MyAllocations = await GetAllocationsAsync(tenantId, null, null, isAdmin ? null : userOrTeacherId);
             vm.TodaySubstitutions = await GetSubstitutionsAsync(tenantId, null, isAdmin ? null : userOrTeacherId, today);
 
             using var conn = _db.GetConnection();
-            const string sql = @"
-                -- Today's timetable slots for this teacher (or all if admin)
-                SELECT tt.TT_Id, tt.TT_DayOfWeek, tt.TT_StartTime, tt.TT_EndTime,
-                       bt.BT_Name AS BatchName, sb.SB_Name AS SubjectName, cr.CR_Name AS ClassroomName
-                FROM dbo.Timetables_TT tt
-                INNER JOIN dbo.Batches_BT bt ON bt.BT_Id = tt.TT_BatchId
-                INNER JOIN dbo.Subjects_SB sb ON sb.SB_Id = tt.TT_SubjectId
-                LEFT JOIN dbo.Classrooms_CR cr ON cr.CR_Id = tt.TT_ClassroomId
-                WHERE tt.TT_TenantId = @TenantId AND ISNULL(tt.TT_IsActive, 1) = 1
-                  AND tt.TT_DayOfWeek = @IsoDay
-                  AND (tt.TT_EffectiveFrom IS NULL OR tt.TT_EffectiveFrom <= @Today)
-                  AND (tt.TT_EffectiveTo IS NULL OR tt.TT_EffectiveTo >= @Today)
-                  AND (@IsAdmin = 1 OR tt.TT_StaffId = @TId OR EXISTS (SELECT 1 FROM dbo.Teachers_T t WHERE t.T_Id = tt.TT_StaffId AND t.T_UserId = @TId))
-                ORDER BY tt.TT_StartTime;
-
-                -- Pending homework submissions count to review
-                SELECT COUNT(1)
-                FROM dbo.HomeTaskSubmissions_HTS hts
-                INNER JOIN dbo.HomeTasks_HT ht ON ht.HT_Id = hts.HTS_HomeTaskId
-                WHERE ht.HT_TenantId = @TenantId AND hts.HTS_Status = 'Submitted'
-                  AND (@IsAdmin = 1 OR ht.HT_TeacherId = @TId OR EXISTS (
-                      SELECT 1 FROM dbo.TeacherSubjectAllocations_TSA tsa
-                      WHERE tsa.TSA_BatchId = ht.HT_BatchId AND tsa.TSA_SubjectId = ht.HT_SubjectId AND tsa.TSA_IsActive = 1
-                        AND (tsa.TSA_TeacherId = @TId OR EXISTS (SELECT 1 FROM dbo.Teachers_T t WHERE t.T_Id = tsa.TSA_TeacherId AND t.T_UserId = @TId))
-                  ));
-
-                -- Upcoming deadlines (next 7 days)
-                SELECT TOP 8 ht.HT_Id, bt.BT_Name AS BatchName, sb.SB_Name AS SubjectName, ht.HT_Title,
-                       ht.HT_AssignedDate, ht.HT_DueDate, ht.HT_MaxMarks, ht.HT_Status, ht.HT_IsActive,
-                       (SELECT COUNT(1) FROM dbo.HomeTaskSubmissions_HTS s WHERE s.HTS_HomeTaskId = ht.HT_Id) AS SubmissionCount
-                FROM dbo.HomeTasks_HT ht
-                INNER JOIN dbo.Batches_BT bt ON bt.BT_Id = ht.HT_BatchId
-                INNER JOIN dbo.Subjects_SB sb ON sb.SB_Id = ht.HT_SubjectId
-                WHERE ht.HT_TenantId = @TenantId AND ht.HT_IsActive = 1 AND ht.HT_Status IN ('Active', 'Published')
-                  AND ht.HT_DueDate >= @Today
-                  AND (@IsAdmin = 1 OR ht.HT_TeacherId = @TId OR EXISTS (
-                      SELECT 1 FROM dbo.TeacherSubjectAllocations_TSA tsa
-                      WHERE tsa.TSA_BatchId = ht.HT_BatchId AND tsa.TSA_SubjectId = ht.HT_SubjectId AND tsa.TSA_IsActive = 1
-                        AND (tsa.TSA_TeacherId = @TId OR EXISTS (SELECT 1 FROM dbo.Teachers_T t WHERE t.T_Id = tsa.TSA_TeacherId AND t.T_UserId = @TId))
-                  ))
-                ORDER BY ht.HT_DueDate ASC;";
-
-            using var cmd = new SqlCommand(sql, conn);
+            using var cmd = _db.CreateCommand("USP_AcademicDelivery_Dashboard", conn);
             cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
-            cmd.Parameters.Add("@IsoDay", SqlDbType.Int).Value = isoDay;
+            cmd.Parameters.Add("@UserOrTeacherId", SqlDbType.UniqueIdentifier).Value = userOrTeacherId;
+            cmd.Parameters.Add("@IsAdmin", SqlDbType.Bit).Value = isAdmin;
             cmd.Parameters.Add("@Today", SqlDbType.Date).Value = today;
-            cmd.Parameters.Add("@IsAdmin", SqlDbType.Bit).Value = isAdmin ? 1 : 0;
-            cmd.Parameters.Add("@TId", SqlDbType.UniqueIdentifier).Value = userOrTeacherId;
 
             await conn.OpenAsync();
             using var r = await cmd.ExecuteReaderAsync();

@@ -1,371 +1,949 @@
 /* ============================================================================
-   IMS MASTER MODULE — 3-Theme Adaptive (Light, Semi-Dark, Dark Monokai Pro)
+   IMS MASTER MANAGEMENT — Clean Minimal UI
    ============================================================================ */
 
+.master-page,
+#masterFormModal {
+    --brand: #0f766e;
+    --brand-hover: #0b5e58;
+    --brand-soft: #eceff3;
+    --on-brand: #ffffff;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --head: #f9fafb;
+    --line: #e6e8ec;
+    --hover: #f4f5f7;
+    --text: #1b2230;
+    --muted: #667085;
+    --ok: #067647;
+    --ok-bg: #e3f6ec;
+    --off: #8a4b08;
+    --off-bg: #fdf0dc;
+    --danger: #c0392b;
+    --danger-bg: #fdecec;
+    --focus-ring: rgba(15, 118, 110, 0.16);
+}
+
+/* Fill main content area behind the card with --bg */
 .master-page {
-    padding: 20px 24px;
-    background-color: var(--IMS-bg);
-    min-height: calc(100vh - var(--IMS-topbar-height, 64px));
-    color: var(--IMS-text);
-    transition: background-color 0.25s ease, color 0.25s ease;
+    margin: -1.5rem;
+    padding: 24px 28px 32px;
+    background-color: var(--bg);
+    min-height: 100%;
+    min-width: 0;
+    max-width: calc(100% + 3rem);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 /* ----------------------------------------------------------------------------
-   Header
+   Page Header
    ---------------------------------------------------------------------------- */
 
-.master-header {
+.master-page .master-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 16px;
-    margin-bottom: 20px;
+    margin-bottom: 20px !important;
 }
 
-.master-header h2,
-.master-header h3 {
-    margin: 0;
-    font-size: 1.35rem;
-    font-weight: 700;
-    color: var(--IMS-text);
-    letter-spacing: -0.01em;
+.master-page .master-title {
+    margin: 0 !important;
+    font-size: 22px !important;
+    font-weight: 700 !important;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+    color: var(--text) !important;
 }
 
-/* ----------------------------------------------------------------------------
-   Master Cards
-   ---------------------------------------------------------------------------- */
-
-.master-page .master-card,
-.master-overview-card {
-    background-color: var(--IMS-surface) !important;
-    border: 1px solid var(--IMS-border) !important;
-    border-radius: var(--IMS-radius, 12px);
-    box-shadow: var(--IMS-card-shadow);
-    color: var(--IMS-text) !important;
-    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.25s ease;
-}
-
-.master-overview-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--IMS-card-shadow-hover);
-    border-color: var(--IMS-primary) !important;
-}
-
-.master-page .master-card h5,
-.master-page .master-card h6 {
-    color: var(--IMS-text);
-    font-weight: 600;
-}
-
-.master-icon-wrapper {
-    background-color: var(--IMS-surface-hover) !important;
-    color: var(--IMS-primary) !important;
-    border: 1px solid var(--IMS-border);
+.master-page .master-subtitle {
+    margin: 4px 0 0 0 !important;
+    font-size: 13.5px !important;
+    font-weight: 400;
+    line-height: 1.45;
+    color: var(--muted) !important;
 }
 
 /* ----------------------------------------------------------------------------
-   Add / Primary Action Button
+   Buttons (No Bootstrap colors)
    ---------------------------------------------------------------------------- */
 
-.btn-master-add {
+.master-btn-primary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 7px;
+    padding: 9px 16px;
+    min-height: 38px;
+    border: 1px solid var(--brand);
+    border-radius: 8px;
+    background-color: var(--brand);
+    color: var(--on-brand);
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.master-btn-primary:hover {
+    background-color: var(--brand-hover);
+    border-color: var(--brand-hover);
+    color: var(--on-brand);
+}
+
+.master-btn-primary:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+}
+
+.master-btn-primary:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.master-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     padding: 8px 16px;
     min-height: 38px;
-    border: 1px solid var(--IMS-primary);
-    border-radius: var(--IMS-radius-sm, 8px);
-    background-color: var(--IMS-primary);
-    color: #ffffff;
-    font-size: 14px;
-    font-weight: 600;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
-    transition: all 0.15s ease;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background-color: var(--card);
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-[data-theme="dark"] .btn-master-add {
-    color: #19181a !important;
-    font-weight: 700;
+.master-btn-secondary:hover {
+    background-color: var(--hover);
+    color: var(--text);
 }
 
-.btn-master-add:hover,
-.btn-master-add:focus {
-    background-color: var(--IMS-primary-hover);
-    border-color: var(--IMS-primary-hover);
+.master-btn-secondary:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
 }
 
 /* ----------------------------------------------------------------------------
-   Master Grid & Table
+   Main Card Container
    ---------------------------------------------------------------------------- */
 
-.master-page .master-card:has(#masterGrid) {
-    padding: 0;
+.master-page .master-card {
+    background-color: var(--card) !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(27, 34, 48, 0.04);
     overflow: hidden;
+    min-width: 0;
+    max-width: 100%;
+    color: var(--text) !important;
 }
 
-.master-table {
-    margin: 0 !important;
-    border: 0 !important;
-    color: var(--IMS-text) !important;
+/* ----------------------------------------------------------------------------
+   Top Toolbar (Search, Status Filter, Rows Select)
+   ---------------------------------------------------------------------------- */
+
+.master-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px 20px;
+    background-color: var(--card);
+}
+
+.master-toolbar-left {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.master-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Search Input */
+.master-search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.master-search-icon {
+    position: absolute;
+    left: 11px;
+    width: 15px;
+    height: 15px;
+    color: var(--muted);
+    pointer-events: none;
+}
+
+.master-search-input {
+    width: 260px;
+    height: 36px;
+    padding: 6px 32px 6px 34px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background-color: var(--card);
+    color: var(--text);
     font-size: 13.5px;
-    background-color: var(--IMS-surface);
+    line-height: 1.4;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.master-table thead th {
-    background-color: var(--IMS-table-header-bg) !important;
-    color: var(--IMS-table-header-text) !important;
+.master-search-box.has-value .ims-search-clear {
+    display: inline-flex;
+}
+
+.master-search-input::placeholder {
+    color: var(--muted);
+}
+
+.master-search-input:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* Segmented Status Filter */
+.master-filter-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    background-color: var(--head);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+
+.master-filter-btn {
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 5px 12px;
+    border-radius: 6px;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.master-filter-btn:hover {
+    color: var(--text);
+}
+
+.master-filter-btn.is-active {
+    background-color: var(--card);
+    color: var(--text);
+    font-weight: 600;
+    border-color: var(--line);
+    box-shadow: 0 1px 2px rgba(27, 34, 48, 0.05);
+}
+
+.master-filter-btn:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 1px;
+}
+
+/* Rows Per Page Select */
+.master-rows-label {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 0;
+    font-weight: 500;
+}
+
+.master-rows-select {
+    height: 36px;
+    padding: 5px 28px 5px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background-color: var(--card);
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.master-rows-select:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* ----------------------------------------------------------------------------
+   Table & DataTables Overrides
+   ---------------------------------------------------------------------------- */
+
+.master-table-scroll {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: #cfd5df transparent;
+}
+
+.master-table-scroll::-webkit-scrollbar {
+    height: 6px;
+}
+
+.master-table-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.master-table-scroll::-webkit-scrollbar-thumb {
+    background-color: #cfd5df;
+    border-radius: 999px;
+}
+
+.master-table-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: #9aa3b2;
+}
+
+.master-page .dataTables_wrapper,
+.master-page .dt-container {
+    padding: 0;
+    margin: 0;
+    color: var(--muted);
+}
+
+/* Hide DataTables built-in top/bottom rows since we render clean toolbar & footer */
+.master-page .dt-container > .dt-layout-row:not(.dt-layout-table),
+.master-page .dataTables_wrapper > .dataTables_length,
+.master-page .dataTables_wrapper > .dataTables_filter,
+.master-page .dataTables_wrapper > .dataTables_info,
+.master-page .dataTables_wrapper > .dataTables_paginate {
+    display: none !important;
+}
+
+.master-page .dt-layout-row.dt-layout-table,
+.master-page .dt-layout-cell.dt-layout-full {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.master-page table.master-table {
+    width: 100% !important;
+    margin: 0 !important;
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+    border: 0 !important;
+    background-color: var(--card) !important;
+    color: var(--text) !important;
+}
+
+.master-page table.master-table thead th {
+    background-color: var(--head) !important;
+    color: var(--muted) !important;
+    border-top: 1px solid var(--line) !important;
+    border-bottom: 1px solid var(--line) !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    padding: 11px 16px !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap;
+    vertical-align: middle;
+    text-align: left;
+}
+
+.master-page table.master-table thead th.master-col-actions {
+    text-align: right !important;
+    padding-right: 20px !important;
+}
+
+.master-page table.master-table thead th:first-child,
+.master-page table.master-table tbody td:first-child {
+    padding-left: 20px !important;
+}
+
+.master-page table.master-table thead th:last-child,
+.master-page table.master-table tbody td:last-child {
+    padding-right: 20px !important;
+}
+
+/* DataTables 2 Sort Arrows */
+.master-page table.master-table thead th.dt-orderable-asc,
+.master-page table.master-table thead th.dt-orderable-desc {
+    cursor: pointer;
+    user-select: none;
+}
+
+.master-page table.master-table thead th .dt-column-order {
+    right: auto !important;
+    margin-left: 6px;
+    position: relative !important;
+    display: inline-block;
+    width: 12px;
+    height: 14px;
+    vertical-align: middle;
+}
+
+.master-page table.master-table thead th .dt-column-order::before,
+.master-page table.master-table thead th .dt-column-order::after {
+    font-size: 8px !important;
+    line-height: 1 !important;
+    opacity: 0.35 !important;
+    color: var(--muted) !important;
+}
+
+.master-page table.master-table thead th.dt-ordering-asc .dt-column-order::before,
+.master-page table.master-table thead th.dt-ordering-desc .dt-column-order::after {
+    opacity: 1 !important;
+    color: var(--text) !important;
+}
+
+.master-page table.master-table tbody td {
+    padding: 14px 16px !important;
     border-top: 0 !important;
-    border-bottom: 1px solid var(--IMS-table-border) !important;
-    padding: 12px 14px;
-    height: 44px;
-    font-size: 12.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-bottom: 1px solid var(--line) !important;
+    background-color: var(--card) !important;
+    color: var(--text) !important;
+    font-size: 13.5px !important;
+    font-weight: 400;
     white-space: nowrap;
     vertical-align: middle;
 }
 
-.master-table tbody td {
-    padding: 11px 14px;
-    height: 44px;
-    border-color: var(--IMS-table-border) !important;
-    vertical-align: middle;
-    color: var(--IMS-text) !important;
-    background-color: var(--IMS-surface);
+.master-page table.master-table tbody td:last-child {
+    border-bottom: 1px solid var(--line) !important;
 }
 
-.master-table tbody tr {
-    transition: background-color 0.12s ease;
+.master-page table.master-table tbody tr:last-child td {
+    border-bottom: 0 !important;
 }
 
-.master-table tbody tr:hover td {
-    background-color: var(--IMS-table-row-hover) !important;
+.master-page table.master-table tbody tr:hover td {
+    background-color: var(--hover) !important;
+}
+
+.master-page table.master-table tbody td.master-col-primary {
+    font-weight: 400;
+    color: var(--text) !important;
+}
+
+.master-page table.master-table tbody td.master-col-muted {
+    color: var(--muted) !important;
+    font-weight: 400;
+}
+
+.master-ellipsis-text {
+    display: block;
+    max-width: 190px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.master-page table.master-table tbody td.master-col-actions {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.master-page table.master-table tbody td.dt-empty {
+    text-align: center !important;
+    color: var(--muted) !important;
+    padding: 36px 20px !important;
+    font-size: 13.5px !important;
 }
 
 /* ----------------------------------------------------------------------------
-   Status Badges
+   Badges & Status Pills
    ---------------------------------------------------------------------------- */
 
-.badge-active,
-.badge-inactive {
+.master-badge-soft {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 68px;
-    padding: 4px 10px;
+    padding: 3px 10px;
     border-radius: 999px;
-    font-size: 11.5px;
-    font-weight: 700;
-    line-height: 1.2;
+    background-color: var(--brand-soft);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
 }
 
-.badge-active {
-    background-color: var(--IMS-success-soft, rgba(16, 185, 129, 0.15)) !important;
-    color: var(--IMS-success, #10b981) !important;
-    border: 1px solid var(--IMS-success, #10b981);
+.master-muted-dash {
+    color: var(--muted);
 }
 
-.badge-inactive {
-    background-color: var(--IMS-danger-soft, rgba(239, 68, 68, 0.15)) !important;
-    color: var(--IMS-danger, #ef4444) !important;
-    border: 1px solid var(--IMS-danger, #ef4444);
+.master-status-toggle {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 999px;
+    transition: opacity 0.15s ease;
+}
+
+.master-status-toggle:hover {
+    opacity: 0.85;
+}
+
+.master-status-toggle:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+}
+
+.master-pill-active,
+.master-pill-inactive {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.master-pill-active {
+    background-color: var(--ok-bg);
+    color: var(--ok);
+}
+
+.master-pill-inactive {
+    background-color: var(--off-bg);
+    color: var(--off);
 }
 
 /* ----------------------------------------------------------------------------
-   Row Action Buttons
+   Row Action Icons
    ---------------------------------------------------------------------------- */
 
-.action-btn {
+.master-actions-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.master-icon-btn {
     width: 32px;
     height: 32px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     padding: 0;
-    margin-right: 4px;
-    border-radius: 6px;
-    border: 1px solid var(--IMS-border);
-    background-color: var(--IMS-surface);
-    color: var(--IMS-text-muted);
-    font-size: 12.5px;
-    transition: all 0.15s ease;
+    border: 0;
+    border-radius: 7px;
+    background-color: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.action-btn:last-child {
-    margin-right: 0;
+.master-icon-btn svg {
+    width: 15px;
+    height: 15px;
+    display: block;
 }
 
-.action-btn:hover {
-    background-color: var(--IMS-surface-hover);
-    border-color: var(--IMS-primary);
-    color: var(--IMS-primary);
+.master-icon-btn:hover {
+    background-color: var(--brand-soft);
+    color: var(--text);
 }
 
-.action-btn.btn-delete:hover {
-    background-color: var(--IMS-danger-soft);
-    border-color: var(--IMS-danger);
-    color: var(--IMS-danger);
+.master-icon-btn.btn-delete:hover {
+    background-color: var(--brand-soft);
+    color: var(--danger);
+}
+
+.master-icon-btn:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 1px;
 }
 
 /* ----------------------------------------------------------------------------
-   DataTables Controls
+   Footer & Pagination (Matches Screenshot)
    ---------------------------------------------------------------------------- */
 
-.master-page .dataTables_wrapper {
-    padding: 14px 16px 12px;
-    color: var(--IMS-text-muted);
+.master-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 20px;
+    background-color: var(--card);
+    border-top: 1px solid var(--line);
 }
 
-.master-page .dataTables_wrapper .dataTables_filter {
-    margin-bottom: 12px;
-}
-
-.master-page .dataTables_wrapper .dataTables_filter input {
-    width: 220px;
-    margin-left: 0 !important;
-    padding: 6px 12px;
-    border: 1px solid var(--IMS-input-border);
-    border-radius: var(--IMS-radius-sm, 8px);
-    background-color: var(--IMS-input-bg);
-    color: var(--IMS-input-text);
+.master-footer-info {
     font-size: 13px;
-    outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    color: var(--muted);
+    font-weight: 400;
 }
 
-.master-page .dataTables_wrapper .dataTables_filter input:focus {
-    border-color: var(--IMS-input-focus-border);
-    box-shadow: 0 0 0 3px var(--IMS-input-focus-ring);
+.master-pager {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
-.master-page .dataTables_wrapper .dataTables_length select {
-    border: 1px solid var(--IMS-input-border);
-    border-radius: var(--IMS-radius-sm, 8px);
-    padding: 5px 28px 5px 8px;
-    color: var(--IMS-input-text);
-    background-color: var(--IMS-input-bg);
-    outline: none;
-}
-
-.master-page .dataTables_wrapper .dataTables_info {
-    color: var(--IMS-text-muted);
-    font-size: 12.5px;
-    padding-top: 14px;
-}
-
-.master-page .dataTables_wrapper .dataTables_paginate {
-    padding-top: 10px;
-}
-
-.master-page .dataTables_wrapper .dataTables_paginate .paginate_button {
+.master-page-btn {
     min-width: 32px;
     height: 32px;
-    padding: 5px 10px !important;
-    margin-left: 3px !important;
-    border: 1px solid transparent !important;
-    border-radius: 6px !important;
-    color: var(--IMS-text-muted) !important;
-    background: transparent !important;
+    padding: 0 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background-color: var(--card);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.master-page .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-    border-color: var(--IMS-border) !important;
-    background-color: var(--IMS-surface-hover) !important;
-    color: var(--IMS-text) !important;
+.master-page-btn.is-nav {
+    color: var(--muted);
 }
 
-.master-page .dataTables_wrapper .dataTables_paginate .paginate_button.current,
-.master-page .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
-    border-color: var(--IMS-primary) !important;
-    background: var(--IMS-primary) !important;
-    color: #ffffff !important;
+.master-page-btn:hover:not(:disabled):not(.is-active) {
+    background-color: var(--hover);
 }
 
-[data-theme="dark"] .master-page .dataTables_wrapper .dataTables_paginate .paginate_button.current {
-    color: #19181a !important;
-    font-weight: 700;
+.master-page-btn.is-active {
+    background-color: var(--brand);
+    border-color: var(--brand);
+    color: var(--on-brand);
+    font-weight: 600;
 }
 
-.master-page .dataTables_wrapper .dataTables_paginate .paginate_button.disabled {
-    color: var(--IMS-text-faint) !important;
-    opacity: 0.5;
+.master-page-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.master-page-btn:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 1px;
+}
+
+.master-page-ellipsis {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 32px;
+    color: var(--muted);
+    font-size: 13px;
+    user-select: none;
 }
 
 /* ----------------------------------------------------------------------------
-   Modal Controls
+   Create / Edit Modal
    ---------------------------------------------------------------------------- */
 
 #masterFormModal .modal-content {
-    border: 1px solid var(--IMS-border);
-    background-color: var(--IMS-surface);
-    color: var(--IMS-text);
-    border-radius: var(--IMS-radius, 12px);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    border: 1px solid var(--line) !important;
+    background-color: var(--card) !important;
+    color: var(--text) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 18px 40px rgba(27, 34, 48, 0.16) !important;
     overflow: visible !important;
 }
 
 #masterFormModal .modal-header {
-    padding: 16px 20px;
-    background-color: var(--IMS-surface);
-    border-bottom: 1px solid var(--IMS-border);
-    border-top-left-radius: var(--IMS-radius, 12px);
-    border-top-right-radius: var(--IMS-radius, 12px);
+    padding: 16px 22px;
+    background-color: var(--card) !important;
+    border-bottom: 1px solid var(--line) !important;
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
 }
 
 #masterFormModal .modal-title {
-    color: var(--IMS-text);
-    font-size: 1.1rem;
+    color: var(--text) !important;
+    font-size: 16.5px;
     font-weight: 700;
+    margin: 0;
+}
+
+#masterFormModal .master-modal-close {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+#masterFormModal .master-modal-close:hover {
+    background-color: var(--hover);
+    color: var(--text);
+}
+
+#masterFormModal .master-modal-close:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 1px;
 }
 
 #masterFormModal .modal-body {
     padding: 20px 22px;
-    background-color: var(--IMS-surface);
-    color: var(--IMS-text);
+    background-color: var(--card) !important;
+    color: var(--text) !important;
     overflow: visible !important;
 }
 
 #masterFormModal .modal-footer {
-    padding: 14px 20px;
-    background-color: var(--IMS-surface-hover);
-    border-top: 1px solid var(--IMS-border);
-    border-bottom-left-radius: var(--IMS-radius, 12px);
-    border-bottom-right-radius: var(--IMS-radius, 12px);
+    padding: 14px 22px;
+    background-color: var(--head) !important;
+    border-top: 1px solid var(--line) !important;
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+    gap: 8px;
 }
 
 #masterFormModal .form-label {
     margin-bottom: 6px;
-    color: var(--IMS-text);
-    font-size: 13px;
-    font-weight: 600;
+    color: var(--text) !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+}
+
+#masterFormModal .master-required {
+    color: var(--danger);
+    margin-left: 2px;
 }
 
 #masterFormModal .form-control,
 #masterFormModal .form-select {
     min-height: 38px;
-    border: 1px solid var(--IMS-input-border);
-    border-radius: var(--IMS-radius-sm, 8px);
-    color: var(--IMS-input-text);
-    background-color: var(--IMS-input-bg);
-    font-size: 13.5px;
-    box-shadow: none;
+    border: 1px solid var(--line) !important;
+    border-radius: 8px !important;
+    color: var(--text) !important;
+    background-color: var(--card) !important;
+    font-size: 13.5px !important;
+    padding: 7px 12px !important;
+    box-shadow: none !important;
 }
 
 #masterFormModal .form-control:focus,
 #masterFormModal .form-select:focus {
-    border-color: var(--IMS-input-focus-border);
-    box-shadow: 0 0 0 3px var(--IMS-input-focus-ring);
+    border-color: var(--brand) !important;
+    box-shadow: 0 0 0 3px var(--focus-ring) !important;
+    outline: none !important;
 }
 
 #masterFormModal .form-control::placeholder {
-    color: var(--IMS-input-placeholder);
+    color: var(--muted) !important;
+}
+
+#masterFormModal .form-control.is-invalid,
+#masterFormModal .form-select.is-invalid {
+    border-color: var(--danger) !important;
+}
+
+#masterFormModal .field-error {
+    color: var(--danger);
+    font-size: 12px;
+    margin-top: 4px;
+    min-height: 0;
+}
+
+/* Toggle switch inside modal */
+#masterFormModal .form-check-input {
+    width: 28px !important;
+    height: 16px !important;
+    cursor: pointer;
 }
 
 #masterFormModal .form-check-input:checked {
-    background-color: var(--IMS-primary);
-    border-color: var(--IMS-primary);
+    background-color: var(--brand) !important;
+    border-color: var(--brand) !important;
+}
+
+#masterFormModal .form-check-input:focus {
+    box-shadow: 0 0 0 3px var(--focus-ring) !important;
+    border-color: var(--brand) !important;
+}
+
+/* Datepicker inside modal */
+#masterFormModal .ims-dp-display {
+    border-color: var(--line) !important;
+    background-color: var(--card) !important;
+    color: var(--text) !important;
+    border-radius: 8px !important;
+    font-size: 13.5px !important;
+}
+
+#masterFormModal .ims-dp-display:focus,
+#masterFormModal .ims-datepicker-wrapper:focus-within .ims-dp-display {
+    border-color: var(--brand) !important;
+    box-shadow: 0 0 0 3px var(--focus-ring) !important;
+}
+
+#masterFormModal .ims-dp-icon:hover {
+    background-color: var(--brand-soft);
+    color: var(--brand);
+}
+
+#masterFormModal .ims-dp-has-error .ims-dp-display {
+    border-color: var(--danger) !important;
+}
+
+#masterFormModal .ims-dp-error {
+    color: var(--danger);
+}
+
+/* Select2 inside modal */
+#masterFormModal .select2-container--bootstrap-5 .select2-selection {
+    min-height: 38px;
+    border: 1px solid var(--line) !important;
+    border-radius: 8px !important;
+    background-color: var(--card) !important;
+    color: var(--text) !important;
+    font-size: 13.5px;
+}
+
+#masterFormModal .select2-container--bootstrap-5.select2-container--focus .select2-selection,
+#masterFormModal .select2-container--bootstrap-5.select2-container--open .select2-selection {
+    border-color: var(--brand) !important;
+    box-shadow: 0 0 0 3px var(--focus-ring) !important;
+}
+
+#masterFormModal .select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
+    color: var(--text) !important;
+}
+
+.select2-container--bootstrap-5 .select2-results__option--highlighted,
+.select2-container--bootstrap-5 .select2-results__option--selected {
+    background-color: var(--brand) !important;
+    color: var(--on-brand) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   Master Menu Overview (/Master)
+   ---------------------------------------------------------------------------- */
+
+.master-count-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background-color: var(--brand-soft);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.master-menu-group {
+    margin-bottom: 28px;
+}
+
+.master-menu-group:last-child {
+    margin-bottom: 0;
+}
+
+.master-group-header {
+    margin-bottom: 12px;
+}
+
+.master-group-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.master-group-desc {
+    margin: 2px 0 0 0;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.master-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+}
+
+.master-menu-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px 16px;
+    background-color: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    text-decoration: none;
+    color: var(--text);
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.master-menu-card:hover {
+    background-color: var(--hover);
+    border-color: var(--brand);
+    color: var(--text);
+}
+
+.master-menu-card:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+}
+
+.master-menu-card-body {
+    min-width: 0;
+}
+
+.master-menu-card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.master-menu-card-meta {
+    margin-top: 2px;
+    font-size: 12.5px;
+    color: var(--muted);
+}
+
+.master-menu-arrow {
+    color: var(--muted);
+    flex-shrink: 0;
+    transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.master-menu-card:hover .master-menu-arrow {
+    color: var(--brand);
+    transform: translateX(2px);
 }
 
 /* ----------------------------------------------------------------------------
@@ -374,30 +952,48 @@
 
 @media (max-width: 767.98px) {
     .master-page {
-        padding: 15px;
+        padding: 18px 16px 24px;
     }
 
-    .master-header {
-        flex-direction: column;
+    .master-page .master-header {
         align-items: flex-start;
-        gap: 12px;
     }
 
-    .master-header h2 {
-        font-size: 19px;
-    }
-
-    .btn-master-add {
+    .master-btn-primary {
         width: 100%;
-        justify-content: center;
     }
 
-    .master-page .dataTables_wrapper {
-        padding: 10px;
-        overflow-x: auto;
+    .master-toolbar {
+        padding: 14px 16px;
+        flex-direction: column;
+        align-items: stretch;
     }
 
-    .master-table {
-        min-width: 700px;
+    .master-toolbar-left {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .master-search-input {
+        width: 100%;
+    }
+
+    .master-toolbar-right {
+        justify-content: flex-end;
+    }
+
+    .master-page table.master-table {
+        min-width: 640px;
+    }
+
+    .master-footer {
+        padding: 12px 16px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .master-page {
+        margin: -1rem;
+        padding: 16px;
     }
 }

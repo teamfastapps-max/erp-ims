@@ -26,7 +26,7 @@
     </div>
     <div class="col-md-4">
         <label for="AS_AttendanceDate" class="form-label">Date <span class="text-danger">*</span></label>
-        @Html.TextBoxFor(m => m.AS_AttendanceDate, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", placeholder = "DD/MM/YYYY", @id = "AS_AttendanceDate" })
+        @Html.TextBoxFor(m => m.AS_AttendanceDate, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", @id = "AS_AttendanceDate" })
         <div class="text-danger small field-error" data-for="AS_AttendanceDate"></div>
     </div>
     <div class="col-md-3">
@@ -39,13 +39,11 @@
     </div>
     <div class="col-md-6">
         <label for="AS_Remarks" class="form-label">Remarks</label>
-        @Html.TextAreaFor(m => m.AS_Remarks, new { @class = "form-control", rows = "2", placeholder = "Session remarks" })
+        @Html.TextAreaFor(m => m.AS_Remarks, new { @class = "form-control", rows = "2" })
     </div>
 </div>
 
-<div class="d-flex justify-content-end gap-2 mt-4">
-    <a asp-controller="Attendance" asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
-    <button type="submit" class="btn btn-primary">
-        <i class="fa-solid fa-check me-1"></i> Save Session
-    </button>
+<div class="ims-form-actions">
+    <a asp-controller="Attendance" asp-action="Index" class="ims-btn">Cancel</a>
+    <button type="submit" class="ims-btn ims-btn-primary">Save Session</button>
 </div>

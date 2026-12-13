@@ -263,7 +263,7 @@ namespace IMS.Web.Controllers
         }
 
         // =========================================================================
-        // Official Printable Money Receipt (মানি রসিদ)
+        // Official Printable Money Receipt
         // =========================================================================
 
         [HttpGet]
@@ -280,7 +280,7 @@ namespace IMS.Web.Controllers
         }
 
         // =========================================================================
-        // Student Fee Passbook / Ledger (খতিয়ান)
+        // Student Fee Passbook / Ledger
         // =========================================================================
 
         [HttpGet]

@@ -31,48 +31,44 @@
     </div>
 
     <div class="col-md-3">
-        <label for="CS_Stream" class="form-label fw-semibold">Stream / Group</label>
-        @Html.TextBoxFor(m => m.CS_Stream, new { @class = "form-control", id = "CS_Stream", placeholder = "e.g. Science / Arts / Common" })
+        <label for="CS_Stream" class="form-label">Stream / Group</label>
+        @Html.TextBoxFor(m => m.CS_Stream, new { @class = "form-control", id = "CS_Stream" })
         <div class="text-danger small mt-1 field-error" data-for="CS_Stream"></div>
     </div>
 
     <div class="col-md-2">
-        <label for="CS_SequenceNo" class="form-label fw-semibold">Sequence <span class="text-danger">*</span></label>
+        <label for="CS_SequenceNo" class="form-label">Sequence <span class="text-danger">*</span></label>
         @Html.TextBoxFor(m => m.CS_SequenceNo, new { @class = "form-control", id = "CS_SequenceNo", type = "number", min = "1" })
         <div class="text-danger small mt-1 field-error" data-for="CS_SequenceNo"></div>
     </div>
 
     <div class="col-md-2">
-        <label for="CS_WeeklyPeriods" class="form-label fw-semibold">Periods / Week</label>
-        @Html.TextBoxFor(m => m.CS_WeeklyPeriods, new { @class = "form-control", id = "CS_WeeklyPeriods", type = "number", min = "1", max = "50", placeholder = "e.g. 5" })
+        <label for="CS_WeeklyPeriods" class="form-label">Periods / Week</label>
+        @Html.TextBoxFor(m => m.CS_WeeklyPeriods, new { @class = "form-control", id = "CS_WeeklyPeriods", type = "number", min = "1", max = "50" })
         <div class="text-danger small mt-1 field-error" data-for="CS_WeeklyPeriods"></div>
     </div>
 
     <div class="col-md-2 d-flex align-items-end pb-1">
         <div class="form-check form-switch">
-            @Html.CheckBoxFor(m => m.CS_IsMandatory, new { @class = "form-check-input", id = "CS_IsMandatory" })
-            <label for="CS_IsMandatory" class="form-check-label fw-semibold">Compulsory</label>
+            @Html.CheckBoxFor(m => m.CS_IsMandatory, new { @class = "form-check-input", id = "CS_IsMandatory", role = "switch" })
+            <label for="CS_IsMandatory" class="form-check-label">Compulsory</label>
         </div>
     </div>
 
     <div class="col-md-6">
-        <label for="CS_MaxMarks" class="form-label fw-semibold">Maximum Marks</label>
-        @Html.TextBoxFor(m => m.CS_MaxMarks, new { @class = "form-control", id = "CS_MaxMarks", type = "number", step = "0.5", min = "0", placeholder = "e.g. 100" })
+        <label for="CS_MaxMarks" class="form-label">Maximum Marks</label>
+        @Html.TextBoxFor(m => m.CS_MaxMarks, new { @class = "form-control", id = "CS_MaxMarks", type = "number", step = "0.5", min = "0" })
         <div class="text-danger small mt-1 field-error" data-for="CS_MaxMarks"></div>
     </div>
 
     <div class="col-md-6">
-        <label for="CS_PassMarks" class="form-label fw-semibold">Passing Marks</label>
-        @Html.TextBoxFor(m => m.CS_PassMarks, new { @class = "form-control", id = "CS_PassMarks", type = "number", step = "0.5", min = "0", placeholder = "e.g. 33" })
+        <label for="CS_PassMarks" class="form-label">Passing Marks</label>
+        @Html.TextBoxFor(m => m.CS_PassMarks, new { @class = "form-control", id = "CS_PassMarks", type = "number", step = "0.5", min = "0" })
         <div class="text-danger small mt-1 field-error" data-for="CS_PassMarks"></div>
     </div>
 </div>
 
-<div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
-    <a asp-controller="CourseSubject" asp-action="Index" class="btn btn-outline-secondary">
-        <i class="fa-solid fa-xmark me-1"></i> Cancel
-    </a>
-    <button type="submit" class="btn btn-primary px-4" id="btnSaveCourseSubject">
-        <i class="fa-solid fa-check me-1"></i> Save Subject Mapping
-    </button>
+<div class="ims-form-actions">
+    <a asp-controller="CourseSubject" asp-action="Index" class="ims-btn">Cancel</a>
+    <button type="submit" class="ims-btn ims-btn-primary" id="btnSaveCourseSubject">Save Subject Mapping</button>
 </div>

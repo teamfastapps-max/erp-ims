@@ -102,16 +102,6 @@
     </div>
 </div>
 
-<!-- Toast -->
-<div class="position-fixed bottom-0 end-0 p-3" style="z-index:1100;">
-    <div id="eligToast" class="toast align-items-center border-0" role="alert">
-        <div class="d-flex">
-            <div class="toast-body" id="eligToastMsg"></div>
-            <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast"></button>
-        </div>
-    </div>
-</div>
-
 @section Scripts {
     <script>
         $(function () {
@@ -154,26 +144,36 @@
 
             // Generate roll numbers
             $('#btnGenerateRolls').on('click', function () {
-                if (!confirm('Generate roll numbers for all eligible students?')) return;
-                $.ajax({
-                    url: '/Exam/GenerateRollNumbers?id=@Model.ExamId',
-                    type: 'POST',
-                    headers: { 'RequestVerificationToken': token },
-                    success: function (res) {
-                        showToast(res.message || 'Roll numbers generated.', 'success');
-                        setTimeout(() => location.reload(), 1200);
-                    },
-                    error: function (xhr) {
-                        showToast(xhr.responseJSON?.message || 'Failed to generate roll numbers.', 'danger');
+                IMSAlert.confirm('Generate roll numbers for all eligible students?', {
+                    title: 'Generate roll numbers?',
+                    confirmText: 'Generate',
+                    type: 'warning',
+                    onConfirm: function (done) {
+                        $.ajax({
+                            url: '/Exam/GenerateRollNumbers?id=@Model.ExamId',
+                            type: 'POST',
+                            headers: { 'RequestVerificationToken': token },
+                            success: function (res) {
+                                showToast(res.message || 'Roll numbers generated.', 'success');
+                                setTimeout(() => location.reload(), 1200);
+                            },
+                            error: function (xhr) {
+                                showToast(xhr.responseJSON?.message || 'Failed to generate roll numbers.', 'danger');
+                            },
+                            complete: function () {
+                                done();
+                            }
+                        });
                     }
                 });
             });
 
             function showToast(msg, type) {
-                var $t = $('#eligToast');
-                $t.removeClass('text-bg-success text-bg-danger').addClass('text-bg-' + type);
-                $('#eligToastMsg').text(msg);
-                bootstrap.Toast.getOrCreateInstance($t[0]).show();
+                if (type === 'danger' || type === 'error') {
+                    IMSAlert.error(msg);
+                } else {
+                    IMSAlert.success(msg);
+                }
             }
 
             $('#eligibilityTable').DataTable({ pageLength: 25, order: [[0, 'asc']] });

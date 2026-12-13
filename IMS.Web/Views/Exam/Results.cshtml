@@ -202,40 +202,61 @@
             var token = $('input[name="__RequestVerificationToken"]').val();
 
             $('#btnCalculateResults').on('click', function () {
-                if (!confirm('Calculate/recalculate results, grades, and ranks for this exam?')) return;
-                $.ajax({
-                    url: '/Exam/CalculateResults?id=@Model.ExamId',
-                    type: 'POST',
-                    headers: { 'RequestVerificationToken': token },
-                    success: function (res) {
-                        if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 600); }
-                        else toastr.error(res.message);
+                IMSAlert.confirm('Calculate/recalculate results, grades, and ranks for this exam?', {
+                    title: 'Calculate results?',
+                    confirmText: 'Calculate',
+                    type: 'warning',
+                    onConfirm: function (done) {
+                        $.ajax({
+                            url: '/Exam/CalculateResults?id=@Model.ExamId',
+                            type: 'POST',
+                            headers: { 'RequestVerificationToken': token },
+                            success: function (res) {
+                                if (res.success) { IMSAlert.success(res.message); setTimeout(() => location.reload(), 600); }
+                                else IMSAlert.error(res.message);
+                            },
+                            complete: function () { done(); }
+                        });
                     }
                 });
             });
 
             $('#btnPublishResults').on('click', function () {
-                if (!confirm('Publish results? They will immediately appear in Student and Guardian portals.')) return;
-                $.ajax({
-                    url: '/Exam/PublishResults?id=@Model.ExamId',
-                    type: 'POST',
-                    headers: { 'RequestVerificationToken': token },
-                    success: function (res) {
-                        if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 600); }
-                        else toastr.error(res.message);
+                IMSAlert.confirm('Publish results? They will immediately appear in Student and Guardian portals.', {
+                    title: 'Publish results?',
+                    confirmText: 'Publish',
+                    type: 'warning',
+                    onConfirm: function (done) {
+                        $.ajax({
+                            url: '/Exam/PublishResults?id=@Model.ExamId',
+                            type: 'POST',
+                            headers: { 'RequestVerificationToken': token },
+                            success: function (res) {
+                                if (res.success) { IMSAlert.success(res.message); setTimeout(() => location.reload(), 600); }
+                                else IMSAlert.error(res.message);
+                            },
+                            complete: function () { done(); }
+                        });
                     }
                 });
             });
 
             $('#btnUnpublishResults').on('click', function () {
-                if (!confirm('Unpublish results? Students and Guardians will no longer see them until re-published.')) return;
-                $.ajax({
-                    url: '/Exam/UnpublishResults?id=@Model.ExamId',
-                    type: 'POST',
-                    headers: { 'RequestVerificationToken': token },
-                    success: function (res) {
-                        if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 600); }
-                        else toastr.error(res.message);
+                IMSAlert.confirm('Unpublish results? Students and Guardians will no longer see them until re-published.', {
+                    title: 'Unpublish results?',
+                    confirmText: 'Unpublish',
+                    type: 'warning',
+                    onConfirm: function (done) {
+                        $.ajax({
+                            url: '/Exam/UnpublishResults?id=@Model.ExamId',
+                            type: 'POST',
+                            headers: { 'RequestVerificationToken': token },
+                            success: function (res) {
+                                if (res.success) { IMSAlert.success(res.message); setTimeout(() => location.reload(), 600); }
+                                else IMSAlert.error(res.message);
+                            },
+                            complete: function () { done(); }
+                        });
                     }
                 });
             });
