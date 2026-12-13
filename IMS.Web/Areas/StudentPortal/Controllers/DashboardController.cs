@@ -1,10 +1,5 @@
-using System;
-using System.IO;
-using System.Threading.Tasks;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using IMS.Services.Interfaces;
+using Microsoft.AspNetCore.Mvc;
 
 namespace IMS.Web.Areas.StudentPortal.Controllers
 {
@@ -51,17 +46,7 @@ namespace IMS.Web.Areas.StudentPortal.Controllers
             var studentId = CurrentStudentId;
             if (studentId == Guid.Empty) return View("NoStudentLinked");
 
-            var verifyBase = $"{Request.Scheme}://{Request.Host}/IdCard/Verify";
-            var (enabled, issuedCard, _) = await _idCardService.GetStudentPortalCardAsync(CurrentTenantId, studentId, verifyBase, false);
-            if (!enabled)
-            {
-                ViewBag.PortalIdCardDisabled = true;
-                return View(new IMS.Models.Portal.StudentIdCardViewModel());
-            }
-
             var vm = await _portalService.GetStudentIdCardAsync(studentId, CurrentTenantId);
-            ViewBag.PortalIdCardDisabled = false;
-            ViewBag.IssuedCard = issuedCard;
             return View(vm);
         }
 
