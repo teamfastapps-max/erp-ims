@@ -210,8 +210,12 @@ namespace IMS.Services.Modules.Admission.UseCases
                 var enrolledApp = await _repo.GetByIdAsync(tenantId, app.Id, includeChildren: false) ?? app;
                 await _events.DispatchEnrolledAsync(enrolledApp, result);
 
+                var credNote = !string.IsNullOrWhiteSpace(result.GeneratedPortalPassword)
+                    ? $" Portal Login: {result.PortalUsername} | Temporary Password: {result.GeneratedPortalPassword}"
+                    : $" Portal Login: {result.PortalUsername}";
+
                 return UseCaseResult<EnrollStudentResult>.Ok(
-                    $"Student converted cleanly! Admission No: {result.AdmissionNumber}, Roll #{result.RollNumber}.", result, result.StudentId);
+                    $"Student converted cleanly! Admission No: {result.AdmissionNumber}, Roll #{result.RollNumber}.{credNote}", result, result.StudentId);
             }
             catch (Exception ex)
             {

@@ -1079,10 +1079,15 @@ namespace IMS.Services
                     {
                         await SendStudentEnrollmentCredentialsEmailAsync(
                             app, res.StudentId, enrollmentInfo, model,
-                            breakdown?.NetTotalAmount ?? 0m, paidAmount, res.ReceiptNumber ?? "N/A", tenantId);
+                            breakdown?.NetTotalAmount ?? 0m, paidAmount, res.ReceiptNumber ?? "N/A", tenantId,
+                            res.GeneratedPortalPassword);
                     }
                     catch (Exception ex) { _logger.LogError(ex, "Failed enrollment credentials email for {StudentId}", res.StudentId); }
                 });
+
+                var pwdSnippet = !string.IsNullOrWhiteSpace(res.GeneratedPortalPassword)
+                    ? $" | Portal Temp Password: {res.GeneratedPortalPassword}"
+                    : "";
 
                 return new ServiceResult
                 {
@@ -1090,7 +1095,8 @@ namespace IMS.Services
                     Id = res.StudentId,
                     Message = $"Admission enrolled cleanly! Adm#: {res.AdmissionNumber}, Enr#: {res.EnrollmentNumber}" +
                               (!string.IsNullOrWhiteSpace(res.ReceiptNumber) ? $", Receipt#: {res.ReceiptNumber}" : "") +
-                              (res.AdvanceCredited > 0 ? $" (Advance Wallet Credited: ₹{res.AdvanceCredited:N2})" : ""),
+                              (res.AdvanceCredited > 0 ? $" (Advance Wallet Credited: ₹{res.AdvanceCredited:N2})" : "") +
+                              pwdSnippet,
                     Data = res
                 };
             }
@@ -1888,7 +1894,8 @@ namespace IMS.Services
             decimal totalFeeAmount,
             decimal paidAmount,
             string receiptNumber,
-            Guid tenantId)
+            Guid tenantId,
+            string? generatedPortalPassword = null)
         {
             var student = await _studentDAL.GetByIdAsync(studentId, tenantId);
             if (student == null) return;
@@ -1935,8 +1942,8 @@ namespace IMS.Services
                     <td style='padding:6px 0; font-weight:700; color:#1d4ed8; font-family:monospace; font-size:14px;'>{loginIdentifier}</td>
                 </tr>
                 <tr>
-                    <td style='padding:6px 0; font-weight:600; color:#475569;'>Default Password:</td>
-                    <td style='padding:6px 0;'><span style='font-weight:700; color:#0f172a; font-family:monospace; font-size:14px; background:#dbeafe; padding:2px 8px; border-radius:4px;'>Welcome@123</span></td>
+                    <td style='padding:6px 0; font-weight:600; color:#475569;'>Portal Password:</td>
+                    <td style='padding:6px 0;'><span style='font-weight:700; color:#0f172a; font-family:monospace; font-size:14px; background:#dbeafe; padding:2px 8px; border-radius:4px;'>{(!string.IsNullOrWhiteSpace(generatedPortalPassword) ? System.Net.WebUtility.HtmlEncode(generatedPortalPassword) : "Existing portal password retained (use Forgot Password if needed)")}</span></td>
                 </tr>
                 <tr>
                     <td style='padding:6px 0; font-weight:600; color:#475569;'>Student User ID / Code:</td>

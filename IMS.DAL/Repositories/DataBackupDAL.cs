@@ -234,11 +234,11 @@ namespace IMS.DAL.Repositories
                                CONVERT(VARCHAR(19), s.S_CreatedAt, 120) AS [Registered Date]
                         FROM Students_S s
                         LEFT JOIN Branches_B b ON s.S_BranchId = b.B_Id
-                        LEFT JOIN Batches_BT bt ON s.S_BatchId = bt.BT_Id
+                        LEFT JOIN Enrollments_E e ON (e.E_StudentId = s.S_Id AND e.E_Status = 'Active')
+                        LEFT JOIN Batches_BT bt ON e.E_BatchId = bt.BT_Id
                         LEFT JOIN Courses_C c ON (s.S_ClassId = c.C_Id OR bt.BT_CourseId = c.C_Id)
                         LEFT JOIN Programs_P p ON c.C_ProgramId = p.P_Id
                         LEFT JOIN AcademicYears_AY ay ON bt.BT_AcademicYearId = ay.AY_Id
-                        LEFT JOIN Enrollments_E e ON (e.E_StudentId = s.S_Id AND e.E_Status = 'Active')
                         LEFT JOIN Students_Guardians sg ON (sg.SG_StudentId = s.S_Id AND sg.SG_IsPrimary = 1)
                         LEFT JOIN Guardians_G g ON sg.SG_GuardianId = g.G_Id
                         WHERE s.S_TenantId = @TenantId AND s.S_DeletedAt IS NULL ");
@@ -247,7 +247,7 @@ namespace IMS.DAL.Repositories
                         academicYearCol: "bt.BT_AcademicYearId",
                         branchCol: "s.S_BranchId",
                         courseCol: "c.C_Id",
-                        batchCol: "s.S_BatchId",
+                        batchCol: "e.E_BatchId",
                         dateCol: "s.S_CreatedAt",
                         statusCol: "s.S_Status",
                         searchCols: new[] { "s.S_FirstName", "s.S_LastName", "s.S_StudentCode", "s.S_AdmissionNumber", "s.S_Email", "s.S_Phone" });
@@ -421,17 +421,17 @@ namespace IMS.DAL.Repositories
                         FROM FeeInvoices_FI fi
                         LEFT JOIN Students_S s ON fi.FI_StudentId = s.S_Id
                         LEFT JOIN Branches_B b ON s.S_BranchId = b.B_Id
-                        LEFT JOIN Batches_BT bt ON s.S_BatchId = bt.BT_Id
+                        LEFT JOIN Enrollments_E e ON (e.E_StudentId = s.S_Id AND e.E_Status = 'Active')
+                        LEFT JOIN Batches_BT bt ON e.E_BatchId = bt.BT_Id
                         LEFT JOIN Courses_C c ON (s.S_ClassId = c.C_Id OR bt.BT_CourseId = c.C_Id)
                         LEFT JOIN AcademicYears_AY ay ON bt.BT_AcademicYearId = ay.AY_Id
-                        LEFT JOIN Enrollments_E e ON (e.E_StudentId = s.S_Id AND e.E_Status = 'Active')
                         WHERE fi.FI_TenantId = @TenantId ");
 
                     ApplyStandardFilters(sb, parameters, filter,
                         academicYearCol: "bt.BT_AcademicYearId",
                         branchCol: "s.S_BranchId",
                         courseCol: "c.C_Id",
-                        batchCol: "s.S_BatchId",
+                        batchCol: "e.E_BatchId",
                         dateCol: "fi.FI_CreatedAt",
                         statusCol: "fi.FI_Status",
                         searchCols: new[] { "fi.FI_InvoiceNumber", "s.S_StudentCode", "s.S_FirstName", "s.S_LastName", "fi.FI_Notes" });

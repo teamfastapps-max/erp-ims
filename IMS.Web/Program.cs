@@ -12,7 +12,9 @@ var builder = WebApplication.CreateBuilder(args);
 var redisConnection = builder.Configuration["Redis:Connection"]?? throw new InvalidOperationException("Redis connection string is not configured.");
 var redisOptions = ConfigurationOptions.Parse(redisConnection);
 redisOptions.AbortOnConnectFail = false;
-redisOptions.ConnectTimeout = 10000;
+redisOptions.ConnectTimeout = 3000;
+redisOptions.SyncTimeout = 2000;
+redisOptions.AsyncTimeout = 2000;
 builder.Services.AddSingleton<IConnectionMultiplexer>(ConnectionMultiplexer.Connect(redisOptions));
 
 builder.Services.AddHttpContextAccessor();

@@ -160,11 +160,11 @@
                     data: JSON.stringify({ examId: '@Model.ExamId', rows: rows }),
                     success: function (res) {
                         if (res.success) {
-                            toastr.success(res.message || 'Routine saved.');
+                            IMSAlert.success(res.message || 'Routine saved.');
                         } else {
                             $('#routineErrorText').text(res.message || 'Routine validation failed.');
                             $('#routineErrorBanner').removeClass('d-none');
-                            toastr.error(res.message);
+                            IMSAlert.error(res.message);
                         }
                     },
                     error: function (xhr) {
@@ -176,17 +176,24 @@
             });
 
             $('#btnPublishRoutine').on('click', function () {
-                if (!confirm('Publish exam routine? Exam status will transition to Published.')) return;
-                $.ajax({
-                    url: '/Exam/PublishRoutine/@Model.ExamId',
-                    type: 'POST',
-                    headers: { 'RequestVerificationToken': token },
-                    success: function (res) {
-                        if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 600); }
-                        else {
-                            $('#routineErrorText').text(res.message);
-                            $('#routineErrorBanner').removeClass('d-none');
-                        }
+                IMSAlert.confirm('Publish exam routine? Exam status will transition to Published.', {
+                    title: 'Publish routine?',
+                    confirmText: 'Publish',
+                    type: 'warning',
+                    onConfirm: function (done) {
+                        $.ajax({
+                            url: '/Exam/PublishRoutine/@Model.ExamId',
+                            type: 'POST',
+                            headers: { 'RequestVerificationToken': token },
+                            success: function (res) {
+                                if (res.success) { IMSAlert.success(res.message); setTimeout(() => location.reload(), 600); }
+                                else {
+                                    $('#routineErrorText').text(res.message);
+                                    $('#routineErrorBanner').removeClass('d-none');
+                                }
+                            },
+                            complete: function () { done(); }
+                        });
                     }
                 });
             });

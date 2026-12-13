@@ -3,112 +3,120 @@
     ViewData["Title"] = "Course Subjects";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-    <div>
-        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-book-bookmark text-primary me-2"></i>Course Subjects</h4>
-        <p class="text-muted small mb-0">Configure class-subject curriculum by academic year, subject type (Core / Elective / Optional), weekly periods, and marks.</p>
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">Course subjects</h1>
+        <div class="ims-header-actions">
+            <button type="button" class="ims-btn" data-bs-toggle="modal" data-bs-target="#copyYearModal">Copy year</button>
+            <button type="button" class="ims-btn" data-bs-toggle="modal" data-bs-target="#bulkAssignModal">Bulk assign</button>
+            <a asp-controller="CourseSubject" asp-action="Create" asp-route-courseId="@Model.CourseFilter" asp-route-academicYearId="@Model.AcademicYearFilter" class="ims-btn ims-btn-primary">+ Add subject</a>
+        </div>
     </div>
-    <div class="d-flex gap-2">
-        <button type="button" class="btn btn-outline-secondary shadow-sm" data-bs-toggle="modal" data-bs-target="#copyYearModal">
-            <i class="fa-solid fa-copy me-1"></i> Copy Year
-        </button>
-        <button type="button" class="btn btn-outline-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#bulkAssignModal">
-            <i class="fa-solid fa-layer-group me-1"></i> Bulk Assign
-        </button>
-        <a asp-controller="CourseSubject" asp-action="Create" asp-route-courseId="@Model.CourseFilter" asp-route-academicYearId="@Model.AcademicYearFilter" class="btn btn-primary shadow-sm">
-            <i class="fa-solid fa-plus me-1"></i> Add Subject
-        </a>
-    </div>
-</div>
 
-<div class="card shadow-sm mb-3">
-    <div class="card-body">
-        @using (Html.BeginForm("Index", "CourseSubject", FormMethod.Get, new { @class = "row g-3 align-items-end" }))
+    <div class="ims-card">
+        @using (Html.BeginForm("Index", "CourseSubject", FormMethod.Get, new { id = "courseSubjectFilterForm" }))
         {
-            <div class="col-md-4">
-                <label for="academicYearId" class="form-label">Academic Year</label>
-                <select name="academicYearId" id="academicYearId" class="form-select">
-                    <option value="">All Academic Years</option>
+            <div class="ims-filter-bar">
+                <div class="ims-search">
+                    <span class="ims-search-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                    </span>
+                    <input type="text" id="csSearchInput" placeholder="Search subject, course or stream" autocomplete="off" />
+                    <button type="button" class="ims-search-clear" title="Clear search" aria-label="Clear search">×</button>
+                </div>
+                <select name="academicYearId" id="academicYearId" class="ims-select form-select">
+                    <option value="">All academic years</option>
                     @foreach (var opt in Model.AcademicYearOptions)
                     {
                         <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
                     }
                 </select>
-            </div>
-            <div class="col-md-4">
-                <label for="courseId" class="form-label">Course / Class</label>
-                <select name="courseId" id="courseId" class="form-select" data-selected-value="@(Model.CourseFilter?.ToString())">
-                    <option value="">All Courses</option>
+                <select name="courseId" id="courseId" class="ims-select form-select" data-selected-value="@(Model.CourseFilter?.ToString())">
+                    <option value="">All courses</option>
                     @foreach (var opt in Model.CourseOptions)
                     {
                         <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
                     }
                 </select>
-            </div>
-            <div class="col-md-2 d-grid">
-                <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-search me-1"></i> Filter</button>
-            </div>
-            <div class="col-md-2 d-grid">
-                <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+                <button type="submit" class="ims-btn ims-btn-primary">Filter</button>
+                @if (Model.AcademicYearFilter.HasValue || Model.CourseFilter.HasValue)
+                {
+                    <a asp-action="Index" class="ims-btn ims-btn-ghost">Reset</a>
+                }
             </div>
         }
-    </div>
-</div>
 
-<div class="card shadow-sm">
-    <div class="table-responsive p-3">
-        <table id="dataTable" class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>#</th>
-                    <th>Academic Year</th>
-                    <th>Course / Class</th>
-                    <th>Subject</th>
-                    <th>Type</th>
-                    <th>Stream</th>
-                    <th>Periods/Wk</th>
-                    <th>Seq</th>
-                    <th>Max / Pass</th>
-                    <th class="text-end">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @{
-                    var idx = 0;
-                    foreach (var item in Model.Items)
-                    {
-                        idx++;
-                        var typeBadge = item.CS_SubjectType switch
+        <div class="ims-rows-bar">
+            <label class="ims-rows-label" for="csRowsSelect">
+                Rows
+                <select id="csRowsSelect" class="ims-rows-select">
+                    <option value="15" selected>15</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                </select>
+            </label>
+        </div>
+
+        <div class="ims-table-wrap">
+            <table id="dataTable" class="ims-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Academic year</th>
+                        <th>Course / Class</th>
+                        <th>Subject</th>
+                        <th>Type</th>
+                        <th>Stream</th>
+                        <th>Periods/Wk</th>
+                        <th>Seq</th>
+                        <th>Max / Pass</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{
+                        var idx = 0;
+                        foreach (var item in Model.Items)
                         {
-                            "Elective" => "bg-info text-dark",
-                            "Optional" => "bg-warning text-dark",
-                            _ => "bg-primary"
-                        };
-                        <tr id="cs-row-@item.CS_CourseId-@item.CS_SubjectId">
-                            <td>@idx</td>
-                            <td><span class="badge bg-light text-dark border">@item.AcademicYearName</span></td>
-                            <td>@item.CourseName</td>
-                            <td><strong>@item.SubjectName</strong></td>
-                            <td><span class="badge @typeBadge">@item.CS_SubjectType</span></td>
-                            <td>@(string.IsNullOrWhiteSpace(item.CS_Stream) ? "-" : item.CS_Stream)</td>
-                            <td>@(item.CS_WeeklyPeriods?.ToString() ?? "-")</td>
-                            <td>@item.CS_SequenceNo</td>
-                            <td>@(item.CS_MaxMarks?.ToString("0.##") ?? "-") / @(item.CS_PassMarks?.ToString("0.##") ?? "-")</td>
-                            <td class="text-end">
-                                <a asp-controller="CourseSubject" asp-action="Edit"
-                                   asp-route-courseId="@item.CS_CourseId"
-                                   asp-route-subjectId="@item.CS_SubjectId"
-                                   asp-route-academicYearId="@item.CS_AcademicYearId"
-                                   class="btn btn-sm btn-outline-primary" title="Edit"><i class="fa-solid fa-pen"></i></a>
-                                <button type="button" class="btn btn-sm btn-outline-danger cs-delete-btn"
-                                        data-course-id="@item.CS_CourseId" data-subject-id="@item.CS_SubjectId"
-                                        data-name="@item.SubjectName" title="Remove"><i class="fa-solid fa-trash"></i></button>
-                            </td>
-                        </tr>
+                            idx++;
+                            var typePill = item.CS_SubjectType switch
+                            {
+                                "Elective" => "ims-pill-brand",
+                                "Optional" => "ims-pill-warn",
+                                _ => "ims-pill-neutral"
+                            };
+                            <tr id="cs-row-@item.CS_CourseId-@item.CS_SubjectId">
+                                <td class="ims-cell-sub">@idx</td>
+                                <td>@item.AcademicYearName</td>
+                                <td>@item.CourseName</td>
+                                <td>@item.SubjectName</td>
+                                <td><span class="ims-pill @typePill">@item.CS_SubjectType</span></td>
+                                <td>@(string.IsNullOrWhiteSpace(item.CS_Stream) ? "—" : item.CS_Stream)</td>
+                                <td>@(item.CS_WeeklyPeriods?.ToString() ?? "—")</td>
+                                <td>@item.CS_SequenceNo</td>
+                                <td>@(item.CS_MaxMarks?.ToString("0.##") ?? "—") / @(item.CS_PassMarks?.ToString("0.##") ?? "—")</td>
+                                <td class="text-end">
+                                    <div class="ims-actions">
+                                        <a asp-controller="CourseSubject" asp-action="Edit"
+                                           asp-route-courseId="@item.CS_CourseId"
+                                           asp-route-subjectId="@item.CS_SubjectId"
+                                           asp-route-academicYearId="@item.CS_AcademicYearId"
+                                           class="ims-icon-btn" title="Edit">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                                        </a>
+                                        <button type="button" class="ims-icon-btn danger cs-delete-btn"
+                                                data-course-id="@item.CS_CourseId" data-subject-id="@item.CS_SubjectId"
+                                                data-name="@item.SubjectName" title="Remove">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
                     }
-                }
-            </tbody>
-        </table>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
@@ -117,7 +125,7 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="fa-solid fa-layer-group me-2 text-primary"></i>Bulk Assign Subjects to Course</h5>
+                <h5 class="modal-title">Bulk Assign Subjects</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="bulkAssignForm">
@@ -125,7 +133,7 @@
                 <div class="modal-body">
                     <div class="row g-3 mb-3">
                         <div class="col-md-4">
-                            <label class="form-label fw-semibold">Academic Year</label>
+                            <label class="form-label">Academic Year</label>
                             <select name="academicYearId" class="form-select">
                                 <option value="">Default (All Years)</option>
                                 @foreach (var opt in Model.AcademicYearOptions)
@@ -135,9 +143,9 @@
                             </select>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label fw-semibold">Course / Class <span class="text-danger">*</span></label>
+                            <label class="form-label">Course / Class *</label>
                             <select name="courseId" id="bulkCourseId" class="form-select" required>
-                                <option value="">-- Select Course --</option>
+                                <option value="">Select course</option>
                                 @foreach (var opt in Model.CourseOptions)
                                 {
                                     <option value="@opt.Value" selected="@(Model.CourseFilter?.ToString() == opt.Value)">@opt.Text</option>
@@ -145,7 +153,7 @@
                             </select>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label fw-semibold">Subject Type</label>
+                            <label class="form-label">Subject Type</label>
                             <select name="subjectType" class="form-select">
                                 <option value="Core" selected>Core</option>
                                 <option value="Elective">Elective</option>
@@ -153,7 +161,7 @@
                             </select>
                         </div>
                     </div>
-                    <label class="form-label fw-semibold">Select Subjects <span class="text-danger">*</span></label>
+                    <label class="form-label">Subjects *</label>
                     <div class="border rounded p-2" style="max-height:240px;overflow-y:auto;">
                         <div class="row g-2">
                             @foreach (var sub in Model.SubjectOptions)
@@ -169,8 +177,8 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary" id="btnBulkAssign">Assign Selected Subjects</button>
+                    <button type="button" class="ims-btn" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="ims-btn ims-btn-primary" id="btnBulkAssign">Assign Selected</button>
                 </div>
             </form>
         </div>
@@ -182,16 +190,16 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="fa-solid fa-copy me-2 text-primary"></i>Copy Curriculum From Previous Year</h5>
+                <h5 class="modal-title">Copy Curriculum</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="copyYearForm">
                 @Html.AntiForgeryToken()
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Source Academic Year <span class="text-danger">*</span></label>
+                        <label class="form-label">Source Academic Year *</label>
                         <select name="sourceAcademicYearId" class="form-select" required>
-                            <option value="">-- Select Source Year --</option>
+                            <option value="">Select source year</option>
                             @foreach (var opt in Model.AcademicYearOptions)
                             {
                                 <option value="@opt.Value">@opt.Text</option>
@@ -199,9 +207,9 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Target Academic Year <span class="text-danger">*</span></label>
+                        <label class="form-label">Target Academic Year *</label>
                         <select name="targetAcademicYearId" class="form-select" required>
-                            <option value="">-- Select Target Year --</option>
+                            <option value="">Select target year</option>
                             @foreach (var opt in Model.AcademicYearOptions)
                             {
                                 <option value="@opt.Value">@opt.Text</option>
@@ -209,7 +217,7 @@
                         </select>
                     </div>
                     <div class="mb-0">
-                        <label class="form-label fw-semibold">Course (Optional — blank copies all courses)</label>
+                        <label class="form-label">Course</label>
                         <select name="courseId" class="form-select">
                             <option value="">All Courses</option>
                             @foreach (var opt in Model.CourseOptions)
@@ -220,8 +228,8 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary" id="btnCopyYear">Copy Curriculum</button>
+                    <button type="button" class="ims-btn" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="ims-btn ims-btn-primary" id="btnCopyYear">Copy Curriculum</button>
                 </div>
             </form>
         </div>
@@ -233,7 +241,12 @@
 @section Scripts {
     <script>
         $(function () {
-            $('#dataTable').DataTable({ pageLength: 15, lengthMenu: [10, 15, 25, 50, 100], order: [[2, 'asc'], [7, 'asc']] });
+            IMSManage.initTable('#dataTable', {
+                pageLength: 15,
+                searchInput: '#csSearchInput',
+                rowsSelect: '#csRowsSelect',
+                dtOptions: { order: [[2, 'asc'], [7, 'asc']] }
+            });
 
             $(document).on("click", ".cs-delete-btn", function () {
                 var courseId = $(this).data("course-id");
@@ -249,12 +262,12 @@
                     if (imp.studentCount > 0) parts.push(imp.studentCount + " elective enrollment(s)");
 
                     var promptMsg = parts.length > 0
-                        ? "Warning: '" + name + "' currently has " + parts.join(", ") + " linked! Remove mapping anyway?"
-                        : "Remove subject '" + name + "' from this course? This action cannot be undone.";
+                        ? "'" + name + "' currently has " + parts.join(", ") + " linked. Remove mapping anyway?"
+                        : "Remove subject '" + name + "' from this course?";
 
                     IMSAlert.confirm(promptMsg, {
-                        title: parts.length > 0 ? "Dependency Impact Warning" : "Confirm Delete",
-                        confirmText: "Yes, Remove",
+                        title: parts.length > 0 ? "Dependency Warning" : "Confirm Delete",
+                        confirmText: "Remove",
                         type: "warning",
                         onConfirm: function (done) {
                             $.ajax({

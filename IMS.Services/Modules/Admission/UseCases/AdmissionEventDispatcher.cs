@@ -113,10 +113,14 @@ namespace IMS.Services.Modules.Admission.UseCases
                 "TENANT_ADMIN",
                 app.Email);
 
+            var portalHtml = !string.IsNullOrWhiteSpace(result.GeneratedPortalPassword)
+                ? $"<p><strong>Student Portal Login:</strong> {System.Net.WebUtility.HtmlEncode(result.PortalUsername)}<br/><strong>Temporary Password:</strong> <code>{System.Net.WebUtility.HtmlEncode(result.GeneratedPortalPassword)}</code><br/>Sign in at <a href='/Student/Login'>/Student/Login</a> and change your password after signing in.</p>"
+                : $"<p>Sign in to the Student Portal at <a href='/Student/Login'>/Student/Login</a> using your existing credentials.</p>";
+
             await SafeEmailAsync(
                 app.Email,
                 $"Welcome! Enrollment Confirmed — {result.AdmissionNumber}",
-                $"<p>Dear {app.FullName},</p><p>Your enrollment is confirmed. <strong>Admission No: {result.AdmissionNumber}</strong>, Roll No: {result.RollNumber}.</p>");
+                $"<p>Dear {System.Net.WebUtility.HtmlEncode(app.FullName)},</p><p>Your enrollment is confirmed. <strong>Admission No: {System.Net.WebUtility.HtmlEncode(result.AdmissionNumber)}</strong>, Roll No: {result.RollNumber}.</p>{portalHtml}");
         }
 
         private async Task SafeNotifyAsync(Guid tenantId, string code, string title, string message, string url, string role, string? email)

@@ -3,134 +3,126 @@
     ViewData["Title"] = "Subject Syllabus";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-book-open-reader text-primary me-2"></i>Syllabus</h4>
-        <p class="text-muted small mb-0">Manage academic lesson plans, chapters, and syllabus coverage.</p>
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">Syllabus</h1>
+        <div class="ims-header-actions">
+            <a asp-controller="Syllabus" asp-action="Create" class="ims-btn ims-btn-primary">+ Add unit</a>
+        </div>
     </div>
-    <a asp-controller="Syllabus" asp-action="Create" class="btn btn-primary shadow-sm">
-        <i class="fa-solid fa-plus me-1"></i> Add Unit
-    </a>
-</div>
 
-<div class="card shadow-sm mb-3">
-    <div class="card-body">
-        @using (Html.BeginForm("Index", "Syllabus", FormMethod.Get, new { @class = "row g-3 align-items-end" }))
+    @Html.AntiForgeryToken()
+
+    <div class="ims-card">
+        @using (Html.BeginForm("Index", "Syllabus", FormMethod.Get, new { @class = "ims-toolbar", id = "syllabusFilterForm" }))
         {
-            <div class="col-md-3">
-                @Html.Label("search", "Search", new { @class = "form-label" })
-                @Html.TextBox("search", Model.Search, new { @class = "form-control", placeholder = "Unit title" })
+            <div class="ims-toolbar-left">
+                <div class="ims-search">
+                    <span class="ims-search-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                    </span>
+                    @Html.TextBox("search", Model.Search, new { id = "syllabusSearchInput", placeholder = "Search unit title", data_submit_on_clear = "true", autocomplete = "off" })
+                    <button type="button" class="ims-search-clear" title="Clear search" aria-label="Clear search">×</button>
+                </div>
+                @Html.DropDownList("courseId", Model.CourseOptions, "All courses", new { @class = "ims-select form-select" })
+                @Html.DropDownList("subjectId", Model.SubjectOptions, "All subjects", new { @class = "ims-select form-select" })
+                @Html.DropDownList("status", Model.StatusOptions, "All statuses", new { @class = "ims-select form-select" })
+                <button type="submit" class="ims-btn">Filter</button>
+                @if (!string.IsNullOrWhiteSpace(Model.Search) || Model.CourseFilter.HasValue || Model.SubjectFilter.HasValue || !string.IsNullOrWhiteSpace(Model.StatusFilter))
+                {
+                    <a asp-controller="Syllabus" asp-action="Index" class="ims-btn ims-btn-ghost">Reset</a>
+                }
             </div>
-            <div class="col-md-3">
-                @Html.Label("courseId", "Course", new { @class = "form-label" })
-                @Html.DropDownList("courseId", Model.CourseOptions, "All Courses", new { @class = "form-select" })
-            </div>
-            <div class="col-md-3">
-                @Html.Label("subjectId", "Subject", new { @class = "form-label" })
-                @Html.DropDownList("subjectId", Model.SubjectOptions, "All Subjects", new { @class = "form-select" })
-            </div>
-            <div class="col-md-2">
-                @Html.Label("status", "Status", new { @class = "form-label" })
-                @Html.DropDownList("status", Model.StatusOptions, "All", new { @class = "form-select" })
-            </div>
-            <div class="col-md-1 d-grid">
-                <button type="submit" class="btn btn-outline-primary">Go</button>
+        }
+
+        <div class="ims-table-wrap">
+            <table class="ims-table">
+                <thead>
+                    <tr>
+                        <th>Course</th>
+                        <th>Subject</th>
+                        <th>Unit #</th>
+                        <th>Title</th>
+                        <th>Hours</th>
+                        <th>Completed</th>
+                        <th>Active</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="syllabusTableBody">
+                    @if (!Model.Units.Any())
+                    {
+                        <tr><td colspan="8" class="ims-empty">No syllabus units found.</td></tr>
+                    }
+                    else
+                    {
+                        foreach (var u in Model.Units)
+                        {
+                            <tr id="syllabus-row-@u.SS_Id">
+                                <td>@u.CourseName</td>
+                                <td>@u.SubjectName</td>
+                                <td class="ims-code">@u.UnitNumber</td>
+                                <td>@u.UnitTitle</td>
+                                <td>@(u.TotalHours?.ToString() ?? "—")</td>
+                                <td>
+                                    <div class="form-check form-switch mb-0">
+                                        <input type="checkbox" class="form-check-input toggle-completed-switch" data-id="@u.SS_Id" @(u.IsCompleted ? "checked" : "") />
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="form-check form-switch mb-0">
+                                        <input type="checkbox" class="form-check-input toggle-active-switch" data-id="@u.SS_Id" @(u.IsActive ? "checked" : "") />
+                                    </div>
+                                </td>
+                                <td class="text-end">
+                                    <div class="ims-actions">
+                                        <a asp-controller="Syllabus" asp-action="Edit" asp-route-id="@u.SS_Id" class="ims-icon-btn" title="Edit">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                                        </a>
+                                        <button type="button" class="ims-icon-btn danger confirm-delete-btn" data-id="@u.SS_Id" data-bs-toggle="modal" data-bs-target="#deleteModal-@u.SS_Id" title="Delete">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                        </button>
+                                    </div>
+                                    <div class="modal fade text-start" id="deleteModal-@u.SS_Id" tabindex="-1">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Delete Syllabus Unit</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body">Delete "<strong>@u.UnitTitle</strong>" permanently?</div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="ims-btn" data-bs-dismiss="modal">Cancel</button>
+                                                    <button type="button" class="ims-btn ims-btn-danger do-delete-btn">Delete</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="ims-foot">
+                <span>Page @Model.PageNumber of @Model.TotalPages</span>
+                <div class="ims-pager">
+                    <a class="ims-page-btn @(Model.PageNumber <= 1 ? "disabled" : "")" href="@Url.Action("Index", new { courseId = Model.CourseFilter, subjectId = Model.SubjectFilter, status = Model.StatusFilter, search = Model.Search, page = Math.Max(1, Model.PageNumber - 1) })">‹</a>
+                    @for (int p = 1; p <= Model.TotalPages; p++)
+                    {
+                        <a class="ims-page-btn @(p == Model.PageNumber ? "active" : "")" href="@Url.Action("Index", new { courseId = Model.CourseFilter, subjectId = Model.SubjectFilter, status = Model.StatusFilter, search = Model.Search, page = p })">@p</a>
+                    }
+                    <a class="ims-page-btn @(Model.PageNumber >= Model.TotalPages ? "disabled" : "")" href="@Url.Action("Index", new { courseId = Model.CourseFilter, subjectId = Model.SubjectFilter, status = Model.StatusFilter, search = Model.Search, page = Math.Min(Model.TotalPages, Model.PageNumber + 1) })">›</a>
+                </div>
             </div>
         }
     </div>
 </div>
 
-@Html.AntiForgeryToken()
-
-<div class="card shadow-sm">
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Course</th>
-                    <th>Subject</th>
-                    <th>Unit #</th>
-                    <th>Title</th>
-                    <th>Hours</th>
-                    <th>Completed</th>
-                    <th>Active</th>
-                    <th class="text-end">Actions</th>
-                </tr>
-            </thead>
-            <tbody id="syllabusTableBody">
-                @if (!Model.Units.Any())
-                {
-                    <tr><td colspan="8" class="text-center text-muted py-4">No syllabus units found.</td></tr>
-                }
-                else
-                {
-                    foreach (var u in Model.Units)
-                    {
-                        <tr id="syllabus-row-@u.SS_Id">
-                            <td>@u.CourseName</td>
-                            <td>@u.SubjectName</td>
-                            <td>@u.UnitNumber</td>
-                            <td>@u.UnitTitle</td>
-                            <td>@(u.TotalHours?.ToString() ?? "-")</td>
-                            <td>
-                                <div class="form-check form-switch">
-                                    <input type="checkbox" class="form-check-input toggle-completed-switch"
-                                           data-id="@u.SS_Id" @(u.IsCompleted ? "checked" : "") />
-                                </div>
-                            </td>
-                            <td>
-                                <div class="form-check form-switch">
-                                    <input type="checkbox" class="form-check-input toggle-active-switch"
-                                           data-id="@u.SS_Id" @(u.IsActive ? "checked" : "") />
-                                </div>
-                            </td>
-                            <td class="text-end">
-                                <a asp-controller="Syllabus" asp-action="Edit" asp-route-id="@u.SS_Id"
-                                   class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
-                                <button type="button" class="btn btn-sm btn-outline-danger confirm-delete-btn"
-                                        data-id="@u.SS_Id" data-bs-toggle="modal" data-bs-target="#deleteModal-@u.SS_Id" title="Delete">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-
-                                <div class="modal fade" id="deleteModal-@u.SS_Id" tabindex="-1">
-                                    <div class="modal-dialog">
-                                        <div class="modal-content">
-                                            <div class="modal-header">
-                                                <h5 class="modal-title">Delete Syllabus Unit</h5>
-                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                            </div>
-                                            <div class="modal-body">Delete "<strong>@u.UnitTitle</strong>" permanently?</div>
-                                            <div class="modal-footer">
-                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                                <button type="button" class="btn btn-danger do-delete-btn">Delete</button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                }
-            </tbody>
-        </table>
-    </div>
-</div>
-
-@if (Model.TotalPages > 1)
-{
-    <nav class="mt-3">
-        <ul class="pagination justify-content-center">
-            @for (int p = 1; p <= Model.TotalPages; p++)
-            {
-                <li class="page-item @(p == Model.PageNumber ? "active" : "")">
-                    <a class="page-link" href="@Url.Action("Index", new { courseId = Model.CourseFilter, subjectId = Model.SubjectFilter, status = Model.StatusFilter, search = Model.Search, page = p })">@p</a>
-                </li>
-            }
-        </ul>
-    </nav>
-}
-
 @section Scripts {
-    <link rel="stylesheet" href="~/css/students.css" />
     <script src="~/js/syllabus.js"></script>
 }

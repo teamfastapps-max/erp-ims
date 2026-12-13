@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using IMS.DAL.Common;
+using IMS.Helpers.Security;
 using IMS.Models.Modules.Admission;
 using IMS.Models.ViewModels;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -1390,24 +1391,47 @@ WHERE bt.BT_Id = @Sec AND bt.BT_TenantId = @T;";
                 string admNo;
                 int year = DateTime.UtcNow.Year;
                 var docMap = app.Documents.ToDictionary(d => d.DocTypeCode, d => d.StoragePath, StringComparer.OrdinalIgnoreCase);
+                string? generatedPortalPassword = null;
 
                 if (app.AdmissionType == AdmissionType.READMISSION && app.ExistingStudentId.HasValue)
                 {
                     studentId = app.ExistingStudentId.Value;
+                    string? existingAdmNo = null;
+                    string? existingPwd = null;
+                    using (var qS = conn.CreateCommand())
+                    {
+                        qS.Transaction = tran;
+                        qS.CommandText = "SELECT S_AdmissionNumber, S_Password FROM dbo.Students_S WHERE S_Id=@Id AND S_TenantId=@T;";
+                        qS.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = studentId;
+                        qS.Parameters.Add("@T", SqlDbType.UniqueIdentifier).Value = tenantId;
+                        using var rs = await qS.ExecuteReaderAsync();
+                        if (await rs.ReadAsync())
+                        {
+                            existingAdmNo = rs["S_AdmissionNumber"] as string;
+                            existingPwd = rs["S_Password"] as string;
+                        }
+                    }
+
+                    string? pwdHash = null;
+                    if (string.IsNullOrWhiteSpace(existingPwd))
+                    {
+                        generatedPortalPassword = PortalPasswordHelper.GenerateRandomPassword();
+                        pwdHash = PortalPasswordHelper.HashPassword(generatedPortalPassword);
+                    }
+
                     using var uS = conn.CreateCommand();
                     uS.Transaction = tran;
                     uS.CommandText = @"
-SELECT S_AdmissionNumber FROM dbo.Students_S WHERE S_Id=@Id AND S_TenantId=@T;
 UPDATE dbo.Students_S SET
     S_Status = N'ACTIVE', S_IsActive = 1, S_AcademicYearId = @Ay, S_ClassId = @Course, S_SectionId = @Sec, S_BatchId = @Sec,
     S_RollNumber = @Roll, S_Stream = ISNULL(@Strm, S_Stream), S_Medium = ISNULL(@Med, S_Medium),
     S_PhotoPath = ISNULL(@Photo, S_PhotoPath), S_BirthCertificateURL = ISNULL(@Birth, S_BirthCertificateURL),
     S_AadhaarCardURL = ISNULL(@AadhaarUrl, S_AadhaarCardURL), S_PreviousSchoolMarksheetURL = ISNULL(@MrkUrl, S_PreviousSchoolMarksheetURL),
     S_TransferCertificateURL = ISNULL(@TcUrl, S_TransferCertificateURL), S_CasteCertificateURL = ISNULL(@CasteUrl, S_CasteCertificateURL),
+    S_Password = COALESCE(NULLIF(LTRIM(RTRIM(S_Password)), N''), @PwdHash),
     S_UpdatedBy = @Actor, S_UpdatedAt = SYSUTCDATETIME()
 WHERE S_Id = @Id;";
                     uS.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = studentId;
-                    uS.Parameters.Add("@T", SqlDbType.UniqueIdentifier).Value = tenantId;
                     uS.Parameters.Add("@Ay", SqlDbType.UniqueIdentifier).Value = targetAy;
                     uS.Parameters.Add("@Course", SqlDbType.UniqueIdentifier).Value = targetCourse;
                     uS.Parameters.Add("@Sec", SqlDbType.UniqueIdentifier).Value = targetSec;
@@ -1420,14 +1444,18 @@ WHERE S_Id = @Id;";
                     uS.Parameters.Add("@MrkUrl", SqlDbType.NVarChar, -1).Value = (object?)docMap.GetValueOrDefault("Marksheet") ?? DBNull.Value;
                     uS.Parameters.Add("@TcUrl", SqlDbType.NVarChar, -1).Value = (object?)docMap.GetValueOrDefault("TransferCertificate") ?? DBNull.Value;
                     uS.Parameters.Add("@CasteUrl", SqlDbType.NVarChar, -1).Value = (object?)docMap.GetValueOrDefault("CasteCertificate") ?? DBNull.Value;
+                    uS.Parameters.Add("@PwdHash", SqlDbType.NVarChar, -1).Value = (object?)pwdHash ?? DBNull.Value;
                     uS.Parameters.Add("@Actor", SqlDbType.UniqueIdentifier).Value = actorId == Guid.Empty ? DBNull.Value : actorId;
-                    admNo = (await uS.ExecuteScalarAsync())?.ToString() ?? await NextAdmissionNumInTranAsync(conn, tran, tenantId, year);
+                    await uS.ExecuteNonQueryAsync();
+                    admNo = !string.IsNullOrWhiteSpace(existingAdmNo) ? existingAdmNo : await NextAdmissionNumInTranAsync(conn, tran, tenantId, year);
                 }
                 else
                 {
                     studentId = Guid.NewGuid();
                     admNo = await NextAdmissionNumInTranAsync(conn, tran, tenantId, year);
                     string stuCode = "STU-" + admNo;
+                    generatedPortalPassword = PortalPasswordHelper.GenerateRandomPassword();
+                    string passwordHash = PortalPasswordHelper.HashPassword(generatedPortalPassword);
                     using var insS = conn.CreateCommand();
                     insS.Transaction = tran;
                     insS.CommandText = @"
@@ -1443,7 +1471,7 @@ INSERT INTO dbo.Students_S
      S_PermanentAddress, S_PermanentCity, S_PermanentDistrict, S_PermanentState, S_PermanentCountry, S_PermanentPinCode,
      S_AcademicYearId, S_ClassId, S_SectionId, S_BatchId, S_RollNumber, S_Stream, S_Medium,
      S_PreviousSchoolName, S_PreviousBoard, S_PreviousClass, S_PreviousMarks, S_TransferCertificateNo, S_TransferCertificateDate,
-     S_TransportRequired, S_HostelRequired, S_HasSibling, S_SiblingStudentId,
+     S_TransportRequired, S_HostelRequired, S_HasSibling, S_SiblingStudentId, S_Password,
      S_CreatedBy, S_CreatedAt, S_UpdatedAt, S_IsDeleted,
      S_BirthCertificateURL, S_AadhaarCardURL, S_PreviousSchoolMarksheetURL, S_TransferCertificateURL, S_CasteCertificateURL)
 VALUES
@@ -1458,7 +1486,7 @@ VALUES
      @PAddr, @PCity, @PDist, @PState, @PCountry, @PPin,
      @Ay, @Course, @Sec, @Sec, @Roll, @Strm, @Med,
      @PrevSch, @PrevBrd, @PrevCls, @PrevMrk, @TcNo, @TcDt,
-     @Trn, @Hos, @HasSib, @SibId,
+     @Trn, @Hos, @HasSib, @SibId, @PwdHash,
      @Actor, SYSUTCDATETIME(), SYSUTCDATETIME(), 0,
      @Birth, @AadhaarUrl, @MrkUrl, @TcUrl, @CasteUrl);";
                     insS.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = studentId;
@@ -1526,6 +1554,7 @@ VALUES
                     insS.Parameters.Add("@Hos", SqlDbType.Bit).Value = app.RequiresHostel;
                     insS.Parameters.Add("@HasSib", SqlDbType.Bit).Value = app.HasSibling;
                     insS.Parameters.Add("@SibId", SqlDbType.UniqueIdentifier).Value = (object?)app.SiblingStudentId ?? DBNull.Value;
+                    insS.Parameters.Add("@PwdHash", SqlDbType.NVarChar, -1).Value = passwordHash;
                     insS.Parameters.Add("@Actor", SqlDbType.UniqueIdentifier).Value = actorId == Guid.Empty ? DBNull.Value : actorId;
                     insS.Parameters.Add("@Birth", SqlDbType.NVarChar, -1).Value = (object?)docMap.GetValueOrDefault("BirthCertificate") ?? DBNull.Value;
                     insS.Parameters.Add("@AadhaarUrl", SqlDbType.NVarChar, -1).Value = (object?)docMap.GetValueOrDefault("NationalId") ?? DBNull.Value;
@@ -1657,7 +1686,8 @@ WHERE AA_Id = @AppId AND AA_TenantId = @T;";
                     EnrollmentNumber = admNo,
                     RollNumber = nextRoll,
                     FeeLedgerInvoiceNo = app.FeeInvoiceNumber,
-                    PortalUsername = admNo
+                    PortalUsername = !string.IsNullOrWhiteSpace(app.Email) ? app.Email : admNo,
+                    GeneratedPortalPassword = generatedPortalPassword
                 };
             }
             catch { tran.Rollback(); throw; }

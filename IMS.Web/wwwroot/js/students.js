@@ -9,50 +9,16 @@
 var StudentModule = (function () {
     "use strict";
 
-    // Toastr notification configuration
-    if (window.toastr) {
-        toastr.options = {
-            closeButton: true,
-            progressBar: true,
-            positionClass: "toast-top-right",
-            timeOut: 4000,
-            preventDuplicates: true
-        };
-    }
-
-    function ensureFallbackToastContainer() {
-        if ($("#imsToastContainer").length) return;
-        $("body").append('<div id="imsToastContainer" class="ims-toast-container position-fixed top-0 end-0 p-3" style="z-index:9999;"></div>');
-    }
-
-    function showFallbackToast(type, message) {
-        ensureFallbackToastContainer();
-        const alertClass = type === "success" ? "alert-success" : (type === "warning" ? "alert-warning" : "alert-danger");
-        const $toast = $(`
-            <div class="alert ${alertClass} alert-dismissible fade show shadow-sm" role="alert">
-                <div>${message}</div>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        `);
-        $("#imsToastContainer").append($toast);
-        setTimeout(function () {
-            $toast.alert("close");
-        }, 4000);
-    }
-
     function showSuccess(message) {
-        if (window.toastr) toastr.success(message);
-        else showFallbackToast("success", message);
+        if (window.IMSAlert) IMSAlert.success(message);
     }
 
     function showError(message) {
-        if (window.toastr) toastr.error(message);
-        else showFallbackToast("error", message);
+        if (window.IMSAlert) IMSAlert.error(message);
     }
 
     function showWarning(message) {
-        if (window.toastr) toastr.warning(message);
-        else showFallbackToast("warning", message);
+        if (window.IMSAlert) IMSAlert.warning(message);
     }
 
     // ------------------------------------------------------------------
@@ -490,8 +456,8 @@ var StudentModule = (function () {
                     <h6 class="mb-0 fw-bold text-secondary guardian-title">
                         <i class="bi bi-person-heart me-1 text-danger"></i>Guardian ${index + 1}
                     </h6>
-                    <button type="button" class="btn btn-sm btn-outline-danger remove-guardian-btn" title="Remove Guardian">
-                        <i class="bi bi-trash3 me-1"></i>Remove
+                    <button type="button" class="ims-icon-btn danger remove-guardian-btn" title="Remove Guardian">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
                     </button>
                 </div>
 

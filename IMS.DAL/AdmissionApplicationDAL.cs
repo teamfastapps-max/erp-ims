@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using IMS.DAL.Common;
 using IMS.DAL.Interfaces;
 using IMS.Helpers.Constants;
+using IMS.Helpers.Security;
 using IMS.Models.Entities;
 using IMS.Models.ViewModels;
 
@@ -566,15 +567,17 @@ WHERE bt.BT_Id = @BatchId;";
                 Guid studentId;
                 string studentCode;
                 string admissionNumber;
+                string? generatedPortalPassword = null;
                 var app = request.Application;
 
                 if (request.IsReadmission && request.ExistingStudentId.HasValue && request.ExistingStudentId.Value != Guid.Empty)
                 {
                     studentId = request.ExistingStudentId.Value;
+                    string? existingPwd = null;
                     using (var stuLookup = conn.CreateCommand())
                     {
                         stuLookup.Transaction = tran;
-                        stuLookup.CommandText = "SELECT S_StudentCode, S_AdmissionNumber FROM dbo.Students_S WHERE S_Id = @Id AND S_TenantId = @TenantId;";
+                        stuLookup.CommandText = "SELECT S_StudentCode, S_AdmissionNumber, S_Password FROM dbo.Students_S WHERE S_Id = @Id AND S_TenantId = @TenantId;";
                         stuLookup.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = studentId;
                         stuLookup.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = request.TenantId;
                         using var rs = await stuLookup.ExecuteReaderAsync();
@@ -582,6 +585,14 @@ WHERE bt.BT_Id = @BatchId;";
                             throw new InvalidOperationException("Existing student record for readmission could not be found.");
                         studentCode = rs.GetString(0);
                         admissionNumber = rs.IsDBNull(1) ? studentCode : rs.GetString(1);
+                        existingPwd = rs.IsDBNull(2) ? null : rs.GetString(2);
+                    }
+
+                    string? pwdHash = null;
+                    if (string.IsNullOrWhiteSpace(existingPwd))
+                    {
+                        generatedPortalPassword = PortalPasswordHelper.GenerateRandomPassword();
+                        pwdHash = PortalPasswordHelper.HashPassword(generatedPortalPassword);
                     }
 
                     using (var stuUpd = conn.CreateCommand())
@@ -602,6 +613,7 @@ SET S_BranchId = @BranchId,
     S_CurrentState = COALESCE(NULLIF(@State, ''), S_CurrentState),
     S_CurrentPinCode = COALESCE(NULLIF(@Postal, ''), S_CurrentPinCode),
     S_CurrentCountry = COALESCE(NULLIF(@Country, ''), S_CurrentCountry),
+    S_Password = COALESCE(NULLIF(LTRIM(RTRIM(S_Password)), N''), @PwdHash),
     S_Status = 'Active',
     S_IsActive = 1,
     S_IsDeleted = 0,
@@ -622,6 +634,7 @@ WHERE S_Id = @Id AND S_TenantId = @TenantId;";
                         stuUpd.Parameters.Add("@State", SqlDbType.NVarChar, 100).Value = (object?)app.AA_State ?? DBNull.Value;
                         stuUpd.Parameters.Add("@Postal", SqlDbType.NVarChar, 20).Value = (object?)app.AA_PostalCode ?? DBNull.Value;
                         stuUpd.Parameters.Add("@Country", SqlDbType.NVarChar, 100).Value = (object?)app.AA_Country ?? DBNull.Value;
+                        stuUpd.Parameters.Add("@PwdHash", SqlDbType.NVarChar, -1).Value = (object?)pwdHash ?? DBNull.Value;
                         await stuUpd.ExecuteNonQueryAsync();
                     }
 
@@ -648,6 +661,8 @@ ELSE
                     studentCode = string.IsNullOrWhiteSpace(request.RequestedStudentCode)
                         ? await NextNumberInTranAsync(conn, tran, request.TenantId, "STU", 4, false)
                         : request.RequestedStudentCode.Trim();
+                    generatedPortalPassword = PortalPasswordHelper.GenerateRandomPassword();
+                    string pwdHash = PortalPasswordHelper.HashPassword(generatedPortalPassword);
 
                     using var stuCmd = _dbHelper.CreateCommand("SP_Students_Create", conn);
                     stuCmd.Transaction = tran;
@@ -678,6 +693,7 @@ ELSE
                     stuCmd.Parameters.Add("@S_Country", SqlDbType.NVarChar, 100).Value = (object?)app.AA_Country ?? DBNull.Value;
                     stuCmd.Parameters.Add("@S_BatchId", SqlDbType.UniqueIdentifier).Value = (object?)request.BatchId ?? DBNull.Value;
                     stuCmd.Parameters.Add("@S_AcademicYearId", SqlDbType.UniqueIdentifier).Value = request.AcademicYearId;
+                    stuCmd.Parameters.Add("@S_Password", SqlDbType.NVarChar, -1).Value = pwdHash;
 
                     var admRes = await stuCmd.ExecuteScalarAsync();
                     admissionNumber = admRes?.ToString() ?? "";
@@ -993,7 +1009,8 @@ WHERE AA_Id = @AppId;";
                     InvoiceNumber = invoiceNumber,
                     PaymentId = paymentId,
                     ReceiptNumber = receiptNumber,
-                    AdvanceCredited = advanceCredited
+                    AdvanceCredited = advanceCredited,
+                    GeneratedPortalPassword = generatedPortalPassword
                 };
             }
             catch

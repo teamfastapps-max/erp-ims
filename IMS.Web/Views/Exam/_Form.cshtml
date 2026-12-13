@@ -8,12 +8,12 @@
 <div class="row g-3">
     <div class="col-md-6">
         <label for="EX_Name" class="form-label">Exam Name <span class="text-danger">*</span></label>
-        @Html.TextBoxFor(m => m.EX_Name, new { @class = "form-control", placeholder = "e.g. Mid-Term Exam" })
+        @Html.TextBoxFor(m => m.EX_Name, new { @class = "form-control" })
         <div class="text-danger small field-error" data-for="EX_Name"></div>
     </div>
     <div class="col-md-6">
         <label for="EX_Code" class="form-label">Exam Code <span class="text-danger">*</span></label>
-        @Html.TextBoxFor(m => m.EX_Code, new { @class = "form-control", placeholder = "e.g. EX-001" })
+        @Html.TextBoxFor(m => m.EX_Code, new { @class = "form-control" })
         <div class="text-danger small field-error" data-for="EX_Code"></div>
     </div>
     <div class="col-md-4">
@@ -38,11 +38,11 @@
     </div>
     <div class="col-md-4">
         <label for="EX_StartDate" class="form-label">Start Date <span class="text-danger">*</span></label>
-        @Html.TextBoxFor(m => m.EX_StartDate, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", placeholder = "DD/MM/YYYY", @id = "EX_StartDate" })
+        @Html.TextBoxFor(m => m.EX_StartDate, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", @id = "EX_StartDate" })
     </div>
     <div class="col-md-4">
         <label for="EX_EndDate" class="form-label">End Date <span class="text-danger">*</span></label>
-        @Html.TextBoxFor(m => m.EX_EndDate, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", placeholder = "DD/MM/YYYY", @id = "EX_EndDate" })
+        @Html.TextBoxFor(m => m.EX_EndDate, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", @id = "EX_EndDate" })
     </div>
     <div class="col-md-4">
         <label for="EX_Status" class="form-label">Status <span class="text-danger">*</span></label>
@@ -50,9 +50,7 @@
     </div>
 </div>
 
-<div class="d-flex justify-content-end gap-2 mt-4">
-    <a asp-controller="Exam" asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
-    <button type="submit" class="btn btn-primary">
-        <i class="fa-solid fa-check me-1"></i> Save Exam
-    </button>
+<div class="ims-form-actions">
+    <a asp-controller="Exam" asp-action="Index" class="ims-btn">Cancel</a>
+    <button type="submit" class="ims-btn ims-btn-primary">Save Exam</button>
 </div>

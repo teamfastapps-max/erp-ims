@@ -39,6 +39,7 @@ namespace IMS.Models.Entities
         public string S_Country { get; set; }
         public bool S_IsActive { get; set; } = true;
         public bool S_IsDeleted { get; set; }
+        public string? S_Password { get; set; }
 
         public DateTime S_CreatedAt { get; set; }
         public DateTime S_UpdatedAt { get; set; }

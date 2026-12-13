@@ -138,7 +138,8 @@ namespace IMS.Services
         {
             var identityTask = _userApi.GetTenantUserByIdAsync(id.ToString(), accessToken);
             var profileTask = _repo.GetByIdAsync(id, tenantId);
-            await Task.WhenAll(identityTask, profileTask);
+            var rolesTask = _roleApi.GetTenantRolesAsync(accessToken);
+            await Task.WhenAll(identityTask, profileTask, rolesTask);
 
             var identity = identityTask.Result;
             if (identity == null) return null;
@@ -170,7 +171,7 @@ namespace IMS.Services
                 T_Status = hasProfile ? profile.T_Status : "Active",
             };
 
-            await PopulateDropdownsAsync(vm, accessToken);
+            PopulateDropdowns(vm, rolesTask.Result);
             return vm;
         }
 
@@ -287,13 +288,18 @@ namespace IMS.Services
 
         private async Task PopulateDropdownsAsync(TeacherFormViewModel vm, string accessToken)
         {
+            var roles = await _roleApi.GetTenantRolesAsync(accessToken);
+            PopulateDropdowns(vm, roles);
+        }
+
+        private static void PopulateDropdowns(TeacherFormViewModel vm, List<TenantRoleModel> roles)
+        {
             vm.BranchOptions = HardcodedMasterData.GetBranchSelectList(vm.T_BranchId);
             vm.StatusOptions = BuildTeacherStatusOptions(vm.T_Status);
             vm.DesignationOptions = BuildDesignationOptions(vm.T_Designation);
             vm.BloodGroupOptions = HardcodedMasterData.GetBloodGroupSelectList(vm.T_BloodGroup);
 
-            var roles = await _roleApi.GetTenantRolesAsync(accessToken);
-            vm.RoleOptions = roles.Select(r => new SelectListItem
+            vm.RoleOptions = (roles ?? new List<TenantRoleModel>()).Select(r => new SelectListItem
             {
                 Value = r.Id,
                 Text = r.Name,

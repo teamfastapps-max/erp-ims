@@ -547,9 +547,13 @@
                                             <td class="text-end">
                                                 @if (!string.IsNullOrWhiteSpace(dv.Url))
                                                 {
-                                                    <button type="button" class="btn btn-xs btn-outline-success py-0 px-2 btn-doc-verify" data-key="@dv.DocKey" data-status="Verified"><i class="fa-solid fa-check"></i> Verify</button>
-                                                    <button type="button" class="btn btn-xs btn-outline-warning py-0 px-2 btn-doc-verify" data-key="@dv.DocKey" data-status="Rejected"><i class="fa-solid fa-xmark"></i> Reject</button>
-                                                    <button type="button" class="btn btn-xs btn-outline-danger py-0 px-2 btn-doc-delete" data-key="@dv.DocKey"><i class="fa-solid fa-trash"></i></button>
+                                                    <div class="d-inline-flex align-items-center justify-content-end gap-1">
+                                                        <button type="button" class="btn btn-xs btn-outline-success py-0 px-2 btn-doc-verify" data-key="@dv.DocKey" data-status="Verified"><i class="fa-solid fa-check"></i> Verify</button>
+                                                        <button type="button" class="btn btn-xs btn-outline-warning py-0 px-2 btn-doc-verify" data-key="@dv.DocKey" data-status="Rejected"><i class="fa-solid fa-xmark"></i> Reject</button>
+                                                        <button type="button" class="ims-icon-btn danger btn-doc-delete" data-key="@dv.DocKey" title="Delete">
+                                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                                        </button>
+                                                    </div>
                                                 }
                                                 else
                                                 {

@@ -213,6 +213,7 @@ namespace IMS.Models.Modules.Admission
         public int? RollNumber { get; set; }
         public string? FeeLedgerInvoiceNo { get; set; }
         public string? PortalUsername { get; set; }
+        public string? GeneratedPortalPassword { get; set; }
         public string? AdmissionLetterDownloadUrl { get; set; }
     }
 

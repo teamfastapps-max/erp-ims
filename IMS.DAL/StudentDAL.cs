@@ -5,6 +5,7 @@ using System.Data.SqlClient;
 using System.Threading.Tasks;
 using IMS.DAL.Common;
 using IMS.DAL.Interfaces;
+using IMS.Helpers.Security;
 using IMS.Models.Entities;
 
 namespace IMS.DAL.Repositories
@@ -337,11 +338,22 @@ WHERE sg.SG_StudentId = @S;";
 
         private async Task ExecStudentCreateAsync(SqlConnection conn, SqlTransaction tran, Student s)
         {
+            if (string.IsNullOrWhiteSpace(s.S_Password))
+            {
+                var randomPlain = PortalPasswordHelper.GenerateRandomPassword();
+                s.S_Password = PortalPasswordHelper.HashPassword(randomPlain);
+            }
+            else if (!s.S_Password.Contains(':'))
+            {
+                s.S_Password = PortalPasswordHelper.HashPassword(s.S_Password);
+            }
+
             try
             {
                 using var cmd = _dbHelper.CreateCommand("SP_Students_Create", conn);
                 cmd.Transaction = tran;
                 AddStudentParameters(cmd, s);
+                cmd.Parameters.Add("@S_Password", SqlDbType.NVarChar, -1).Value = (object?)s.S_Password ?? DBNull.Value;
                 var generatedNumber = (string)await cmd.ExecuteScalarAsync();
                 if (!string.IsNullOrWhiteSpace(generatedNumber))
                     s.S_AdmissionNumber = generatedNumber;
@@ -364,13 +376,14 @@ INSERT INTO dbo.Students_S
     (S_Id, S_TenantId, S_BranchId, S_UserId, S_StudentCode, S_AdmissionNumber, S_AdmissionDate, S_Status, S_IsActive,
      S_FirstName, S_MiddleName, S_LastName, S_DateOfBirth, S_Gender, S_Email, S_Phone, S_BloodGroup,
      S_CurrentAddress, S_CurrentCity, S_CurrentDistrict, S_CurrentState, S_CurrentPinCode, S_CurrentCountry,
-     S_AcademicYearId, S_ClassId, S_SectionId, S_BatchId, S_RollNumber, S_CreatedAt, S_UpdatedAt, S_IsDeleted)
+     S_AcademicYearId, S_ClassId, S_SectionId, S_BatchId, S_RollNumber, S_Password, S_CreatedAt, S_UpdatedAt, S_IsDeleted)
 VALUES
     (@S_Id, @S_TenantId, @S_BranchId, @S_UserId, @S_StudentCode, @S_AdmissionNumber, ISNULL(@S_AdmissionDate, CAST(SYSUTCDATETIME() AS DATE)), ISNULL(@S_Status, N'ACTIVE'), 1,
      @S_FirstName, @S_MiddleName, @S_LastName, @S_DateOfBirth, @S_Gender, @S_Email, @S_Phone, @S_BloodGroup,
      @S_AddressLine1, @S_City, NULL, @S_State, @S_PostalCode, ISNULL(@S_Country, N'India'),
-     NULL, @S_ClassId, @S_SectionId, @S_BatchId, NULL, SYSUTCDATETIME(), SYSUTCDATETIME(), 0);";
+     NULL, @S_ClassId, @S_SectionId, @S_BatchId, NULL, @S_Password, SYSUTCDATETIME(), SYSUTCDATETIME(), 0);";
             AddStudentParameters(ins, s);
+            ins.Parameters.Add("@S_Password", SqlDbType.NVarChar, -1).Value = (object?)s.S_Password ?? DBNull.Value;
             await ins.ExecuteNonQueryAsync();
         }
 

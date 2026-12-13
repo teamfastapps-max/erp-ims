@@ -37,6 +37,7 @@ namespace IMS.Helpers.Constants
         public const string ViewStudentLeave = "ViewStudentLeave";
         public const string ApproveStudentLeave = "ApproveStudentLeave";
         public const string ViewTransferCertificate = "ViewTransferCertificate";
+        public const string ManageTransferCertificate = "ManageTransferCertificate";
 
         // ─── Academic Delivery ───────────────────────────────────────────
         public const string ViewBatch = "ViewBatch";
@@ -68,6 +69,15 @@ namespace IMS.Helpers.Constants
         public const string AddMockTests = "AddMockTests";
         public const string UpdateMockTests = "UpdateMockTests";
         public const string DeleteMockTests = "DeleteMockTests";
+
+        public const string ViewAcademicWorkspace = "ViewAcademicWorkspace";
+        public const string ViewTeacherAllocations = "ViewTeacherAllocations";
+        public const string ManageTeacherAllocations = "ManageTeacherAllocations";
+        public const string ViewStudentElectives = "ViewStudentElectives";
+        public const string ManageStudentElectives = "ManageStudentElectives";
+        public const string ViewLearningHub = "ViewLearningHub";
+        public const string ManageLearningHub = "ManageLearningHub";
+        public const string ViewAcademicReports = "ViewAcademicReports";
 
         // ─── Attendance Centre ───────────────────────────────────────────
         public const string ViewAttendance = "ViewAttendance";
@@ -217,9 +227,10 @@ namespace IMS.Helpers.Constants
             new() { Id = UpdateStudent, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Update a student", ServiceName = ServiceName },
             new() { Id = DeleteStudent, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Delete a student", ServiceName = ServiceName },
 
-            new() { Id = ViewStudentLeave,        FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View student leave applications", ServiceName = ServiceName },
-            new() { Id = ApproveStudentLeave,     FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Approve or reject student leave", ServiceName = ServiceName },
-            new() { Id = ViewTransferCertificate, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View transfer certificate applications", ServiceName = ServiceName },
+            new() { Id = ViewStudentLeave,          FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View student leave applications", ServiceName = ServiceName },
+            new() { Id = ApproveStudentLeave,       FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Approve or reject student leave", ServiceName = ServiceName },
+            new() { Id = ViewTransferCertificate,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View transfer certificate applications", ServiceName = ServiceName },
+            new() { Id = ManageTransferCertificate, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Review, approve, reject, and delete transfer certificates", ServiceName = ServiceName },
 
             // Academic Delivery
             new() { Id = ViewBatch,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View batches", ServiceName = ServiceName },
@@ -251,6 +262,15 @@ namespace IMS.Helpers.Constants
             new() { Id = AddMockTests,    FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Create a mock test", ServiceName = ServiceName },
             new() { Id = UpdateMockTests, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Update a mock test", ServiceName = ServiceName },
             new() { Id = DeleteMockTests, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Delete a mock test", ServiceName = ServiceName },
+
+            new() { Id = ViewAcademicWorkspace,    FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View academic operations workspace", ServiceName = ServiceName },
+            new() { Id = ViewTeacherAllocations,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View teacher allocations and substitutions", ServiceName = ServiceName },
+            new() { Id = ManageTeacherAllocations, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Assign, update, and delete teacher allocations and substitutions", ServiceName = ServiceName },
+            new() { Id = ViewStudentElectives,     FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View student elective enrollments", ServiceName = ServiceName },
+            new() { Id = ManageStudentElectives,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Assign and update student elective subjects", ServiceName = ServiceName },
+            new() { Id = ViewLearningHub,          FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View academic learning hub", ServiceName = ServiceName },
+            new() { Id = ManageLearningHub,        FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage lesson plans, study materials, online classes, and diary entries", ServiceName = ServiceName },
+            new() { Id = ViewAcademicReports,      FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View academic delivery health reports", ServiceName = ServiceName },
 
             // Attendance Centre
             new() { Id = ViewAttendance,           FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View student attendance", ServiceName = ServiceName },

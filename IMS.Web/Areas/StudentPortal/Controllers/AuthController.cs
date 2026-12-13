@@ -15,10 +15,12 @@ namespace IMS.Web.Areas.StudentPortal.Controllers
     public class AuthController : Controller
     {
         private readonly IStudentPortalService _portalService;
+        private readonly IEmailService? _emailService;
 
-        public AuthController(IStudentPortalService portalService)
+        public AuthController(IStudentPortalService portalService, IEmailService? emailService = null)
         {
             _portalService = portalService;
+            _emailService = emailService;
         }
 
         [AllowAnonymous]
@@ -183,6 +185,19 @@ namespace IMS.Web.Areas.StudentPortal.Controllers
             model.EmailSent = res.Success;
             if (res.Success)
             {
+                if (_emailService != null && !string.IsNullOrWhiteSpace(res.DemoResetUrl) && model.Email.Contains('@'))
+                {
+                    try
+                    {
+                        var resetLink = System.Net.WebUtility.HtmlEncode(res.DemoResetUrl);
+                        await _emailService.SendEmailAsync(
+                            model.Email.Trim(),
+                            "[IMS Portal] Password Reset Request",
+                            $"<p>Hello,</p><p>We received a request to reset your Student/Guardian Portal password.</p><p><a href=\"{resetLink}\">Click here to set a new password</a> (link valid for 30 minutes).</p>");
+                    }
+                    catch { /* Non-fatal if SMTP is not configured locally */ }
+                }
+
                 model.InfoMessage = "A password reset request has been verified. You can use the secure link below to reset your password.";
                 model.ResetUrlForDemo = res.DemoResetUrl;
             }

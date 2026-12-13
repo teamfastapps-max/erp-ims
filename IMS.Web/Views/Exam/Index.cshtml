@@ -1,222 +1,221 @@
 @model IMS.Models.ViewModels.ExamIndexViewModel
 @{
     ViewData["Title"] = "Examinations";
+
+    string StatusPill(string status) => status switch
+    {
+        "Completed" or "Published" => "ims-pill-ok",
+        "Scheduled" => "ims-pill-brand",
+        "In Progress" => "ims-pill-warn",
+        "Cancelled" => "ims-pill-err",
+        _ => "ims-pill-neutral"
+    };
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-    <div>
-        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-file-pen text-primary me-2"></i>Examinations</h4>
-        <p class="text-muted small mb-0">Configure exam terms, schedules, invigilation, marks verification, results, and marksheets.</p>
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">Examinations</h1>
+        <div class="ims-header-actions">
+            <a asp-controller="Exam" asp-action="MyExams" class="ims-btn">Teacher workspace</a>
+            <a asp-controller="Exam" asp-action="Create" class="ims-btn ims-btn-primary">+ Add exam</a>
+        </div>
     </div>
-    <div class="d-flex gap-2">
-        <a asp-controller="Exam" asp-action="MyExams" class="btn btn-outline-secondary shadow-sm">
-            <i class="fa-solid fa-chalkboard-user me-1"></i> Teacher Workspace
-        </a>
-        <a asp-controller="Exam" asp-action="Create" class="btn btn-primary shadow-sm">
-            <i class="fa-solid fa-plus me-1"></i> Add Exam
-        </a>
-    </div>
-</div>
 
-@await Html.PartialAsync("_ExamSubNav")
+    @await Html.PartialAsync("_ExamSubNav")
 
-<div class="card shadow-sm mb-3">
-    <div class="card-body">
-        @using (Html.BeginForm("Index", "Exam", FormMethod.Get, new { @class = "row g-3 align-items-end" }))
+    <div class="ims-card">
+        @using (Html.BeginForm("Index", "Exam", FormMethod.Get, new { id = "examFilterForm" }))
         {
-            <div class="col-md-3">
-                @Html.Label("searchTerm", "Search", new { @class = "form-label small fw-semibold" })
-                @Html.TextBox("searchTerm", Model.SearchTerm, new { @class = "form-control", placeholder = "Exam name or code" })
-            </div>
-            <div class="col-md-3">
-                @Html.Label("courseId", "Class / Course", new { @class = "form-label small fw-semibold" })
-                <select name="courseId" class="form-select">
-                    <option value="">All Classes</option>
+            <div class="ims-filter-bar">
+                <div class="ims-search">
+                    <span class="ims-search-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                    </span>
+                    @Html.TextBox("searchTerm", Model.SearchTerm, new { id = "examSearchInput", placeholder = "Exam name or code", data_submit_on_clear = "true", autocomplete = "off" })
+                    <button type="button" class="ims-search-clear" title="Clear search" aria-label="Clear search">×</button>
+                </div>
+                <select name="courseId" class="ims-select form-select">
+                    <option value="">All classes</option>
                     @foreach (var opt in Model.CourseOptions)
                     {
                         <option value="@opt.Value" selected="@(opt.Selected ? "selected" : null)">@opt.Text</option>
                     }
                 </select>
-            </div>
-            <div class="col-md-2">
-                @Html.Label("batchId", "Batch / Section", new { @class = "form-label small fw-semibold" })
-                <select name="batchId" class="form-select">
-                    <option value="">All Batches</option>
+                <select name="batchId" class="ims-select form-select">
+                    <option value="">All batches</option>
                     @foreach (var opt in Model.BatchOptions)
                     {
                         <option value="@opt.Value" selected="@(opt.Selected ? "selected" : null)">@opt.Text</option>
                     }
                 </select>
-            </div>
-            <div class="col-md-2">
-                @Html.Label("status", "Status", new { @class = "form-label small fw-semibold" })
-                <select name="status" class="form-select">
-                    <option value="">All Statuses</option>
+                <select name="status" class="ims-select form-select">
+                    <option value="">All statuses</option>
                     @foreach (var opt in Model.StatusOptions)
                     {
                         <option value="@opt.Value" selected="@(opt.Selected ? "selected" : null)">@opt.Text</option>
                     }
                 </select>
-            </div>
-            <div class="col-md-2 d-flex gap-2">
-                <button type="submit" class="btn btn-outline-primary flex-fill">
-                    <i class="fa-solid fa-search me-1"></i> Filter
-                </button>
-                <a asp-action="Index" class="btn btn-outline-secondary" title="Reset"><i class="fa-solid fa-rotate-left"></i></a>
+                <button type="submit" class="ims-btn ims-btn-primary">Filter</button>
+                @if (!string.IsNullOrWhiteSpace(Model.SearchTerm) || Model.CourseFilter.HasValue || Model.BatchFilter.HasValue || !string.IsNullOrWhiteSpace(Model.StatusFilter))
+                {
+                    <a asp-action="Index" class="ims-btn ims-btn-ghost">Reset</a>
+                }
             </div>
         }
-    </div>
-</div>
 
-<div class="card shadow-sm">
-    <div class="table-responsive p-3">
-        <table id="dataTable" class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Code</th>
-                    <th>Exam Name</th>
-                    <th>Type</th>
-                    <th>Class</th>
-                    <th>Batch / Section</th>
-                    <th>Dates</th>
-                    <th>Status</th>
-                    <th class="text-end">Manage</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (!Model.Exams.Any())
-                {
+        <div class="ims-rows-bar">
+            <label class="ims-rows-label" for="examRowsSelect">
+                Rows
+                <select id="examRowsSelect" class="ims-rows-select">
+                    <option value="10" selected>10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                </select>
+            </label>
+        </div>
+
+        <div class="ims-table-wrap">
+            <table id="dataTable" class="ims-table">
+                <thead>
                     <tr>
-                        <td colspan="8" class="text-center text-muted py-4">
-                            <i class="fa-regular fa-folder-open fs-4 d-block mb-2"></i>
-                            No examinations found matching the current criteria.
-                        </td>
+                        <th>Exam</th>
+                        <th>Code</th>
+                        <th>Type</th>
+                        <th>Class</th>
+                        <th>Batch / Section</th>
+                        <th>Dates</th>
+                        <th>Status</th>
+                        <th class="text-end">Manage</th>
                     </tr>
-                }
-                @foreach (var e in Model.Exams)
-                {
-                    <tr id="exam-row-@e.EX_Id">
-                        <td class="fw-semibold">@e.EX_Code</td>
-                        <td>
-                            <a asp-controller="Exam" asp-action="Details" asp-route-id="@e.EX_Id" class="text-decoration-none fw-semibold">
-                                @e.EX_Name
-                            </a>
-                        </td>
-                        <td>@e.ExamTypeName</td>
-                        <td>@e.CourseName</td>
-                        <td>@e.BatchName</td>
-                        <td class="small">@e.EX_StartDate.ToString("dd-MMM-yyyy") &ndash; @e.EX_EndDate.ToString("dd-MMM-yyyy")</td>
-                        <td><span class="badge @StatusBadgeClass(e.EX_Status)">@e.EX_Status</span></td>
-                        <td class="text-end text-nowrap">
-                            <a asp-controller="Exam" asp-action="Details" asp-route-id="@e.EX_Id"
-                               class="btn btn-sm btn-outline-secondary" title="Details &amp; Workflow"><i class="fa-solid fa-eye"></i></a>
-                            <a asp-controller="Exam" asp-action="Subjects" asp-route-id="@e.EX_Id"
-                               class="btn btn-sm btn-outline-info" title="Subjects &amp; Teachers"><i class="fa-solid fa-book"></i></a>
-                            <a asp-controller="Exam" asp-action="Routine" asp-route-id="@e.EX_Id"
-                               class="btn btn-sm btn-outline-primary" title="Exam Routine"><i class="fa-solid fa-calendar-days"></i></a>
-                            <a asp-controller="Exam" asp-action="Results" asp-route-id="@e.EX_Id"
-                               class="btn btn-sm btn-outline-success" title="Results &amp; Marksheets"><i class="fa-solid fa-chart-column"></i></a>
-
-                            <div class="btn-group">
-                                <button type="button" class="btn btn-sm btn-outline-dark dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                                    Actions
-                                </button>
-                                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                                    <li><a class="dropdown-item" asp-action="Edit" asp-route-id="@e.EX_Id"><i class="fa-solid fa-pen me-2"></i>Edit Exam</a></li>
-                                    <li><a class="dropdown-item" asp-action="Subjects" asp-route-id="@e.EX_Id"><i class="fa-solid fa-book me-2"></i>Subjects &amp; Teachers</a></li>
-                                    <li><a class="dropdown-item" asp-action="Routine" asp-route-id="@e.EX_Id"><i class="fa-solid fa-calendar-days me-2"></i>Schedule &amp; Invigilators</a></li>
-                                    <li><a class="dropdown-item" asp-action="Eligibility" asp-route-id="@e.EX_Id"><i class="fa-solid fa-id-card me-2"></i>Eligibility &amp; Roll Nos</a></li>
-                                    <li><a class="dropdown-item" asp-action="AdmitCards" asp-route-id="@e.EX_Id"><i class="fa-solid fa-ticket me-2"></i>Admit Cards</a></li>
-                                    <li><a class="dropdown-item" asp-action="MarksVerification" asp-route-id="@e.EX_Id"><i class="fa-solid fa-stamp me-2"></i>Marks Verification</a></li>
-                                    <li><a class="dropdown-item" asp-action="Results" asp-route-id="@e.EX_Id"><i class="fa-solid fa-square-poll-vertical me-2"></i>Results &amp; Export</a></li>
-                                    <li><a class="dropdown-item" asp-action="Analytics" asp-route-id="@e.EX_Id"><i class="fa-solid fa-chart-pie me-2"></i>Analytics</a></li>
-                                    <li><a class="dropdown-item" asp-action="Promotion" asp-route-id="@e.EX_Id"><i class="fa-solid fa-arrow-up-right-dots me-2"></i>Promotion</a></li>
-                                    <li><hr class="dropdown-divider" /></li>
-                                    @if (e.EX_Status != "Published")
-                                    {
-                                        <li><a href="javascript:void(0)" class="dropdown-item text-success btn-publish-exam" data-id="@e.EX_Id"><i class="fa-solid fa-globe me-2"></i>Publish Exam</a></li>
-                                    }
-                                    else
-                                    {
-                                        <li><a href="javascript:void(0)" class="dropdown-item text-warning btn-unpublish-exam" data-id="@e.EX_Id"><i class="fa-solid fa-eye-slash me-2"></i>Unpublish Exam</a></li>
-                                    }
-                                    <li>
-                                        <a href="javascript:void(0)" class="dropdown-item text-danger confirm-delete-btn"
-                                           data-id="@e.EX_Id" data-bs-toggle="modal" data-bs-target="#deleteModal-@e.EX_Id">
-                                            <i class="fa-solid fa-trash me-2"></i>Delete
+                </thead>
+                <tbody>
+                    @if (!Model.Exams.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="ims-empty">No examinations found.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var e in Model.Exams)
+                        {
+                            <tr id="exam-row-@e.EX_Id">
+                                <td>
+                                    <a asp-controller="Exam" asp-action="Details" asp-route-id="@e.EX_Id" class="ims-cell-main" style="text-decoration:none;">@e.EX_Name</a>
+                                </td>
+                                <td class="ims-code">@e.EX_Code</td>
+                                <td>@e.ExamTypeName</td>
+                                <td>@e.CourseName</td>
+                                <td>@e.BatchName</td>
+                                <td>@e.EX_StartDate.ToString("dd MMM yyyy") – @e.EX_EndDate.ToString("dd MMM yyyy")</td>
+                                <td><span class="ims-pill @StatusPill(e.EX_Status)">@e.EX_Status</span></td>
+                                <td class="text-end text-nowrap">
+                                    <div class="ims-actions">
+                                        <a asp-controller="Exam" asp-action="Details" asp-route-id="@e.EX_Id" class="ims-icon-btn" title="Details">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                                         </a>
-                                    </li>
-                                </ul>
-                            </div>
-
-                            <div class="modal fade" id="deleteModal-@e.EX_Id" tabindex="-1">
-                                <div class="modal-dialog">
-                                    <div class="modal-content">
-                                        <div class="modal-header">
-                                            <h5 class="modal-title">Delete Exam</h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body text-start">Are you sure you want to delete <strong>@e.EX_Name</strong>?</div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                            <button type="button" class="btn btn-danger do-delete-btn" data-id="@e.EX_Id">Delete</button>
+                                        <div class="btn-group">
+                                            <button type="button" class="ims-btn ims-btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                                Manage
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                                <li><a class="dropdown-item" asp-action="Edit" asp-route-id="@e.EX_Id">Edit Exam</a></li>
+                                                <li><a class="dropdown-item" asp-action="Subjects" asp-route-id="@e.EX_Id">Subjects &amp; Teachers</a></li>
+                                                <li><a class="dropdown-item" asp-action="Routine" asp-route-id="@e.EX_Id">Schedule &amp; Invigilators</a></li>
+                                                <li><a class="dropdown-item" asp-action="Eligibility" asp-route-id="@e.EX_Id">Eligibility &amp; Roll Nos</a></li>
+                                                <li><a class="dropdown-item" asp-action="AdmitCards" asp-route-id="@e.EX_Id">Admit Cards</a></li>
+                                                <li><a class="dropdown-item" asp-action="MarksVerification" asp-route-id="@e.EX_Id">Marks Verification</a></li>
+                                                <li><a class="dropdown-item" asp-action="Results" asp-route-id="@e.EX_Id">Results &amp; Export</a></li>
+                                                <li><a class="dropdown-item" asp-action="Analytics" asp-route-id="@e.EX_Id">Analytics</a></li>
+                                                <li><a class="dropdown-item" asp-action="Promotion" asp-route-id="@e.EX_Id">Promotion</a></li>
+                                                <li><hr class="dropdown-divider" /></li>
+                                                @if (e.EX_Status != "Published")
+                                                {
+                                                    <li><a href="javascript:void(0)" class="dropdown-item btn-publish-exam" data-id="@e.EX_Id">Publish Exam</a></li>
+                                                }
+                                                else
+                                                {
+                                                    <li><a href="javascript:void(0)" class="dropdown-item btn-unpublish-exam" data-id="@e.EX_Id">Unpublish Exam</a></li>
+                                                }
+                                                <li>
+                                                    <a href="javascript:void(0)" class="dropdown-item confirm-delete-btn" data-id="@e.EX_Id" data-bs-toggle="modal" data-bs-target="#deleteModal-@e.EX_Id">Delete</a>
+                                                </li>
+                                            </ul>
                                         </div>
                                     </div>
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+
+                                    <div class="modal fade text-start" id="deleteModal-@e.EX_Id" tabindex="-1">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Delete Exam</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body">Are you sure you want to delete <strong>@e.EX_Name</strong>?</div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="ims-btn" data-bs-dismiss="modal">Cancel</button>
+                                                    <button type="button" class="ims-btn ims-btn-danger do-delete-btn" data-id="@e.EX_Id">Delete</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
 @Html.AntiForgeryToken()
 
-@functions {
-    string StatusBadgeClass(string status) => status switch
-    {
-        "Draft" => "bg-secondary",
-        "Scheduled" => "bg-info text-dark",
-        "Published" => "bg-primary",
-        "In Progress" => "bg-warning text-dark",
-        "Completed" => "bg-success",
-        "Cancelled" => "bg-danger",
-        _ => "bg-light text-dark"
-    };
-}
-
 @section Scripts {
     <script src="~/js/exams.js"></script>
     <script>
         $(function () {
+            if ($('#dataTable tbody tr').length > 0 && !$('#dataTable tbody tr td.ims-empty').length) {
+                IMSManage.initTable('#dataTable', {
+                    searchInput: '#examSearchInput',
+                    rowsSelect: '#examRowsSelect',
+                    dtOptions: { order: [[0, 'asc']] }
+                });
+            }
+
             var token = $('input[name="__RequestVerificationToken"]').val();
 
-            function togglePublish(url, confirmMsg) {
-                if (!confirm(confirmMsg)) return;
-                $.ajax({
-                    url: url,
-                    type: 'POST',
-                    headers: { 'RequestVerificationToken': token },
-                    success: function (res) {
-                        if (res.success) {
-                            toastr.success(res.message);
-                            setTimeout(function () { location.reload(); }, 600);
-                        } else {
-                            toastr.error(res.message || 'Action failed.');
-                        }
-                    },
-                    error: function () { toastr.error('Network error.'); }
+            function togglePublish(url, confirmTitle, confirmMsg, confirmText) {
+                IMSAlert.confirm(confirmMsg, {
+                    title: confirmTitle,
+                    confirmText: confirmText,
+                    type: 'warning',
+                    onConfirm: function (done) {
+                        $.ajax({
+                            url: url,
+                            type: 'POST',
+                            headers: { 'RequestVerificationToken': token },
+                            success: function (res) {
+                                if (res.success) {
+                                    IMSAlert.success(res.message);
+                                    setTimeout(function () { location.reload(); }, 600);
+                                } else {
+                                    IMSAlert.error(res.message || 'Action failed.');
+                                }
+                            },
+                            error: function (xhr) { IMSAlert.handleAjaxError(xhr); },
+                            complete: function () { done(); }
+                        });
+                    }
                 });
             }
 
             $(document).on('click', '.btn-publish-exam', function () {
-                togglePublish('/Exam/PublishExam/' + $(this).data('id'), 'Publish this examination so schedules/admit cards become active?');
+                togglePublish('/Exam/PublishExam/' + $(this).data('id'), 'Publish examination?', 'Publish this examination so schedules and admit cards become active?', 'Publish');
             });
 
             $(document).on('click', '.btn-unpublish-exam', function () {
-                togglePublish('/Exam/UnpublishExam/' + $(this).data('id'), 'Unpublish this examination back to Draft?');
+                togglePublish('/Exam/UnpublishExam/' + $(this).data('id'), 'Unpublish examination?', 'Unpublish this examination back to Draft?', 'Unpublish');
             });
         });
     </script>
