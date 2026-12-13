@@ -1,0 +1,130 @@
+@model HostelPageViewModel
+@{
+    ViewData["Title"] = Model.User.IsStudent ? "My Hostel Profile" : "Hostel Residents";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-user-graduate text-primary me-2"></i>@(Model.User.IsStudent ? "My Hostel Profile (Read-Only)" : "Hostel Residents Directory")</h4>
+            <p class="text-muted small mb-0">View resident details, allocated bed, expenses ledger, invoices, payments &amp; checkout settlement.</p>
+        </div>
+        @if (!Model.User.IsStudent)
+        {
+            <a href="/hostel/dashboard" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i>Dashboard</a>
+        }
+    </div>
+
+    <div class="row g-3">
+        @if (!Model.User.IsStudent)
+        {
+            <div class="col-lg-5">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-white py-2 row g-2 align-items-end small">
+                        <div class="col-4"><select id="fltStuStatus" class="form-select form-select-sm"><option value="ACTIVE" selected>Active</option><option value="LEFT">Checked Out</option><option value="">All</option></select></div>
+                        <div class="col-6"><input id="fltStuQ" class="form-control form-control-sm" placeholder="Code, name, phone..." /></div>
+                        <div class="col-2"><button id="btnGoStu" class="btn btn-primary btn-sm w-100">Go</button></div>
+                    </div>
+                    <div class="list-group list-group-flush" id="stuListGroup"></div>
+                </div>
+            </div>
+        }
+
+        <div class="@(Model.User.IsStudent ? "col-12" : "col-lg-7")">
+            <div class="card border-0 shadow-sm" id="profileCard">
+                <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+                    <span class="fw-bold" id="profTitle">Select a resident to inspect profile</span>
+                    @if (Model.User.CanManageOperations)
+                    {
+                        <button type="button" id="btnOpenCheckout" class="btn btn-outline-danger btn-sm d-none"><i class="fa-solid fa-right-from-bracket me-1"></i>Checkout &amp; Settle Deposit</button>
+                    }
+                </div>
+                <div class="card-body d-none" id="profBody">
+                    <ul class="nav nav-tabs mb-3 small">
+                        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabDetails">Details</button></li>
+                        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabRoom">Room &amp; Bed</button></li>
+                        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabStuExpenses">Expenses</button></li>
+                        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabStuInvoices">Invoices</button></li>
+                        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabStuPayments">Payments</button></li>
+                    </ul>
+                    <div class="tab-content small">
+                        <div class="tab-pane fade show active" id="tabDetails"></div>
+                        <div class="tab-pane fade" id="tabRoom"></div>
+                        <div class="tab-pane fade" id="tabStuExpenses"></div>
+                        <div class="tab-pane fade" id="tabStuInvoices"></div>
+                        <div class="tab-pane fade" id="tabStuPayments"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: CHECKOUT SETTLEMENT -->
+<div class="modal fade" id="modalCheckout" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Checkout &amp; Deposit Settlement</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body small row g-2">
+        <div class="col-12"><label class="form-label fw-semibold">Leaving Date</label><input type="date" id="chkDate" class="form-control form-control-sm" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" /></div>
+        <div class="col-12"><label class="form-label fw-semibold">Remarks</label><textarea id="chkRemarks" class="form-control form-control-sm" rows="2">Standard room clearance</textarea></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnConfirmCheckout" class="btn btn-sm btn-danger">Process Checkout</button></div>
+</div></div></div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const isStudent = @(Model.User.IsStudent ? "true" : "false");
+            const checkoutModal = new bootstrap.Modal(document.getElementById('modalCheckout'));
+            let activeStudentId = null;
+
+            function loadStudents() {
+                const q = $.param({ status: $('#fltStuStatus').val(), search: $('#fltStuQ').val(), pageSize: 50 });
+                $.get('/api/hostel/students?' + q).done(res => {
+                    const items = res.data.items || [];
+                    if (isStudent && items.length) { openProfile(items[0].id); return; }
+                    const $lg = $('#stuListGroup').empty();
+                    if (!items.length) { $lg.append('<div class="p-3 text-muted small">No residents found.</div>'); return; }
+                    items.forEach((s, i) => {
+                        $lg.append(`<button type="button" class="list-group-item list-group-item-action stu-item" data-id="${s.id}"><div class="d-flex justify-content-between"><strong>${s.fullName}</strong><span class="badge bg-${s.status === 'ACTIVE' ? 'success' : 'secondary'}">${s.status}</span></div><div class="small text-muted">${s.studentCode} | ${s.blockName ? s.blockName + ' ' + s.roomNo + '-' + s.bedNo : 'Checked Out'} | Due: ₹${Number(s.totalOutstanding).toFixed(0)}</div></button>`);
+                        if (i === 0 && !activeStudentId) openProfile(s.id);
+                    });
+                });
+            }
+
+            function openProfile(id) {
+                activeStudentId = id;
+                $.get('/api/hostel/students/' + id).done(res => {
+                    const p = res.data, s = p.student;
+                    $('#profTitle').text(`${s.fullName} (${s.studentCode}) — ${s.status}`);
+                    $('#profBody').removeClass('d-none');
+                    if (s.status === 'ACTIVE') $('#btnOpenCheckout').removeClass('d-none'); else $('#btnOpenCheckout').addClass('d-none');
+
+                    $('#tabDetails').html(`<table class="table table-sm"><tr><th>Phone</th><td>${s.phone}</td></tr><tr><th>Email</th><td>${s.email}</td></tr><tr><th>Course</th><td>${s.courseInstitution}</td></tr><tr><th>Guardian</th><td>${s.guardianName} (${s.guardianPhone})</td></tr><tr><th>ID Proof</th><td>${s.idProofNumber}</td></tr><tr><th>Admission Date</th><td>${s.admissionDate.substring(0, 10)}</td></tr><tr><th>Security Deposit Held</th><td class="fw-bold">₹${Number(s.securityDepositHeld).toFixed(2)}</td></tr><tr><th>Total Open Dues</th><td class="fw-bold text-danger">₹${Number(s.totalOutstanding).toFixed(2)}</td></tr></table>`);
+                    $('#tabRoom').html(s.bedId ? `<div class="p-3 border rounded bg-light"><div><strong>Block:</strong> ${s.blockName}</div><div><strong>Room:</strong> ${s.roomNo} (${s.roomType})</div><div><strong>Bed:</strong> ${s.bedNo}</div><div><strong>Fee Plan:</strong> ${s.feePlanName}</div></div>` : '<div class="text-muted">No active bed allocated (checked out).</div>');
+
+                    let eHtml = '<table class="table table-sm"><thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="text-end">Amount</th><th>Billed</th></tr></thead><tbody>';
+                    (p.expenses || []).forEach(e => eHtml += `<tr><td>${e.expenseDate.substring(0, 10)}</td><td>${e.category}</td><td>${e.description}</td><td class="text-end">₹${Number(e.amount).toFixed(2)}</td><td>${e.billed ? (e.invoiceNo || 'Yes') : '<span class="badge bg-warning text-dark">Unbilled</span>'}</td></tr>`);
+                    $('#tabStuExpenses').html(eHtml + '</tbody></table>');
+
+                    let iHtml = '<table class="table table-sm"><thead><tr><th>Invoice #</th><th>Type</th><th class="text-end">Total</th><th class="text-end">Balance</th><th>Status</th><th>PDF</th></tr></thead><tbody>';
+                    (p.invoices || []).forEach(i => iHtml += `<tr><td>${i.invoiceNo}</td><td>${i.invoiceType}</td><td class="text-end">₹${Number(i.total).toFixed(2)}</td><td class="text-end fw-bold">₹${Number(i.balance).toFixed(2)}</td><td>${i.status}</td><td><a href="/api/hostel/invoices/${i.id}/pdf" target="_blank" class="btn btn-xs btn-outline-danger py-0 px-1">PDF</a></td></tr>`);
+                    $('#tabStuInvoices').html(iHtml + '</tbody></table>');
+
+                    let pHtml = '<table class="table table-sm"><thead><tr><th>Receipt #</th><th>Date</th><th>Invoice</th><th>Method</th><th class="text-end">Amount</th></tr></thead><tbody>';
+                    (p.payments || []).forEach(pay => pHtml += `<tr><td>${pay.receiptNo}</td><td>${pay.paidAt.substring(0, 10)}</td><td>${pay.invoiceNo || '-'}</td><td>${pay.method}</td><td class="text-end fw-bold text-success">₹${Number(pay.amount).toFixed(2)}</td></tr>`);
+                    $('#tabStuPayments').html(pHtml + '</tbody></table>');
+                });
+            }
+
+            $(document).on('click', '.stu-item', function () { openProfile($(this).data('id')); });
+            $('#btnGoStu').on('click', loadStudents);
+            $('#btnOpenCheckout').on('click', () => checkoutModal.show());
+            $('#btnConfirmCheckout').on('click', () => {
+                $.ajax({ url: `/api/hostel/students/${activeStudentId}/checkout`, type: 'POST', contentType: 'application/json', data: JSON.stringify({ LeavingDate: $('#chkDate').val(), Remarks: $('#chkRemarks').val() }) })
+                    .done(r => { IMSAlert.success(r.message); checkoutModal.hide(); activeStudentId = null; loadStudents(); });
+            });
+
+            loadStudents();
+        })();
+    </script>
+}

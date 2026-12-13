@@ -16,9 +16,13 @@
 <div class="card shadow-sm border p-4 admit-card-container mx-auto" style="max-width: 800px;">
     <!-- School Header -->
     <div class="text-center border-bottom pb-3 mb-3">
-        <h3 class="fw-bold mb-1 text-primary">INSTITUTE MANAGEMENT SYSTEM</h3>
+        @if (!string.IsNullOrWhiteSpace(Model.OrganisationLogoUrl))
+        {
+            <img src="@Model.OrganisationLogoUrl" alt="@Model.OrganisationName" style="height:44px;object-fit:contain;margin-bottom:6px;" />
+        }
+        <h3 class="fw-bold mb-1" style="color: var(--ims-brand, #0f766e);">@(Model.OrganisationName ?? "INSTITUTE MANAGEMENT SYSTEM")</h3>
         <p class="text-muted small mb-0">Examination Admit Card / Hall Ticket</p>
-        <span class="badge bg-primary fs-6 mt-1">@Model.ExamName</span>
+        <span class="badge fs-6 mt-1" style="background: var(--ims-brand, #0f766e); color:#fff;">@Model.ExamName</span>
     </div>
 
     <!-- Student & Exam Details -->
@@ -48,9 +52,18 @@
             </table>
         </div>
         <div class="col-sm-3 text-center">
-            <div class="border rounded p-2 bg-light d-inline-block">
-                <i class="fa-solid fa-user-graduate fa-4x text-secondary py-3"></i>
-                <div class="small text-muted">Student Photo</div>
+            <div class="border rounded bg-light d-inline-flex align-items-center justify-content-center overflow-hidden" style="width:104px;height:124px;">
+                @if (!string.IsNullOrWhiteSpace(Model.PhotoUrl))
+                {
+                    <img src="@Model.PhotoUrl" alt="@Model.StudentName" style="width:100%;height:100%;object-fit:cover;" />
+                }
+                else
+                {
+                    <div class="p-2 text-center">
+                        <i class="fa-solid fa-user-graduate fa-3x text-secondary py-2"></i>
+                        <div class="small text-muted">No Photo</div>
+                    </div>
+                }
             </div>
         </div>
     </div>

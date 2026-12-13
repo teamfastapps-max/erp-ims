@@ -1,0 +1,477 @@
+@model AdmissionApplyPageViewModel
+@{
+    bool isStaff = User.Identity?.IsAuthenticated == true && !Model.User.IsApplicantOrParent;
+    Layout = isStaff ? "_Layout" : "_LayoutPublic";
+    ViewData["Title"] = Model.Form.AdmissionType == "READMISSION" ? "Student Re-admission Application" : "Admission Application";
+    ViewData["IsPublicAdmission"] = !isStaff;
+    var activeWindow = Model.Form.AdmissionType == "READMISSION" ? Model.ReadmissionWindowStatus : Model.NewWindowStatus;
+}
+
+<section class="py-4 bg-light min-vh-100">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+                <h4 class="mb-0 fw-bold text-dark">
+                    <i class="bi bi-mortarboard-fill text-primary me-2"></i>
+                    @(Model.Form.AdmissionType == "READMISSION" ? "Re-admission Application" : "Step 1 & 2 — Admission Application & Documents")
+                </h4>
+                <small class="text-muted">Simple admission flow: Application &rarr; Documents &rarr; Review &rarr; Fee Invoice &rarr; Student Conversion &rarr; Student Profile</small>
+            </div>
+            <div class="d-flex gap-2">
+                @if (isStaff)
+                {
+                    <a href="/Admissions" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back to Admissions</a>
+                }
+                <a href="/Admissions/Track" class="btn btn-outline-primary btn-sm"><i class="bi bi-search me-1"></i>Track Status</a>
+            </div>
+        </div>
+
+        @await Html.PartialAsync("~/Views/Shared/_AdmissionWindowBanner.cshtml", activeWindow)
+
+        <div class="card border-0 shadow-sm rounded-3 overflow-hidden" id="applyCard">
+            <!-- Simple 5-Tab Form Stepper -->
+            <div class="card-header bg-white border-bottom p-3">
+                <div class="d-flex flex-wrap justify-content-between gap-2" id="stepperNav" role="tablist">
+                    <button type="button" class="btn btn-sm step-pill active" data-step="1"><span class="badge bg-primary me-1">1</span>Personal Info</button>
+                    <button type="button" class="btn btn-sm step-pill" data-step="2"><span class="badge bg-secondary me-1">2</span>Guardian &amp; Address</button>
+                    <button type="button" class="btn btn-sm step-pill" data-step="3"><span class="badge bg-secondary me-1">3</span>Academic Prefs</button>
+                    <button type="button" class="btn btn-sm step-pill" data-step="4"><span class="badge bg-secondary me-1">4</span>Documents Upload</button>
+                    <button type="button" class="btn btn-sm step-pill" data-step="5"><span class="badge bg-secondary me-1">5</span>Review &amp; Submit</button>
+                </div>
+                <div class="progress mt-2" style="height: 5px;">
+                    <div class="progress-bar bg-primary" id="stepProgressBar" role="progressbar" style="width: 20%;"></div>
+                </div>
+            </div>
+
+            <div class="card-body p-4">
+                <form id="admissionApplyForm" novalidate>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="ApplicationId" value="@Model.Form.ApplicationId" />
+                    <input type="hidden" id="ExistingStudentId" value="@Model.Form.ExistingStudentId" />
+                    <input type="hidden" id="ConfirmDuplicateProceed" value="false" />
+
+                    <div class="row g-3 mb-4 p-3 rounded-3 bg-light border">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small text-uppercase text-muted">Application Type</label>
+                            <select id="AdmissionType" class="form-select">
+                                <option value="NEW" selected="@(Model.Form.AdmissionType != "READMISSION")">New Admission</option>
+                                <option value="READMISSION" selected="@(Model.Form.AdmissionType == "READMISSION")">Re-admission (Existing Student)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-8 @(Model.Form.AdmissionType == "READMISSION" ? "" : "d-none")" id="readmissionLookupWrap">
+                            <label class="form-label fw-semibold small text-uppercase text-muted">Find Existing Student (Name / Admission No / Phone)</label>
+                            <div class="input-group">
+                                <input type="text" id="readmissionSearchInput" class="form-control" placeholder="Type at least 2 characters..." />
+                                <button type="button" class="btn btn-outline-primary" id="btnSearchExisting">Find</button>
+                            </div>
+                            <div id="readmissionResults" class="list-group mt-1 shadow-sm"></div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 1: PERSONAL INFORMATION -->
+                    <div class="step-pane" data-step-pane="1">
+                        <h6 class="fw-bold text-primary mb-3"><i class="bi bi-person-badge me-2"></i>Personal Information</h6>
+                        <div class="row g-3">
+                            <div class="col-md-4"><label class="form-label fw-semibold">First Name *</label><input id="FirstName" class="form-control" required maxlength="100" value="@Model.Form.FirstName" /></div>
+                            <div class="col-md-4"><label class="form-label fw-semibold">Middle Name</label><input id="MiddleName" class="form-control" maxlength="100" value="@Model.Form.MiddleName" /></div>
+                            <div class="col-md-4"><label class="form-label fw-semibold">Last Name *</label><input id="LastName" class="form-control" required maxlength="100" value="@Model.Form.LastName" /></div>
+
+                            <div class="col-md-3"><label class="form-label fw-semibold">Date of Birth</label><input id="DateOfBirth" type="date" class="form-control" value="@Model.Form.DateOfBirth?.ToString("yyyy-MM-dd")" /></div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold">Gender</label>
+                                <select id="Gender" class="form-select">
+                                    <option value="">-- Select --</option>
+                                    <option value="Male" selected="@(string.Equals(Model.Form.Gender, "Male", StringComparison.OrdinalIgnoreCase))">Male</option>
+                                    <option value="Female" selected="@(string.Equals(Model.Form.Gender, "Female", StringComparison.OrdinalIgnoreCase))">Female</option>
+                                    <option value="Other" selected="@(string.Equals(Model.Form.Gender, "Other", StringComparison.OrdinalIgnoreCase))">Other</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3"><label class="form-label fw-semibold">Phone *</label><input id="Phone" class="form-control" required maxlength="20" value="@Model.Form.Phone" /></div>
+                            <div class="col-md-3"><label class="form-label fw-semibold">Alternate Phone</label><input id="AlternatePhone" class="form-control" maxlength="20" value="@Model.Form.AlternatePhone" /></div>
+
+                            <div class="col-md-4"><label class="form-label fw-semibold">Email</label><input id="Email" type="email" class="form-control" maxlength="150" value="@Model.Form.Email" /></div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-semibold">Blood Group</label>
+                                <select id="BloodGroup" class="form-select">
+                                    <option value="">--</option>
+                                    @foreach (var bg in Model.BloodGroupOptions) { <option value="@bg.Value" selected="@(Model.Form.BloodGroup == bg.Value)">@bg.Text</option> }
+                                </select>
+                            </div>
+                            <div class="col-md-3"><label class="form-label fw-semibold">Category</label>
+                                <select id="Category" class="form-select">
+                                    <option value="">General</option>
+                                    <option value="OBC" selected="@(Model.Form.Category == "OBC")">OBC</option>
+                                    <option value="SC" selected="@(Model.Form.Category == "SC")">SC</option>
+                                    <option value="ST" selected="@(Model.Form.Category == "ST")">ST</option>
+                                    <option value="EWS" selected="@(Model.Form.Category == "EWS")">EWS</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3"><label class="form-label fw-semibold">Aadhaar Number</label><input id="AadhaarNumber" class="form-control" maxlength="20" value="@Model.Form.AadhaarNumber" /></div>
+
+                            <div class="col-md-3"><label class="form-label fw-semibold">Nationality</label><input id="Nationality" class="form-control" value="@(Model.Form.Nationality ?? "Indian")" /></div>
+                            <div class="col-md-3"><label class="form-label fw-semibold">Religion</label><input id="Religion" class="form-control" value="@Model.Form.Religion" /></div>
+                            <div class="col-md-3"><label class="form-label fw-semibold">Mother Tongue</label><input id="MotherTongue" class="form-control" value="@Model.Form.MotherTongue" /></div>
+                            <div class="col-md-3"><label class="form-label fw-semibold">Second Language</label><input id="SecondLanguage" class="form-control" value="@Model.Form.SecondLanguage" /></div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 2: GUARDIANS & ADDRESSES -->
+                    <div class="step-pane d-none" data-step-pane="2">
+                        <h6 class="fw-bold text-primary mb-3"><i class="bi bi-people me-2"></i>Guardian &amp; Emergency Contact</h6>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-3"><label class="form-label small fw-semibold">Father's Name</label><input id="FatherName" class="form-control form-control-sm" value="@Model.Form.FatherName" /></div>
+                            <div class="col-md-3"><label class="form-label small fw-semibold">Father's Phone</label><input id="FatherPhone" class="form-control form-control-sm" value="@Model.Form.FatherPhone" /></div>
+                            <div class="col-md-3"><label class="form-label small fw-semibold">Father's Email</label><input id="FatherEmail" class="form-control form-control-sm" value="@Model.Form.FatherEmail" /></div>
+                            <div class="col-md-3"><label class="form-label small fw-semibold">Father's Occupation</label><input id="FatherOccupation" class="form-control form-control-sm" value="@Model.Form.FatherOccupation" /></div>
+
+                            <div class="col-md-3"><label class="form-label small fw-semibold">Mother's Name</label><input id="MotherName" class="form-control form-control-sm" value="@Model.Form.MotherName" /></div>
+                            <div class="col-md-3"><label class="form-label small fw-semibold">Mother's Phone</label><input id="MotherPhone" class="form-control form-control-sm" value="@Model.Form.MotherPhone" /></div>
+                            <div class="col-md-3"><label class="form-label small fw-semibold">Mother's Email</label><input id="MotherEmail" class="form-control form-control-sm" value="@Model.Form.MotherEmail" /></div>
+                            <div class="col-md-3"><label class="form-label small fw-semibold">Mother's Occupation</label><input id="MotherOccupation" class="form-control form-control-sm" value="@Model.Form.MotherOccupation" /></div>
+
+                            <div class="col-md-3"><label class="form-label small fw-semibold">Guardian Name</label><input id="GuardianName" class="form-control form-control-sm" value="@Model.Form.GuardianName" /></div>
+                            <div class="col-md-3"><label class="form-label small fw-semibold">Relation</label><input id="GuardianRelation" class="form-control form-control-sm" value="@Model.Form.GuardianRelation" /></div>
+                            <div class="col-md-3"><label class="form-label small fw-semibold">Emergency Contact Name</label><input id="EmergencyContactName" class="form-control form-control-sm" value="@Model.Form.EmergencyContactName" /></div>
+                            <div class="col-md-3"><label class="form-label small fw-semibold">Emergency Phone</label><input id="EmergencyContactPhone" class="form-control form-control-sm" value="@Model.Form.EmergencyContactPhone" /></div>
+                        </div>
+
+                        <hr />
+                        <h6 class="fw-semibold mb-2">Current Address</h6>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-4"><label class="form-label small">Street Address</label><input id="AddressLine1" class="form-control form-control-sm" value="@Model.Form.AddressLine1" /></div>
+                            <div class="col-md-2"><label class="form-label small">City</label><input id="City" class="form-control form-control-sm" value="@Model.Form.City" /></div>
+                            <div class="col-md-2"><label class="form-label small">District</label><input id="District" class="form-control form-control-sm" value="@Model.Form.District" /></div>
+                            <div class="col-md-2"><label class="form-label small">State</label><input id="State" class="form-control form-control-sm" value="@(Model.Form.State ?? "West Bengal")" /></div>
+                            <div class="col-md-2"><label class="form-label small">Pin Code</label><input id="PostalCode" class="form-control form-control-sm" value="@Model.Form.PostalCode" /></div>
+                        </div>
+
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="SameAsCurrentAddress" checked="@Model.Form.SameAsCurrentAddress" />
+                            <label class="form-check-label fw-semibold small" for="SameAsCurrentAddress">Permanent address is same as current address</label>
+                        </div>
+                        <div id="permAddressWrap" class="row g-2 @(Model.Form.SameAsCurrentAddress ? "d-none" : "")">
+                            <div class="col-md-4"><label class="form-label small">Permanent Address</label><input id="PermAddressLine1" class="form-control form-control-sm" value="@Model.Form.PermAddressLine1" /></div>
+                            <div class="col-md-2"><label class="form-label small">City</label><input id="PermCity" class="form-control form-control-sm" value="@Model.Form.PermCity" /></div>
+                            <div class="col-md-2"><label class="form-label small">District</label><input id="PermDistrict" class="form-control form-control-sm" value="@Model.Form.PermDistrict" /></div>
+                            <div class="col-md-2"><label class="form-label small">State</label><input id="PermState" class="form-control form-control-sm" value="@Model.Form.PermState" /></div>
+                            <div class="col-md-2"><label class="form-label small">Pin Code</label><input id="PermPostalCode" class="form-control form-control-sm" value="@Model.Form.PermPostalCode" /></div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 3: ACADEMIC PREFERENCES -->
+                    <div class="step-pane d-none" data-step-pane="3">
+                        <h6 class="fw-bold text-primary mb-3"><i class="bi bi-journal-bookmark me-2"></i>Academic Preferences &amp; Previous School</h6>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Academic Year *</label>
+                                <select id="AcademicSessionId" class="form-select">
+                                    @foreach (var s in Model.SessionOptions) { <option value="@s.Value" selected="@(Model.Form.AcademicSessionId?.ToString() == s.Value)">@s.Text</option> }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Class Applied For *</label>
+                                <select id="ClassAppliedId" class="form-select" required>
+                                    <option value="">-- Select Class --</option>
+                                    @foreach (var c in Model.ClassOptions) { <option value="@c.Value" selected="@(Model.Form.ClassAppliedId?.ToString() == c.Value)">@c.Text</option> }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Preferred Section / Batch</label>
+                                <select id="PreferredSectionId" class="form-select">
+                                    <option value="">-- Assign on Review --</option>
+                                    @foreach (var sec in Model.SectionOptions) { <option value="@sec.Value" selected="@(Model.Form.PreferredSectionId?.ToString() == sec.Value)">@sec.Text</option> }
+                                </select>
+                            </div>
+                            <div class="col-md-4"><label class="form-label fw-semibold">Medium</label><input id="Medium" class="form-control" value="@(Model.Form.Medium ?? "English")" /></div>
+                            <div class="col-md-4"><label class="form-label fw-semibold">Stream (Classes XI–XII)</label><input id="Stream" class="form-control" value="@Model.Form.Stream" placeholder="Science / Commerce / Arts" /></div>
+                            <div class="col-md-4"><label class="form-label fw-semibold">Elective Subjects</label><input id="ElectiveSubjects" class="form-control" value="@Model.Form.ElectiveSubjects" /></div>
+
+                            <div class="col-md-4"><label class="form-label fw-semibold">Previous School Name</label><input id="PreviousSchool" class="form-control" value="@Model.Form.PreviousSchool" /></div>
+                            <div class="col-md-3"><label class="form-label fw-semibold">Previous Board</label><input id="PreviousBoard" class="form-control" value="@Model.Form.PreviousBoard" placeholder="WBBSE / CBSE / ICSE" /></div>
+                            <div class="col-md-2"><label class="form-label fw-semibold">Previous Class</label><input id="PreviousGrade" class="form-control" value="@Model.Form.PreviousGrade" /></div>
+                            <div class="col-md-3"><label class="form-label fw-semibold">Previous Marks (%)</label><input id="PreviousMarks" type="number" step="0.01" class="form-control" value="@Model.Form.PreviousMarks" /></div>
+
+                            <div class="col-md-4"><label class="form-label fw-semibold">Transfer Certificate No</label><input id="TransferCertificateNo" class="form-control" value="@Model.Form.TransferCertificateNo" /></div>
+                            <div class="col-md-4 pt-4">
+                                <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" id="RequiresTransport" checked="@Model.Form.RequiresTransport" /><label class="form-check-label" for="RequiresTransport">Transport Required</label></div>
+                                <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" id="RequiresHostel" checked="@Model.Form.RequiresHostel" /><label class="form-check-label" for="RequiresHostel">Hostel Required</label></div>
+                                <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" id="HasSibling" checked="@Model.Form.HasSibling" /><label class="form-check-label" for="HasSibling">Has Sibling</label></div>
+                            </div>
+                            <div class="col-md-4"><label class="form-label fw-semibold">Medical Notes</label><input id="MedicalConditions" class="form-control" value="@Model.Form.MedicalConditions" /></div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 4: DOCUMENTS -->
+                    <div class="step-pane d-none" data-step-pane="4">
+                        <h6 class="fw-bold text-primary mb-2"><i class="bi bi-file-earmark-arrow-up me-2"></i>Step 2 — Application Documents (PDF, PNG, JPG up to 5 MB)</h6>
+                        <p class="small text-muted mb-3">All 6 documents map directly onto the clean `AdmissionApplications_AA` columns and are transferred to the permanent student record upon Step 5 Student Conversion.</p>
+                        <div class="row g-3">
+                            @foreach (var docSpec in new[] {
+                                ("Photo", "Student Photograph"),
+                                ("BirthCertificate", "Birth Certificate"),
+                                ("NationalId", "Aadhaar Card"),
+                                ("Marksheet", "Previous School Marksheet"),
+                                ("TransferCertificate", "Transfer Certificate"),
+                                ("CasteCertificate", "Caste / Category Certificate")
+                            })
+                            {
+                                <div class="col-md-6">
+                                    <div class="border rounded-3 p-3 bg-white">
+                                        <label class="form-label fw-semibold mb-1">@docSpec.Item2</label>
+                                        <div class="input-group input-group-sm">
+                                            <input type="file" class="form-control doc-file-input" data-doctype="@docSpec.Item1" accept=".pdf,.png,.jpg,.jpeg,.webp" />
+                                            <span class="input-group-text doc-status-badge bg-light text-muted" id="badge_@docSpec.Item1">Ready</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- TAB 5: REVIEW & SUBMIT -->
+                    <div class="step-pane d-none" data-step-pane="5">
+                        <h6 class="fw-bold text-primary mb-3"><i class="bi bi-check2-circle me-2"></i>Review &amp; Submit Application</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6"><div class="p-3 bg-light rounded-3 border"><strong>Applicant:</strong> <span id="revName"></span><br /><strong>Phone:</strong> <span id="revPhone"></span><br /><strong>DOB:</strong> <span id="revDob"></span></div></div>
+                            <div class="col-md-6"><div class="p-3 bg-light rounded-3 border"><strong>Type:</strong> <span id="revType"></span><br /><strong>Class Applied:</strong> <span id="revClass"></span><br /><strong>Father / Guardian:</strong> <span id="revGuardian"></span></div></div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mt-4 pt-3 border-top gap-2">
+                        <button type="button" class="btn btn-outline-secondary d-none" id="btnPrevStep"><i class="bi bi-arrow-left me-1"></i>Previous</button>
+                        <div class="d-flex gap-2 ms-auto">
+                            <button type="button" class="btn btn-outline-primary" id="btnSaveDraft"><i class="bi bi-save me-1"></i>Save Draft</button>
+                            <button type="button" class="btn btn-primary" id="btnNextStep">Next <i class="bi bi-arrow-right ms-1"></i></button>
+                            <button type="button" class="btn btn-success d-none" id="btnSubmitApp"><i class="bi bi-send-check me-1"></i>Submit Application</button>
+                        </div>
+                    </div>
+                </form>
+
+                <div id="confirmationCard" class="d-none text-center py-4">
+                    <div class="display-5 text-success mb-2"><i class="bi bi-check-circle-fill"></i></div>
+                    <h4 class="fw-bold">Application Submitted!</h4>
+                    <div class="d-inline-block bg-light border rounded-3 px-4 py-3 my-2">
+                        <span class="small text-uppercase text-muted d-block">Application Number</span>
+                        <span class="fs-3 fw-bold text-primary" id="confirmedAppNo">APP-2026-00001</span>
+                    </div>
+                    <div class="mt-3 d-flex justify-content-center gap-2">
+                        @if (isStaff)
+                        {
+                            <a href="#" id="adminDetailLink" class="btn btn-success">Open 6-Step Workspace &rarr;</a>
+                        }
+                        <a href="#" id="trackStatusLink" class="btn btn-primary">Track Status</a>
+                        <a href="/Admissions/Apply" class="btn btn-outline-secondary">New Application</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+<script>
+(() => {
+    let currentStep = 1;
+    const totalSteps = 5;
+    const token = () => document.querySelector('#admissionApplyForm input[name="__RequestVerificationToken"]').value;
+
+    function goToStep(step) {
+        currentStep = Math.max(1, Math.min(totalSteps, step));
+        document.querySelectorAll('.step-pane').forEach(p => p.classList.toggle('d-none', Number(p.dataset.stepPane) !== currentStep));
+        document.querySelectorAll('.step-pill').forEach(b => {
+            const s = Number(b.dataset.step);
+            b.classList.toggle('active', s === currentStep);
+            b.querySelector('.badge').className = 'badge me-1 ' + (s === currentStep ? 'bg-primary' : (s < currentStep ? 'bg-success' : 'bg-secondary'));
+        });
+        document.getElementById('stepProgressBar').style.width = (currentStep * 20) + '%';
+        document.getElementById('btnPrevStep').classList.toggle('d-none', currentStep === 1);
+        document.getElementById('btnNextStep').classList.toggle('d-none', currentStep === totalSteps);
+        document.getElementById('btnSubmitApp').classList.toggle('d-none', currentStep !== totalSteps);
+        if (currentStep === 5) populateReview();
+    }
+
+    function collectPayload() {
+        const val = id => document.getElementById(id)?.value || null;
+        const num = id => { const v = val(id); return v !== null && v !== '' ? parseFloat(v) : null; };
+        const chk = id => document.getElementById(id)?.checked || false;
+        return {
+            ApplicationId: val('ApplicationId'),
+            AcademicSessionId: val('AcademicSessionId'),
+            AdmissionType: val('AdmissionType') || 'NEW',
+            ExistingStudentId: val('ExistingStudentId'),
+            ClassAppliedId: val('ClassAppliedId'),
+            PreferredSectionId: val('PreferredSectionId'),
+            FirstName: (val('FirstName') || '').trim(),
+            MiddleName: val('MiddleName'),
+            LastName: (val('LastName') || '').trim(),
+            DateOfBirth: val('DateOfBirth'),
+            Gender: val('Gender'),
+            Phone: (val('Phone') || '').trim(),
+            AlternatePhone: val('AlternatePhone'),
+            Email: val('Email'),
+            BloodGroup: val('BloodGroup'),
+            Category: val('Category'),
+            AadhaarNumber: val('AadhaarNumber'),
+            Nationality: val('Nationality'),
+            Religion: val('Religion'),
+            MotherTongue: val('MotherTongue'),
+            SecondLanguage: val('SecondLanguage'),
+            FatherName: val('FatherName'),
+            FatherPhone: val('FatherPhone'),
+            FatherEmail: val('FatherEmail'),
+            FatherOccupation: val('FatherOccupation'),
+            MotherName: val('MotherName'),
+            MotherPhone: val('MotherPhone'),
+            MotherEmail: val('MotherEmail'),
+            MotherOccupation: val('MotherOccupation'),
+            GuardianName: val('GuardianName'),
+            GuardianRelation: val('GuardianRelation'),
+            EmergencyContactName: val('EmergencyContactName'),
+            EmergencyContactPhone: val('EmergencyContactPhone'),
+            AddressLine1: val('AddressLine1'),
+            City: val('City'),
+            District: val('District'),
+            State: val('State'),
+            PostalCode: val('PostalCode'),
+            SameAsCurrentAddress: chk('SameAsCurrentAddress'),
+            PermAddressLine1: val('PermAddressLine1'),
+            PermCity: val('PermCity'),
+            PermDistrict: val('PermDistrict'),
+            PermState: val('PermState'),
+            PermPostalCode: val('PermPostalCode'),
+            PreviousSchool: val('PreviousSchool'),
+            PreviousBoard: val('PreviousBoard'),
+            PreviousGrade: val('PreviousGrade'),
+            PreviousMarks: num('PreviousMarks'),
+            TransferCertificateNo: val('TransferCertificateNo'),
+            Medium: val('Medium'),
+            Stream: val('Stream'),
+            ElectiveSubjects: val('ElectiveSubjects'),
+            RequiresTransport: chk('RequiresTransport'),
+            RequiresHostel: chk('RequiresHostel'),
+            HasSibling: chk('HasSibling'),
+            MedicalConditions: val('MedicalConditions'),
+            ConfirmDuplicateProceed: val('ConfirmDuplicateProceed') === 'true',
+            WindowOverrideRequested: chk('WindowOverrideRequested'),
+            WindowOverrideReason: val('WindowOverrideReason')
+        };
+    }
+
+    function populateReview() {
+        const clsSel = document.getElementById('ClassAppliedId');
+        document.getElementById('revName').textContent = `${document.getElementById('FirstName').value} ${document.getElementById('LastName').value}`.trim();
+        document.getElementById('revPhone').textContent = document.getElementById('Phone').value || '-';
+        document.getElementById('revDob').textContent = document.getElementById('DateOfBirth').value || '-';
+        document.getElementById('revType').textContent = document.getElementById('AdmissionType').value;
+        document.getElementById('revClass').textContent = clsSel.options[clsSel.selectedIndex]?.text || '-';
+        document.getElementById('revGuardian').textContent = document.getElementById('FatherName').value || document.getElementById('MotherName').value || document.getElementById('GuardianName').value || '-';
+    }
+
+    async function postJson(url, body) {
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token() }, body: JSON.stringify(body) });
+        return { ok: res.ok, status: res.status, body: await res.json() };
+    }
+
+    async function ensureDraftAndUploadPendingDocs() {
+        const inputs = [...document.querySelectorAll('.doc-file-input')].filter(i => i.files && i.files.length > 0);
+        if (inputs.length === 0) return true;
+        let appId = document.getElementById('ApplicationId').value;
+        let appNo = '';
+        if (!appId) {
+            const draftRes = await postJson('/Admissions/SaveDraft', collectPayload());
+            if (!draftRes.ok || !draftRes.body?.data) {
+                window.IMSAlert?.warning(draftRes.body?.message || 'Save draft first before uploading documents.');
+                return false;
+            }
+            appId = draftRes.body.data.id || draftRes.body.id;
+            appNo = draftRes.body.data.applicationNo || '';
+            document.getElementById('ApplicationId').value = appId;
+        }
+        for (const inp of inputs) {
+            const dt = inp.dataset.doctype;
+            const badge = document.getElementById('badge_' + dt);
+            badge.textContent = 'Uploading...';
+            const fd = new FormData();
+            fd.append('applicationId', appId);
+            fd.append('appNo', appNo);
+            fd.append('tokenOrPhone', document.getElementById('Phone').value);
+            fd.append('docTypeCode', dt);
+            fd.append('file', inp.files[0]);
+            fd.append('__RequestVerificationToken', token());
+            const r = await fetch('/Admissions/PortalUploadDocument', { method: 'POST', body: fd });
+            const j = await r.json();
+            badge.textContent = r.ok ? 'Uploaded' : 'Failed';
+            badge.className = 'input-group-text doc-status-badge ' + (r.ok ? 'bg-success text-white' : 'bg-danger text-white');
+            if (r.ok) inp.value = '';
+            else window.IMSAlert?.error(j?.message || 'Document upload failed.');
+        }
+        return true;
+    }
+
+    document.querySelectorAll('.step-pill').forEach(btn => btn.addEventListener('click', () => goToStep(Number(btn.dataset.step))));
+    document.getElementById('btnPrevStep').addEventListener('click', () => goToStep(currentStep - 1));
+    document.getElementById('btnNextStep').addEventListener('click', async () => {
+        if (currentStep === 4) await ensureDraftAndUploadPendingDocs();
+        goToStep(currentStep + 1);
+    });
+    document.getElementById('SameAsCurrentAddress').addEventListener('change', e => document.getElementById('permAddressWrap').classList.toggle('d-none', e.target.checked));
+    document.getElementById('AdmissionType').addEventListener('change', e => document.getElementById('readmissionLookupWrap').classList.toggle('d-none', e.target.value !== 'READMISSION'));
+
+    document.getElementById('ClassAppliedId').addEventListener('change', async () => {
+        const cls = document.getElementById('ClassAppliedId').value;
+        const ses = document.getElementById('AcademicSessionId').value;
+        const secSel = document.getElementById('PreferredSectionId');
+        secSel.innerHTML = '<option value="">-- Assign on Review --</option>';
+        if (!cls) return;
+        const list = await (await fetch(`/Admissions/Sections?sessionId=${encodeURIComponent(ses)}&classId=${encodeURIComponent(cls)}`)).json();
+        list.forEach(s => { const o = document.createElement('option'); o.value = s.value; o.textContent = s.text; secSel.appendChild(o); });
+    });
+
+    document.getElementById('btnSearchExisting')?.addEventListener('click', async () => {
+        const term = document.getElementById('readmissionSearchInput').value.trim();
+        const box = document.getElementById('readmissionResults');
+        if (term.length < 2) { window.IMSAlert?.warning('Enter at least 2 characters.'); return; }
+        const r = await fetch(`/Admissions/SearchReadmission?term=${encodeURIComponent(term)}`);
+        if (!r.ok) { window.IMSAlert?.error('Re-admission student lookup requires staff sign-in.'); return; }
+        const list = await r.json();
+        box.innerHTML = list.length === 0 ? '<div class="list-group-item text-muted small">No matching students found.</div>' : '';
+        list.forEach(c => {
+            const b = document.createElement('button'); b.type = 'button';
+            b.className = 'list-group-item list-group-item-action d-flex justify-content-between';
+            b.innerHTML = `<span><strong>${c.fullName}</strong> (${c.admissionNumber})</span>` + (c.unpaidDues > 0 ? `<span class="badge bg-warning text-dark">Dues: INR ${c.unpaidDues}</span>` : `<span class="badge bg-success">Clear</span>`);
+            b.onclick = () => { window.location.href = `/Admissions/Readmission?existingStudentId=${c.studentId}`; };
+            box.appendChild(b);
+        });
+    });
+
+    document.getElementById('btnSaveDraft').addEventListener('click', async () => {
+        const res = await postJson('/Admissions/SaveDraft', collectPayload());
+        if (res.ok && res.body?.data) {
+            document.getElementById('ApplicationId').value = res.body.data.id || res.body.id;
+            window.IMSAlert?.success(res.body.message);
+        } else window.IMSAlert?.warning(res.body?.message || 'Unable to save draft.');
+    });
+
+    document.getElementById('btnSubmitApp').addEventListener('click', async () => {
+        await ensureDraftAndUploadPendingDocs();
+        const res = await postJson('/Admissions/Submit', collectPayload());
+        if (res.ok && res.body?.data) {
+            const appId = res.body.data.id || res.body.id;
+            const appNo = res.body.data.applicationNo;
+            const phone = document.getElementById('Phone').value;
+            document.getElementById('confirmedAppNo').textContent = appNo;
+            document.getElementById('trackStatusLink').href = `/Admissions/Track?appNo=${encodeURIComponent(appNo)}&phoneOrToken=${encodeURIComponent(phone)}`;
+            const admLink = document.getElementById('adminDetailLink');
+            if (admLink) admLink.href = `/Admissions/Details/${appId}`;
+            document.getElementById('admissionApplyForm').classList.add('d-none');
+            document.getElementById('confirmationCard').classList.remove('d-none');
+            window.IMSAlert?.success(res.body.message);
+        } else if (res.body?.errors?.code === 'DUPLICATE_WARNING') {
+            window.IMSAlert?.confirm(res.body.message + ' Submit anyway?', {
+                onConfirm: () => { document.getElementById('ConfirmDuplicateProceed').value = 'true'; document.getElementById('btnSubmitApp').click(); }
+            });
+        } else window.IMSAlert?.warning(res.body?.message || 'Submission failed.');
+    });
+})();
+</script>
+}

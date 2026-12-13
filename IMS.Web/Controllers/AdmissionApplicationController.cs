@@ -20,12 +20,17 @@ namespace IMS.Web.Controllers
     public class AdmissionApplicationController : Controller
     {
         protected readonly IAdmissionApplicationService _service;
+        protected readonly IAdmissionWindowService? _windowService;
         protected readonly ILogger<AdmissionApplicationController> _logger;
 
-        public AdmissionApplicationController(IAdmissionApplicationService service, ILogger<AdmissionApplicationController> logger)
+        public AdmissionApplicationController(
+            IAdmissionApplicationService service,
+            ILogger<AdmissionApplicationController> logger,
+            IAdmissionWindowService? windowService = null)
         {
             _service = service;
             _logger = logger;
+            _windowService = windowService;
         }
 
         protected Guid CurrentTenantId
@@ -56,29 +61,53 @@ namespace IMS.Web.Controllers
         }
 
         [Permission(Permissions.AddAdmissionApplication)]
-        public IActionResult Create(string? admissionType = null)
+        public async Task<IActionResult> Create(string? admissionType = null, Guid? academicYearId = null)
         {
             var vm = new AdmissionApplicationFormViewModel
             {
-                AA_AdmissionType = string.IsNullOrWhiteSpace(admissionType) ? "New Admission" : admissionType
+                AA_AdmissionType = string.IsNullOrWhiteSpace(admissionType) ? "New Admission" : admissionType,
+                AA_AcademicYearId = academicYearId
             };
             _service.PopulateDropdowns(vm);
+            if (_windowService != null)
+            {
+                var check = await _windowService.CheckAsync(CurrentTenantId, vm.AA_AcademicYearId, vm.AA_AdmissionType, User.ToAdmissionWindowUserContext(HttpContext));
+                vm.WindowStatus = check;
+                if (!check.Allowed && !check.OverrideAvailable)
+                    Response.StatusCode = 403;
+            }
             return View("~/Views/AdmissionApplication/Create.cshtml", vm);
         }
 
         [Permission(Permissions.AddAdmissionApplication)]
-        public async Task<IActionResult> Readmission(Guid? studentId = null)
+        public async Task<IActionResult> Readmission(Guid? studentId = null, Guid? academicYearId = null)
         {
+            var userCtx = User.ToAdmissionWindowUserContext(HttpContext);
             if (studentId.HasValue && studentId.Value != Guid.Empty)
             {
                 var prep = await _service.PrepareReadmissionAsync(CurrentTenantId, studentId.Value);
                 if (prep != null)
                 {
+                    if (_windowService != null)
+                    {
+                        var check = await _windowService.CheckAsync(CurrentTenantId, academicYearId ?? prep.Application.AA_AcademicYearId, "READMISSION", userCtx);
+                        prep.WindowStatus = check;
+                        prep.Application.WindowStatus = check;
+                        if (!check.Allowed && !check.OverrideAvailable)
+                            Response.StatusCode = 403;
+                    }
                     ViewBag.ReadmissionContext = prep;
                     return View("~/Views/AdmissionApplication/Create.cshtml", prep.Application);
                 }
             }
-            return View("~/Views/AdmissionApplication/Readmission.cshtml", new ReadmissionRequestViewModel());
+            var rmVm = new ReadmissionRequestViewModel();
+            if (_windowService != null)
+            {
+                rmVm.WindowStatus = await _windowService.CheckAsync(CurrentTenantId, academicYearId, "READMISSION", userCtx);
+                if (!rmVm.WindowStatus.Allowed && !rmVm.WindowStatus.OverrideAvailable)
+                    Response.StatusCode = 403;
+            }
+            return View("~/Views/AdmissionApplication/Readmission.cshtml", rmVm);
         }
 
         [Permission(Permissions.UpdateAdmissionApplication)]
@@ -87,6 +116,10 @@ namespace IMS.Web.Controllers
             if (CurrentTenantId == Guid.Empty) return Unauthorized();
             var vm = await _service.GetForEditAsync(id, CurrentTenantId);
             if (vm == null) return NotFound();
+            if (_windowService != null)
+            {
+                vm.WindowStatus = await _windowService.CheckAsync(CurrentTenantId, vm.AA_AcademicYearId, vm.AA_AdmissionType, User.ToAdmissionWindowUserContext(HttpContext), null, id);
+            }
             return View("~/Views/AdmissionApplication/Edit.cshtml", vm);
         }
 
@@ -96,7 +129,24 @@ namespace IMS.Web.Controllers
             if (CurrentTenantId == Guid.Empty) return Unauthorized();
             var vm = await _service.GetDetailsAsync(id, CurrentTenantId);
             if (vm == null) return NotFound();
+            if (_windowService != null)
+            {
+                vm.WindowStatus = await _windowService.CheckAsync(CurrentTenantId, vm.AA_AcademicYearId, vm.AA_AdmissionType, User.ToAdmissionWindowUserContext(HttpContext), null, id);
+            }
             return View("~/Views/AdmissionApplication/Details.cshtml", vm);
+        }
+
+        [HttpGet]
+        [Permission(Permissions.ViewAdmissionApplication)]
+        public async Task<IActionResult> CheckWindowStatus(Guid? academicYearId = null, string? admissionType = null, Guid? applicationId = null)
+        {
+            if (_windowService == null)
+                return this.JsonAlertSuccess("Window control inactive.", null, new { allowed = true });
+
+            var check = await _windowService.CheckAsync(
+                CurrentTenantId, academicYearId, admissionType ?? "NEW",
+                User.ToAdmissionWindowUserContext(HttpContext), null, applicationId);
+            return this.JsonAlertSuccess("Window status loaded.", check.Window?.AW_Id, check);
         }
 
         [HttpPost, ValidateAntiForgeryToken]
@@ -108,10 +158,8 @@ namespace IMS.Web.Controllers
 
             try
             {
-                var r = await _service.CreateAsync(model, CurrentTenantId, CurrentUserId);
-                return r.Success
-                    ? this.JsonAlertSuccess(r.Message ?? AlertMessages.Created("Application"), r.Id, r.Data)
-                    : this.JsonAlertWarning(r.Message ?? AlertMessages.Validation, r.Message?.Contains("Duplicate", StringComparison.OrdinalIgnoreCase) == true ? 409 : 422);
+                var r = await _service.CreateAsync(model, CurrentTenantId, CurrentUserId, User.ToAdmissionWindowUserContext(HttpContext));
+                return ToAdmissionResult(r, AlertMessages.Created("Application"));
             }
             catch (SqlException ex)
             {
@@ -131,10 +179,8 @@ namespace IMS.Web.Controllers
         {
             try
             {
-                var r = await _service.SaveDraftAsync(model, CurrentTenantId, CurrentUserId);
-                return r.Success
-                    ? this.JsonAlertSuccess(r.Message ?? "Draft saved.", r.Id, r.Data)
-                    : this.JsonAlertWarning(r.Message ?? AlertMessages.Validation, 422);
+                var r = await _service.SaveDraftAsync(model, CurrentTenantId, CurrentUserId, User.ToAdmissionWindowUserContext(HttpContext));
+                return ToAdmissionResult(r, "Draft saved.");
             }
             catch (SqlException ex)
             {
@@ -157,10 +203,8 @@ namespace IMS.Web.Controllers
 
             try
             {
-                var r = await _service.UpdateAsync(model, CurrentTenantId, CurrentUserId);
-                return r.Success
-                    ? this.JsonAlertSuccess(r.Message ?? AlertMessages.Updated("Application"), r.Id, r.Data)
-                    : this.JsonAlertWarning(r.Message ?? AlertMessages.Validation, 422);
+                var r = await _service.UpdateAsync(model, CurrentTenantId, CurrentUserId, User.ToAdmissionWindowUserContext(HttpContext));
+                return ToAdmissionResult(r, AlertMessages.Updated("Application"));
             }
             catch (SqlException ex)
             {
@@ -203,10 +247,8 @@ namespace IMS.Web.Controllers
         {
             try
             {
-                var r = await _service.ReviewAsync(model, CurrentTenantId, CurrentUserId);
-                return r.Success
-                    ? this.JsonAlertSuccess(r.Message ?? "Review decision saved.", model.AA_Id, r.Data)
-                    : this.JsonAlertWarning(r.Message ?? "Review failed.", 422);
+                var r = await _service.ReviewAsync(model, CurrentTenantId, CurrentUserId, User.ToAdmissionWindowUserContext(HttpContext));
+                return ToAdmissionResult(r, "Review decision saved.", model.AA_Id);
             }
             catch (SqlException ex)
             {
@@ -226,10 +268,8 @@ namespace IMS.Web.Controllers
         {
             try
             {
-                var r = await _service.EnrollStudentAsync(model, CurrentTenantId, CurrentUserId);
-                return r.Success
-                    ? this.JsonAlertSuccess(r.Message ?? "Student enrolled successfully.", r.Id, r.Data)
-                    : this.JsonAlertWarning(r.Message ?? "Enrollment validation failed.", 422);
+                var r = await _service.EnrollStudentAsync(model, CurrentTenantId, CurrentUserId, User.ToAdmissionWindowUserContext(HttpContext));
+                return ToAdmissionResult(r, "Student enrolled successfully.");
             }
             catch (SqlException ex)
             {
@@ -339,7 +379,7 @@ namespace IMS.Web.Controllers
                     discountId, admissionType, requiresTransport, requiresHostel, installmentPlan, dueDate);
 
                 if (bd == null)
-                    return this.JsonAlertWarning("No active Fee Structure matches the selected Academic Year / Class / Admission Type.", 404);
+                    return this.JsonAlertWarning("No active Fee Structure matches the selected Academic Year / Course / Admission Type.", StatusCodes.Status200OK);
 
                 return this.JsonAlertSuccess("Fee breakdown calculated from Fee Master.", bd.FeeStructureId, bd);
             }
@@ -376,12 +416,20 @@ namespace IMS.Web.Controllers
 
         [HttpGet]
         [Permission(Permissions.AddAdmissionApplication)]
-        public async Task<IActionResult> PrepareReadmission(Guid studentId)
+        public async Task<IActionResult> PrepareReadmission(Guid studentId, Guid? academicYearId = null)
         {
             var req = await _service.PrepareReadmissionAsync(CurrentTenantId, studentId);
-            return req == null
-                ? this.JsonAlertWarning("Student profile not found.", 404)
-                : this.JsonAlertSuccess("Candidate profile loaded.", studentId, req);
+            if (req == null)
+                return this.JsonAlertWarning("Student profile not found.", 404);
+
+            if (_windowService != null)
+            {
+                var check = await _windowService.CheckAsync(CurrentTenantId, academicYearId ?? req.AcademicYearId, "READMISSION", User.ToAdmissionWindowUserContext(HttpContext));
+                req.WindowStatus = check;
+                if (!check.Allowed && !check.OverrideAvailable)
+                    return this.JsonAlertError(check.Message, 403);
+            }
+            return this.JsonAlertSuccess("Candidate profile loaded.", studentId, req);
         }
 
         [HttpPost, ValidateAntiForgeryToken]
@@ -390,10 +438,8 @@ namespace IMS.Web.Controllers
         {
             try
             {
-                var r = await _service.CreateGatewayCheckoutAsync(request, CurrentTenantId);
-                return r.Success
-                    ? this.JsonAlertSuccess(r.Message ?? "Order created.", r.Id, r.Data)
-                    : this.JsonAlertWarning(r.Message ?? "Unable to initialize gateway.", 422);
+                var r = await _service.CreateGatewayCheckoutAsync(request, CurrentTenantId, User.ToAdmissionWindowUserContext(HttpContext));
+                return ToAdmissionResult(r, "Order created.");
             }
             catch (Exception ex)
             {
@@ -442,6 +488,23 @@ namespace IMS.Web.Controllers
                 _logger.LogError(ex, "Error in gateway webhook");
                 return this.JsonAlertError(AlertMessages.Failed, 500);
             }
+        }
+
+        private IActionResult ToAdmissionResult(ServiceResult r, string defaultSuccess, Guid? fallbackId = null)
+        {
+            if (r.Success)
+                return this.JsonAlertSuccess(r.Message ?? defaultSuccess, r.Id ?? fallbackId, r.Data);
+
+            int status = r.Message?.Contains("Duplicate", StringComparison.OrdinalIgnoreCase) == true ? 409 : 422;
+            if (r.Data != null)
+            {
+                var prop = r.Data.GetType().GetProperty("httpStatusCode");
+                if (prop?.GetValue(r.Data) is int code && code >= 400)
+                    status = code;
+            }
+            return status == 403
+                ? this.JsonAlertError(r.Message ?? "Admission window is closed.", 403)
+                : this.JsonAlertWarning(r.Message ?? AlertMessages.Validation, status);
         }
 
         private Dictionary<string, string> ExtractModelStateErrors()

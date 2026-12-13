@@ -3,8 +3,13 @@ using StackExchange.Redis;
 using IMS.Helpers.Options;
 using IMS.Web.Extensions;
 using IMS.Web.HostedServices;
+using IMS.Web.Modules.Admission;
+using IMS.Web.Modules.Hostel;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Initialize hosted school TenantId from appsettings.json (AppSettings:TenantId)
+IMS.Helpers.Constants.HardcodedMasterData.ConfigureTenant(builder.Configuration["AppSettings:TenantId"]);
 
 // Redis connection
 var redisConnection = builder.Configuration["Redis:Connection"]?? throw new InvalidOperationException("Redis connection string is not configured.");
@@ -27,12 +32,19 @@ builder.Services.AddIMSDataAccess();
 // Business/service layer
 builder.Services.AddIMSBusinessServices();
 
+// Isolated Hostel Module
+builder.Services.AddHostelModule();
+
+// Clean Architecture Student Admission Module
+builder.Services.AddCleanAdmissionModule();
+
 // Keycloak auth
 builder.Services.AddKeycloakAuth(builder.Configuration);
 builder.Services.AddPermissionAuthorization();
 
 // Startup sync hosted service
 builder.Services.AddHostedService<PermissionSyncStartupService>();
+builder.Services.AddHostedService<IMS.Services.IdCard.IdCardBackgroundWorker>();
 
 builder.Services.AddControllersWithViews();
 

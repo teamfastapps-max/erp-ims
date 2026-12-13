@@ -15,42 +15,44 @@
 </form>
 
 @section Scripts {
+<script src="~/js/admission-application-fee.js"></script>
 <script>
 $(function () {
-    Dropdown.load({ element: '#AA_BranchId', entityType: 'Branch', defaultText: '-- Select Campus --', includeDefault: true, selectedValue: $('#AA_BranchId').data('selected-value') });
-    Dropdown.load({ element: '#AA_AcademicYearId', entityType: 'AcademicYear', defaultText: '-- Select Year --', includeDefault: true, selectedValue: $('#AA_AcademicYearId').data('selected-value') });
-    Dropdown.load({ element: '#AA_ClassId', entityType: 'Class', defaultText: '-- Select Class --', includeDefault: true, selectedValue: $('#AA_ClassId').data('selected-value') });
-    Dropdown.load({ element: '#AA_SectionId', entityType: 'Section', defaultText: '-- Select Section --', includeDefault: true, selectedValue: $('#AA_SectionId').data('selected-value') });
-    Dropdown.load({ element: '#AA_CourseId', entityType: 'Course', defaultText: '-- Select Course/Grade --', includeDefault: true, selectedValue: $('#AA_CourseId').data('selected-value'), success: refreshDependentFeeAndBatches });
-    Dropdown.load({ element: '#AA_BatchId', entityType: 'Batch', defaultText: '-- Select Batch (Optional) --', includeDefault: true, selectedValue: $('#AA_BatchId').data('selected-value') });
-    Dropdown.load({ element: '#AA_FeeStructureId', entityType: 'FeeStructure', defaultText: '-- Auto-Select by Class & Type --', includeDefault: true, selectedValue: $('#AA_FeeStructureId').data('selected-value') });
-    Dropdown.load({ element: '#AA_BloodGroup', entityType: 'BloodGroup', defaultText: '-- Select Blood Group --', includeDefault: true, selectedValue: $('#AA_BloodGroup').data('selected-value') });
-    Dropdown.load({ element: '#AA_GuardianRelation', entityType: 'Relation', defaultText: '-- Select Relation --', includeDefault: true, selectedValue: $('#AA_GuardianRelation').data('selected-value') });
-    Dropdown.load({ element: '#AA_Status', entityType: 'AdmissionStatus', defaultText: '-- Select Status --', includeDefault: false, selectedValue: $('#AA_Status').data('selected-value') || 'Submitted' });
+    AdmissionApplicationForm.init();
 
-    function refreshDependentFeeAndBatches() {
-        var ay = $('#AA_AcademicYearId').val() || '';
-        var courseId = $('#AA_CourseId').val() || '';
-        var admType = $('#AA_AdmissionType').val() || 'New Admission';
-        if (courseId) {
-            Dropdown.load({ element: '#AA_BatchId', entityType: 'Batch', parentId: courseId, defaultText: '-- Select Batch --', includeDefault: true, selectedValue: $('#AA_BatchId').data('selected-value') });
-        }
-        $.get('/AdmissionApplication/GetDependentFeeStructures', { academicYearId: ay, courseId: courseId, admissionType: admType }, function (res) {
-            if (res && res.success && Array.isArray(res.data)) {
-                var $fs = $('#AA_FeeStructureId');
-                var prev = $fs.val() || $fs.data('selected-value');
-                if (res.data.length > 0) {
-                    $fs.empty().append('<option value="">-- Select Matching Fee Structure --</option>');
-                    res.data.forEach(function (item) {
-                        var sel = prev && prev.toLowerCase() === item.value.toLowerCase() ? ' selected' : '';
-                        $fs.append('<option value="' + item.value + '"' + sel + '>' + $('<div>').text(item.text).html() + '</option>');
-                    });
+    function syncApplyButtonsFromBanner() {
+        var $b = $('#admissionWindowBanner');
+        if (!$b.length) return;
+        var allowed = $b.data('allowed') === true || $b.attr('data-allowed') === 'true';
+        var ovAvail = $b.data('override-available') === true || $b.attr('data-override-available') === 'true';
+        var disable = !allowed && !ovAvail;
+        $('#btnSaveApplication, #btnSaveDraft').prop('disabled', disable);
+    }
+    syncApplyButtonsFromBanner();
+
+    $('#AA_AcademicYearId, #AA_AdmissionType').on('change', function () {
+        $.get('/AdmissionApplication/CheckWindowStatus', {
+            academicYearId: $('#AA_AcademicYearId').val() || '',
+            admissionType: $('#AA_AdmissionType').val() || 'New Admission'
+        }, function (res) {
+            if (res && res.success && res.data) {
+                var w = res.data;
+                var $b = $('#admissionWindowBanner');
+                if ($b.length) {
+                    $b.attr('data-allowed', w.allowed ? 'true' : 'false')
+                      .attr('data-override-available', w.overrideAvailable ? 'true' : 'false');
+                    $b.removeClass('alert-success alert-warning alert-danger border-success-subtle border-warning border-danger-subtle')
+                      .addClass(w.allowed ? 'alert-success border-success-subtle' : (w.overrideAvailable ? 'alert-warning border-warning' : 'alert-danger border-danger-subtle'));
+                    $b.find('strong').first().text(w.dateRangeDisplay || w.academicYearName || '');
+                    $b.find('.badge').first().text(w.statusBadgeText || '');
+                    if (!w.allowed && w.overrideAvailable) {
+                        $('#windowOverrideBlock').removeClass('d-none');
+                    }
                 }
+                syncApplyButtonsFromBanner();
             }
         });
-    }
-
-    $('#AA_CourseId, #AA_AcademicYearId, #AA_AdmissionType').on('change', refreshDependentFeeAndBatches);
+    });
 
     function submitApplication(asDraft) {
         var form = document.getElementById("aaCreateForm");

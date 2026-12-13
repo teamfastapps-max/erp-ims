@@ -15,18 +15,10 @@
 </form>
 
 @section Scripts {
+<script src="~/js/admission-application-fee.js"></script>
 <script>
 $(function () {
-    Dropdown.load({ element: '#AA_BranchId', entityType: 'Branch', defaultText: '-- Select Campus --', includeDefault: true, selectedValue: $('#AA_BranchId').data('selected-value') });
-    Dropdown.load({ element: '#AA_AcademicYearId', entityType: 'AcademicYear', defaultText: '-- Select Year --', includeDefault: true, selectedValue: $('#AA_AcademicYearId').data('selected-value') });
-    Dropdown.load({ element: '#AA_ClassId', entityType: 'Class', defaultText: '-- Select Class --', includeDefault: true, selectedValue: $('#AA_ClassId').data('selected-value') });
-    Dropdown.load({ element: '#AA_SectionId', entityType: 'Section', defaultText: '-- Select Section --', includeDefault: true, selectedValue: $('#AA_SectionId').data('selected-value') });
-    Dropdown.load({ element: '#AA_CourseId', entityType: 'Course', defaultText: '-- Select Course/Grade --', includeDefault: true, selectedValue: $('#AA_CourseId').data('selected-value') });
-    Dropdown.load({ element: '#AA_BatchId', entityType: 'Batch', defaultText: '-- Select Batch (Optional) --', includeDefault: true, selectedValue: $('#AA_BatchId').data('selected-value') });
-    Dropdown.load({ element: '#AA_FeeStructureId', entityType: 'FeeStructure', defaultText: '-- Select Fee Structure --', includeDefault: true, selectedValue: $('#AA_FeeStructureId').data('selected-value') });
-    Dropdown.load({ element: '#AA_BloodGroup', entityType: 'BloodGroup', defaultText: '-- Select Blood Group --', includeDefault: true, selectedValue: $('#AA_BloodGroup').data('selected-value') });
-    Dropdown.load({ element: '#AA_GuardianRelation', entityType: 'Relation', defaultText: '-- Select Relation --', includeDefault: true, selectedValue: $('#AA_GuardianRelation').data('selected-value') });
-    Dropdown.load({ element: '#AA_Status', entityType: 'AdmissionStatus', defaultText: '-- Select Status --', includeDefault: false, selectedValue: $('#AA_Status').data('selected-value') });
+    AdmissionApplicationForm.init();
 
     function submitEdit(asDraft) {
         var form = document.getElementById("aaEditForm");

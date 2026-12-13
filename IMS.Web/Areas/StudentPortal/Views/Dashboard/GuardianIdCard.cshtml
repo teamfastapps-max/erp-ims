@@ -1,77 +1,99 @@
 @model IMS.Models.Portal.GuardianIdCardViewModel
+@using IMS.Web.Extensions
 @{
-    ViewData["Title"] = "Guardian Identity Card";
+    ViewData["Title"] = "Guardian ID card";
+
+    var guardianPhone = !string.IsNullOrWhiteSpace(Model.Phone) ? Model.Phone.Trim() : "-";
+    var guardianEmail = !string.IsNullOrWhiteSpace(Model.Email) ? Model.Email.Trim() : "-";
+    var guardianRole = !string.IsNullOrWhiteSpace(Model.Occupation) ? Model.Occupation.Trim() : "Guardian / Parent";
+    var orgName = (Model.OrganizationName ?? "INSTITUTE OF EDUCATION").ToUpperInvariant();
+    var displayYear = DateTime.UtcNow.Year.ToString();
+    var qrPayload = $"GUARDIAN|{(Model.Phone ?? Model.GuardianId.ToString("N")[..8])}";
 }
 
-<div class="d-flex align-items-center justify-content-between mb-4 no-print">
+<div class="student-idc-topbar no-print">
     <div>
-        <h4 class="fw-bold mb-1"><i class="fa-solid fa-id-card-clip text-primary me-2"></i>Guardian Identity Card</h4>
-        <p class="text-muted small mb-0">Official authorization pass for student pickup and parent-teacher communication</p>
+        <h4 class="student-idc-heading">Guardian ID card</h4>
+        <p class="student-idc-subheading">Official authorization pass for student pickup and campus visits.</p>
     </div>
-    <button onclick="window.print()" class="btn btn-primary rounded-pill px-4 shadow-sm">
-        <i class="fa-solid fa-print me-2"></i>Print Guardian Card
-    </button>
+
+    <div class="student-idc-actions">
+        <button type="button" onclick="window.print()" class="student-idc-btn-primary">
+            Print ID card
+        </button>
+    </div>
 </div>
 
-<!-- Digital Guardian ID Card -->
-<div class="id-card-wrapper">
-    <div class="id-card-container">
-        <div class="id-card-header guardian-header">
-            <div class="id-card-lanyard-hole"></div>
-            <div class="fw-bold fs-5 text-uppercase letter-spacing-1 mt-2">@(Model.OrganizationName ?? "INSTITUTE OF EDUCATION")</div>
-            <div class="small opacity-90 fw-medium">Authorized Parent / Guardian Gate Pass</div>
-            <div class="mt-2 text-center">
-                <span class="badge bg-white text-dark fw-bold px-3 py-1 text-uppercase shadow-sm" style="font-size: 0.7rem; letter-spacing: 0.5px;">GUARDIAN GATE PASS</span>
+<!-- Official Landscape Guardian ID Card -->
+<div class="student-idc-stage">
+    <div class="student-idc-card">
+        <div class="student-idc-header">
+            <div>
+                <div class="student-idc-org">@orgName</div>
+                <div class="student-idc-branch">Authorized Parent / Guardian Pass</div>
+            </div>
+            <div class="student-idc-header-right">
+                <div class="student-idc-badge-label">GUARDIAN ID</div>
+                <div class="student-idc-year">@displayYear</div>
             </div>
         </div>
 
-        <div class="id-card-body">
-            <div class="id-card-photo-wrapper">
-                <div class="id-card-photo guardian-photo">
-                    <i class="fa-solid fa-user-tie"></i>
+        <div class="student-idc-body">
+            <div class="student-idc-media">
+                <div class="student-idc-photo-box">
+                    <div class="student-idc-photo-fallback">
+                        <svg width="56" height="56" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M12 12c2.48 0 4.5-2.02 4.5-4.5S14.48 3 12 3 7.5 5.02 7.5 7.5 9.52 12 12 12zm0 2.25c-3.01 0-9 1.51-9 4.5V21h18v-2.25c0-2.99-5.99-4.5-9-4.5z" />
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="student-idc-qr-box" title="Verification Code: @qrPayload">
+                    @Html.Raw(QrCodeSvgHelper.GenerateSvg(qrPayload, 70))
                 </div>
             </div>
 
-            <h5 class="fw-bold text-dark mb-1">@(string.IsNullOrWhiteSpace(Model.GuardianName) ? "Authorized Guardian" : Model.GuardianName)</h5>
-            <div class="text-muted small mb-3">
-                <i class="fa-solid fa-phone text-primary me-1"></i> Phone: <strong>@(string.IsNullOrWhiteSpace(Model.Phone) ? "+91-XXXXXXXXXX" : Model.Phone)</strong>
-            </div>
+            <div class="student-idc-details">
+                <h5 class="student-idc-name">@(string.IsNullOrWhiteSpace(Model.GuardianName) ? "Authorized Guardian" : Model.GuardianName)</h5>
+                <span class="student-idc-code-pill">@guardianRole</span>
 
-            <div class="text-start mb-2">
-                <div class="fw-bold small text-muted text-uppercase mb-1" style="font-size: 0.72rem; letter-spacing: 0.5px;">
-                    <i class="fa-solid fa-children text-primary me-1"></i> Authorized Wards (Children):
-                </div>
-                <div class="border rounded-3 p-2 bg-light">
-                    @if (Model.Wards != null && Model.Wards.Any())
-                    {
-                        @foreach (var ward in Model.Wards)
+                <div class="student-idc-meta">
+                    <span class="student-idc-meta-label">Phone</span>
+                    <span class="student-idc-meta-value">@guardianPhone</span>
+
+                    <span class="student-idc-meta-label">Email</span>
+                    <span class="student-idc-meta-value">@guardianEmail</span>
+
+                    <span class="student-idc-meta-label">Authorized wards</span>
+                    <span class="student-idc-meta-value">
+                        @if (Model.Wards != null && Model.Wards.Any())
                         {
-                            <div class="d-flex justify-content-between align-items-center py-1 border-bottom border-light-subtle last-border-0">
-                                <div>
-                                    <div class="fw-bold text-dark" style="font-size: 0.85rem;">@ward.StudentName</div>
-                                    <div class="text-muted" style="font-size: 0.72rem;">Adm: @(ward.AdmissionNumber ?? "ADM-001") • @(ward.BatchName ?? "General Batch")</div>
-                                </div>
-                                <span class="badge bg-primary-subtle text-primary" style="font-size: 0.68rem;">Student</span>
+                            <div class="d-flex flex-column gap-1">
+                                @foreach (var ward in Model.Wards)
+                                {
+                                    var wardMeta = !string.IsNullOrWhiteSpace(ward.AdmissionNumber)
+                                        ? $" ({ward.AdmissionNumber}" + (!string.IsNullOrWhiteSpace(ward.BatchName) ? $", {ward.BatchName}" : "") + ")"
+                                        : (!string.IsNullOrWhiteSpace(ward.BatchName) ? $" ({ward.BatchName})" : "");
+                                    <div>
+                                        <span>@ward.StudentName</span>@if (!string.IsNullOrEmpty(wardMeta))
+                                        {
+                                            <span style="font-weight: 400; color: var(--muted);">@wardMeta</span>
+                                        }
+                                    </div>
+                                }
                             </div>
                         }
-                    }
-                    else
-                    {
-                        <div class="text-muted small py-1 text-center">Primary Linked Student</div>
-                    }
+                        else
+                        {
+                            <span>Primary Linked Student</span>
+                        }
+                    </span>
                 </div>
-            </div>
-
-            <!-- QR Verification Code -->
-            <div class="p-2 border rounded-3 bg-light d-inline-block text-center mt-2">
-                <i class="fa-solid fa-qrcode fs-2 text-dark"></i>
-                <div class="text-muted fw-mono" style="font-size: 0.65rem;">@(Model.Phone ?? "VERIFIED-PASS")</div>
             </div>
         </div>
 
-        <div class="id-card-footer">
-            <div>Please present this pass for student pickup from campus or school bus.</div>
-            <div class="fw-semibold text-dark mt-1">Campus Security Helpline: 9000000001</div>
+        <div class="student-idc-footer">
+            Present this pass for campus pickup or transport verification &middot; <strong>@(Model.OrganizationName ?? "School Office")</strong>
         </div>
     </div>
 </div>

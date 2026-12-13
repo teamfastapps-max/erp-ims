@@ -7,10 +7,11 @@ namespace IMS.DAL.Interfaces
 {
     public interface IStudentPortalDAL
     {
-        Task<PortalAuthResult> AuthenticateByEmailAsync(string email);
+        Task<PortalAuthResult> AuthenticateByEmailAsync(string email, Guid? tenantId = null);
         Task<PortalDashboardViewModel> GetDashboardAsync(Guid studentId, Guid tenantId);
         Task<StudentProfileViewModel> GetStudentProfileAsync(Guid studentId, Guid tenantId);
         Task<StudentIdCardViewModel> GetStudentIdCardDataAsync(Guid studentId, Guid tenantId);
+        Task<bool> UpdateStudentPhotoAsync(Guid studentId, Guid tenantId, string photoUrl);
         Task<GuardianIdCardViewModel> GetGuardianIdCardDataAsync(Guid? guardianId, Guid? studentId, Guid tenantId);
         Task<PortalAttendanceViewModel> GetAttendanceCalendarAsync(Guid studentId, Guid tenantId, int month, int year);
         Task<PortalTimetableViewModel> GetTimetableAsync(Guid studentId, Guid tenantId);
@@ -19,7 +20,7 @@ namespace IMS.DAL.Interfaces
         Task<bool> SubmitHomeTaskAsync(Guid taskId, Guid studentId, string? content, string? attachmentUrl);
         Task<PortalSyllabusViewModel> GetSyllabusAsync(Guid studentId, Guid tenantId);
         Task<PortalMockTestViewModel> GetMockTestsAsync(Guid studentId, Guid tenantId);
-        Task<PortalAdmitCardViewModel> GetAdmitCardAsync(Guid studentId, Guid tenantId);
+        Task<PortalAdmitCardViewModel> GetAdmitCardAsync(Guid studentId, Guid tenantId, Guid? examId = null);
         Task<PortalMarkSheetViewModel> GetMarkSheetAsync(Guid studentId, Guid tenantId);
         Task<PortalFeeTransactionViewModel> GetFeeTransactionsAsync(Guid studentId, Guid tenantId);
         Task<PortalReceiptViewModel?> GetReceiptDetailsAsync(Guid paymentId, Guid tenantId);

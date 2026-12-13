@@ -102,6 +102,10 @@ namespace IMS.Models.ViewModels
         [Display(Name = "Remarks / Notes")]
         public string? E_Remarks { get; set; }
 
+        public bool WindowOverrideRequested { get; set; }
+        public string? WindowOverrideReason { get; set; }
+        public IMS.Models.Academic.AdmissionWindowCheckResult? WindowStatus { get; set; }
+
         // Dropdown collections
         public List<SelectListItem> StudentOptions { get; set; } = new();
         public List<SelectListItem> BranchOptions { get; set; } = new();

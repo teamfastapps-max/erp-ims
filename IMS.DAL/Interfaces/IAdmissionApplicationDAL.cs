@@ -75,6 +75,7 @@ namespace IMS.DAL.Interfaces
         public Guid? PaymentId { get; set; }
         public string? ReceiptNumber { get; set; }
         public decimal AdvanceCredited { get; set; }
+        public string? GeneratedPortalPassword { get; set; }
     }
 
     public class PaymentGatewayOrderRecord
@@ -113,6 +114,9 @@ namespace IMS.DAL.Interfaces
         Task<bool> ReviewAsync(Guid id, string status, string? notes, Guid tenantId, Guid reviewedBy,
             Guid? feeStructureId = null, Guid? discountId = null, Guid? batchId = null,
             int? waitingListPosition = null, string? documentVerificationJson = null);
+        Task UpsertApplicationFeeAssignmentAsync(
+            Guid applicationId, Guid? feeStructureId, Guid? discountId, string? installmentPlan,
+            decimal assignedAmount, decimal discountAmount, decimal finalAmount);
         Task<bool> LinkEnrolledStudentAsync(Guid id, Guid studentId, Guid enrollmentId, Guid tenantId, Guid currentUserId);
         Task<bool> UpdateDocumentVerificationAsync(Guid id, Guid tenantId, string verificationJson);
         Task<bool> ClearDocumentAsync(Guid id, Guid tenantId, string docType);

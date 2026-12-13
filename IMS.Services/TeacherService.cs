@@ -169,6 +169,7 @@ namespace IMS.Services
                 T_ExperienceYears = hasProfile ? profile.T_ExperienceYears : null,
                 T_BloodGroup = hasProfile ? profile.T_BloodGroup : null,
                 T_Status = hasProfile ? profile.T_Status : "Active",
+                IsPendingSetup = !hasProfile
             };
 
             PopulateDropdowns(vm, rolesTask.Result);
@@ -177,6 +178,14 @@ namespace IMS.Services
 
         public async Task<ServiceResult> CreateTeacherAsync(TeacherFormViewModel model, Guid tenantId, string accessToken)
         {
+            if (string.IsNullOrWhiteSpace(model.FirstName)) return ServiceResult.Fail("First Name is required.");
+            if (string.IsNullOrWhiteSpace(model.LastName)) return ServiceResult.Fail("Last Name is required.");
+            if (string.IsNullOrWhiteSpace(model.CustomRoleId)) return ServiceResult.Fail("Role is required.");
+            if (model.T_BranchId == Guid.Empty) return ServiceResult.Fail("Branch is required.");
+            if (string.IsNullOrWhiteSpace(model.T_Designation)) return ServiceResult.Fail("Designation is required.");
+            if (string.IsNullOrWhiteSpace(model.T_Department)) return ServiceResult.Fail("Department is required.");
+            if (string.IsNullOrWhiteSpace(model.T_Status)) return ServiceResult.Fail("Status is required.");
+
             if (!IsStrongPassword(model.Password))
                 return ServiceResult.Fail("Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.");
 
@@ -200,12 +209,16 @@ namespace IMS.Services
             if (!created.Success || created.Data == null || !Guid.TryParse(created.Data.Id, out var newId))
                 return ServiceResult.Fail(created.ErrorMessage ?? "Could not create the teacher's login account. Please try again.");
 
+            var fullName = $"{model.FirstName} {model.LastName}".Trim();
             var entity = new Teacher
             {
                 T_Id = newId,
                 T_TenantId = tenantId,
                 T_BranchId = model.T_BranchId,
                 T_EmployeeCode = employeeCode,
+                T_FullName = fullName,
+                T_Email = model.Email?.Trim(),
+                T_Phone = model.Phone?.Trim(),
                 T_Designation = model.T_Designation,
                 T_Department = model.T_Department,
                 T_JoiningDate = model.T_JoiningDate,
@@ -232,6 +245,13 @@ namespace IMS.Services
         {
             if (!model.T_Id.HasValue)
                 return ServiceResult.Fail("Teacher Id is required for update.");
+            if (string.IsNullOrWhiteSpace(model.FirstName)) return ServiceResult.Fail("First Name is required.");
+            if (string.IsNullOrWhiteSpace(model.LastName)) return ServiceResult.Fail("Last Name is required.");
+            if (string.IsNullOrWhiteSpace(model.CustomRoleId)) return ServiceResult.Fail("Role is required.");
+            if (model.T_BranchId == Guid.Empty) return ServiceResult.Fail("Branch is required.");
+            if (string.IsNullOrWhiteSpace(model.T_Designation)) return ServiceResult.Fail("Designation is required.");
+            if (string.IsNullOrWhiteSpace(model.T_Department)) return ServiceResult.Fail("Department is required.");
+            if (string.IsNullOrWhiteSpace(model.T_Status)) return ServiceResult.Fail("Status is required.");
 
             var employeeCode = string.IsNullOrWhiteSpace(model.T_EmployeeCode)? GenerateEmployeeCode() : model.T_EmployeeCode;
 
@@ -252,12 +272,16 @@ namespace IMS.Services
             if (!updated.Success || updated.Data == null)
                 return ServiceResult.Fail(updated.ErrorMessage ?? "Could not update the teacher's account. Please try again.");
 
+            var fullName = $"{model.FirstName} {model.LastName}".Trim();
             var entity = new Teacher
             {
                 T_Id = model.T_Id.Value,
                 T_TenantId = tenantId,
                 T_BranchId = model.T_BranchId,
                 T_EmployeeCode = employeeCode,
+                T_FullName = fullName,
+                T_Email = model.Email?.Trim(),
+                T_Phone = model.Phone?.Trim(),
                 T_Designation = model.T_Designation,
                 T_Department = model.T_Department,
                 T_JoiningDate = model.T_JoiningDate,

@@ -6,8 +6,16 @@ namespace IMS.Helpers.Constants
 {
     public static class HardcodedMasterData
     {
-        // TODO: replace with real tenant resolution (auth claims / session)
-        public static readonly Guid CurrentTenantId = new("4150d676-e932-49af-a9d3-dc673fc1891d");
+        // Configured once at startup from AppSettings:TenantId in appsettings.json
+        public static Guid CurrentTenantId { get; private set; } = new("4150d676-e932-49af-a9d3-dc673fc1891d");
+
+        public static void ConfigureTenant(string? tenantId)
+        {
+            if (Guid.TryParse(tenantId, out var parsed) && parsed != Guid.Empty)
+            {
+                CurrentTenantId = parsed;
+            }
+        }
 
         public static readonly List<(Guid Id, string Name)> Branches = new()
         {

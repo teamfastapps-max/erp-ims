@@ -95,6 +95,9 @@ namespace IMS.DAL
             cmd.Parameters.Add("@T_ExperienceYears", SqlDbType.Int).Value = (object)t.T_ExperienceYears ?? DBNull.Value;
             cmd.Parameters.Add("@T_BloodGroup", SqlDbType.NVarChar, 10).Value = (object)t.T_BloodGroup ?? DBNull.Value;
             cmd.Parameters.Add("@T_Status", SqlDbType.NVarChar, 20).Value = t.T_Status;
+            cmd.Parameters.Add("@T_FullName", SqlDbType.NVarChar, 200).Value = (object)t.T_FullName ?? DBNull.Value;
+            cmd.Parameters.Add("@T_Email", SqlDbType.NVarChar, 200).Value = (object)t.T_Email ?? DBNull.Value;
+            cmd.Parameters.Add("@T_Phone", SqlDbType.NVarChar, 30).Value = (object)t.T_Phone ?? DBNull.Value;
         }
 
         private static Teacher MapTeacher(SqlDataReader r)
@@ -115,6 +118,9 @@ namespace IMS.DAL
                 T_CreatedAt = r.GetDateTime(r.GetOrdinal("T_CreatedAt")),
                 T_UpdatedAt = r.GetDateTime(r.GetOrdinal("T_UpdatedAt")),
                 T_IsActive = r.GetBoolean(r.GetOrdinal("T_IsActive")),
+                T_FullName = HasColumn(r, "T_FullName") ? r["T_FullName"] as string : null,
+                T_Email = HasColumn(r, "T_Email") ? r["T_Email"] as string : null,
+                T_Phone = HasColumn(r, "T_Phone") ? r["T_Phone"] as string : null,
                 DesignationName = HasColumn(r, "DesignationName") ? r["DesignationName"] as string : null,
                 DepartmentName = HasColumn(r, "DepartmentName") ? r["DepartmentName"] as string : null
             };

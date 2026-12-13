@@ -1,0 +1,126 @@
+@model List<IMS.Models.IdCard.IdCardPrintLog>
+@{
+    ViewData["Title"] = "ID Card Print History";
+    var filter = ViewBag.Filter as IMS.Models.IdCard.IdCardHistoryFilter ?? new();
+    var sessions = ViewBag.Sessions as List<(Guid Id, string Name, DateTime EndDate, bool IsCurrent)> ?? new();
+}
+
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">ID card print history</h1>
+        <div class="ims-header-actions">
+            <a asp-action="Index" class="ims-btn ims-btn-primary">+ New bulk print</a>
+        </div>
+    </div>
+
+    <div class="ims-card">
+        <form method="get" class="ims-toolbar" id="historyFilterForm">
+            <div class="ims-toolbar-left">
+                <div class="ims-search @(string.IsNullOrWhiteSpace(filter.Search) ? "" : "has-value")" id="histSearchWrap">
+                    <span class="ims-search-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                    </span>
+                    <input type="text" name="Search" id="histSearchInput" value="@filter.Search" placeholder="Batch code or template" autocomplete="off" />
+                    <button type="button" class="ims-search-clear" id="histSearchClear" title="Clear search" aria-label="Clear search">&times;</button>
+                </div>
+                <select name="CardType" class="ims-select form-select">
+                    <option value="">All types</option>
+                    <option value="STUDENT" selected="@(filter.CardType == "STUDENT")">Student</option>
+                    <option value="STAFF" selected="@(filter.CardType == "STAFF")">Staff</option>
+                </select>
+                <select name="AcademicYearId" class="ims-select form-select">
+                    <option value="">All sessions</option>
+                    @foreach (var s in sessions)
+                    {
+                        <option value="@s.Id" selected="@(filter.AcademicYearId == s.Id)">@s.Name</option>
+                    }
+                </select>
+                <select name="Status" class="ims-select form-select">
+                    <option value="">All statuses</option>
+                    <option value="Completed" selected="@(filter.Status == "Completed")">Completed</option>
+                    <option value="Printed" selected="@(filter.Status == "Printed")">Printed</option>
+                    <option value="Processing" selected="@(filter.Status == "Processing")">Processing</option>
+                    <option value="Failed" selected="@(filter.Status == "Failed")">Failed</option>
+                </select>
+                <button type="submit" class="ims-btn">Filter</button>
+                @if (!string.IsNullOrWhiteSpace(filter.CardType) || filter.AcademicYearId.HasValue || !string.IsNullOrWhiteSpace(filter.Status) || !string.IsNullOrWhiteSpace(filter.Search))
+                {
+                    <a asp-action="History" class="ims-btn ims-btn-ghost">Reset</a>
+                }
+            </div>
+        </form>
+
+        <div class="ims-table-wrap">
+            <table class="ims-table">
+                <thead>
+                    <tr>
+                        <th>Batch code</th>
+                        <th>Type</th>
+                        <th>Template</th>
+                        <th>Session</th>
+                        <th>Count</th>
+                        <th>Printed by</th>
+                        <th>Date (UTC)</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr><td colspan="9" class="ims-empty">No print batches found.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var log in Model)
+                        {
+                            var statusPill = log.ICPL_Status switch
+                            {
+                                "Completed" => "ims-pill-ok",
+                                "Printed" => "ims-pill-brand",
+                                "Failed" => "ims-pill-err",
+                                _ => "ims-pill-warn"
+                            };
+                            <tr>
+                                <td class="ims-code">@log.ICPL_BatchCode</td>
+                                <td><span class="ims-pill @(log.ICPL_CardType == "STAFF" ? "ims-pill-ok" : "ims-pill-brand")">@log.ICPL_CardType</span></td>
+                                <td>@(log.TemplateName ?? "-")</td>
+                                <td>@(log.AcademicYearName ?? "-")</td>
+                                <td>
+                                    @log.ICPL_ProcessedCount / @log.ICPL_RequestedCount
+                                    @if (log.ICPL_SkippedCount > 0)
+                                    {
+                                        <span class="ims-cell-sub">(@log.ICPL_SkippedCount skipped)</span>
+                                    }
+                                </td>
+                                <td>@(log.ICPL_PrintedByName ?? "-")</td>
+                                <td>@log.ICPL_PrintedAt.ToString("dd MMM yyyy HH:mm")</td>
+                                <td><span class="ims-pill @statusPill">@log.ICPL_Status</span></td>
+                                <td class="text-end">
+                                    <a asp-action="BatchDetails" asp-route-batchId="@log.ICPL_Id" class="ims-btn ims-btn-sm">Cards &amp; download</a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var $inp = $("#histSearchInput");
+            var $wrap = $("#histSearchWrap");
+            $inp.on("input", function () {
+                $wrap.toggleClass("has-value", ($inp.val() || "").trim().length > 0);
+            });
+            $("#histSearchClear").on("click", function () {
+                $inp.val("");
+                $wrap.removeClass("has-value");
+                $("#historyFilterForm").submit();
+            });
+        })();
+    </script>
+}

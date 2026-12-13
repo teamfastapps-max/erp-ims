@@ -1,0 +1,11 @@
+Build started 09-12-2026 00:30:17.
+Logging verbosity is set to: Normal.     1>Project "d:\1Common\ExtraPush\IMS\erp-ims\IMS.Services\IMS.Services.csproj" on node 1 (Restore target(s)).
+     1>_GetAllRestoreProjectPathItems:
+         Determining projects to restore...
+     1>Done Building Project "d:\1Common\ExtraPush\IMS\erp-ims\IMS.Services\IMS.Services.csproj" (Restore target(s)) -- FAILED.
+
+Build FAILED.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.41

@@ -159,17 +159,23 @@
         if (!form || form.tagName !== "FORM") return;
         if (form.getAttribute("data-no-loader") === "true") return;
 
-        var method = (form.getAttribute("method") || "get").toLowerCase();
-        var explicitLabel = form.getAttribute("data-page-loader");
-        var actionAttr = form.getAttribute("action") || window.location.pathname;
+        // Defer check until after all synchronous bubble handlers (e.g. jQuery AJAX validators)
+        // have had a chance to call e.preventDefault().
+        setTimeout(function () {
+            if (e.defaultPrevented) return;
 
-        if (method === "get" || explicitLabel) {
-            try {
-                var parsed = new URL(actionAttr, window.location.href);
-                var label = explicitLabel && explicitLabel !== "true" ? explicitLabel : (explicitLabel === "true" ? "Loading…" : null);
-                scheduleNavigationLoader(parsed.pathname, label);
-            } catch (err) { }
-        }
+            var method = (form.getAttribute("method") || "get").toLowerCase();
+            var explicitLabel = form.getAttribute("data-page-loader");
+            var actionAttr = form.getAttribute("action") || window.location.pathname;
+
+            if (method === "get" || explicitLabel) {
+                try {
+                    var parsed = new URL(actionAttr, window.location.href);
+                    var label = explicitLabel && explicitLabel !== "true" ? explicitLabel : (explicitLabel === "true" ? "Loading…" : null);
+                    scheduleNavigationLoader(parsed.pathname, label);
+                } catch (err) { }
+            }
+        }, 0);
     });
 
     window.addEventListener("pageshow", hidePage);

@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using IMS.Services.Interfaces;
 using IMS.DAL.Interfaces;
+using IMS.Web.Extensions;
 
 namespace IMS.Web.Areas.StudentPortal.Controllers
 {
@@ -18,12 +19,17 @@ namespace IMS.Web.Areas.StudentPortal.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> AdmitCard()
+        public async Task<IActionResult> AdmitCard(Guid? examId = null)
         {
             var studentId = CurrentStudentId;
             if (studentId == Guid.Empty) return View("NoStudentLinked");
 
-            var vm = await _portalService.GetAdmitCardAsync(studentId, CurrentTenantId);
+            var vm = await _portalService.GetAdmitCardAsync(studentId, CurrentTenantId, examId);
+            if (vm.HasAdmitCard)
+            {
+                var qrPayload = $"ADM|{vm.ExamCode ?? vm.ExamId.ToString("N")[..8]}|{vm.RollNumber ?? vm.StudentCode}|{vm.StudentId:N}";
+                ViewBag.AdmitCardQrSvg = QrCodeSvgHelper.GenerateSvg(qrPayload, 76, "#1b2230");
+            }
             return View(vm);
         }
 

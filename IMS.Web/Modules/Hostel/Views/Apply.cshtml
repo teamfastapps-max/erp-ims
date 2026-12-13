@@ -1,0 +1,121 @@
+@model HostelSettings
+@{
+    Layout = "_LayoutPublic";
+    ViewData["Title"] = "Hostel Admission Application";
+}
+
+<section class="py-5 bg-light">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-dark text-white py-3 d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 class="mb-0 fw-bold"><i class="bi bi-building me-2"></i>@Model.HostelName — Hostel Application</h5>
+                            <small class="text-light opacity-75">Quick 1-minute application form for residential accommodation</small>
+                        </div>
+                    </div>
+                    <div class="card-body p-4">
+                        <div id="applyResultBanner" class="alert d-none" role="alert"></div>
+
+                        <form id="hostelApplyForm" enctype="multipart/form-data" class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Full Name *</label>
+                                <input name="FullName" class="form-control" required maxlength="180" placeholder="Enter student full name" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold">Phone *</label>
+                                <input name="Phone" class="form-control" required maxlength="30" placeholder="10-digit mobile" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold">Gender *</label>
+                                <select name="Gender" class="form-select" required>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Email *</label>
+                                <input type="email" name="Email" class="form-control" required maxlength="180" placeholder="student@example.com" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Course / Institution *</label>
+                                <input name="CourseInstitution" class="form-control" required maxlength="200" placeholder="e.g. Class XI Science / B.Tech" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Guardian Name *</label>
+                                <input name="GuardianName" class="form-control" required maxlength="180" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Guardian Phone *</label>
+                                <input name="GuardianPhone" class="form-control" required maxlength="30" />
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Preferred Room Type *</label>
+                                <select name="PreferredRoomType" class="form-select" required>
+                                    <option value="Single">Single</option>
+                                    <option value="Double" selected>Double</option>
+                                    <option value="Triple">Triple</option>
+                                    <option value="Dormitory">Dormitory</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Preferred Check-In Date *</label>
+                                <input type="date" name="PreferredCheckInDate" class="form-control" required value="@DateTime.UtcNow.AddDays(3).ToString("yyyy-MM-dd")" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">ID Proof Number *</label>
+                                <input name="IdProofNumber" class="form-control" required maxlength="80" placeholder="Aadhaar / Passport / Voter ID" />
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Upload ID Proof <span class="text-muted fw-normal">(Optional: PDF/JPG/PNG, max 5 MB)</span></label>
+                                <input type="file" name="idProofFile" class="form-control" accept=".pdf,.png,.jpg,.jpeg,.webp" />
+                            </div>
+
+                            <div class="col-12 d-flex justify-content-end gap-2 pt-2">
+                                <button type="submit" id="btnSubmitHostelApp" class="btn btn-primary px-4">
+                                    <i class="bi bi-send-check me-1"></i>Submit Hostel Application
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        (function () {
+            $('#hostelApplyForm').on('submit', function (e) {
+                e.preventDefault();
+                const $btn = $('#btnSubmitHostelApp').prop('disabled', true);
+                const $banner = $('#applyResultBanner').addClass('d-none').removeClass('alert-success alert-danger alert-warning');
+                const fd = new FormData(this);
+
+                $.ajax({
+                    url: '/api/hostel/applications',
+                    type: 'POST',
+                    data: fd,
+                    processData: false,
+                    contentType: false
+                }).done(function (res) {
+                    $banner.addClass('alert-success').removeClass('d-none').text(res.message);
+                    $('#hostelApplyForm')[0].reset();
+                }).fail(function (xhr) {
+                    const body = xhr.responseJSON || {};
+                    const cls = xhr.status === 409 || xhr.status === 422 ? 'alert-warning' : 'alert-danger';
+                    $banner.addClass(cls).removeClass('d-none').text(body.message || 'Unable to submit application. Check your entries.');
+                }).always(function () {
+                    $btn.prop('disabled', false);
+                });
+            });
+        })();
+    </script>
+}

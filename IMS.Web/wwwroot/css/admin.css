@@ -322,6 +322,19 @@ a:hover {
 
 .IMS-sidebar-brand .brand-text {
     color: var(--IMS-sidebar-text) !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.IMS-brand-logo-img {
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
+    border-radius: 6px;
+    background: #ffffff;
+    padding: 2px;
+    flex-shrink: 0;
 }
 
 .IMS-brand-icon {

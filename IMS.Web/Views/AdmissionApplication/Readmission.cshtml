@@ -3,11 +3,35 @@
     ViewData["Title"] = "Student Readmission";
 }
 
-<div class="ims-page">
-    <div class="ims-header">
-        <h1 class="ims-title">Student readmission</h1>
-        <div class="ims-header-actions">
-            <a asp-action="Index" class="ims-btn">Back to applications</a>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-rotate-left text-primary me-2"></i>Student Readmission</h4>
+        <p class="text-muted small mb-0">Search existing, inactive, alumni, or TC-issued students to reuse their existing Student profile without creating duplicates.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back to Applications
+    </a>
+</div>
+
+@await Html.PartialAsync("_AdmissionWindowBanner", Model.WindowStatus)
+
+<div class="card border-0 shadow-sm rounded-3 mb-4">
+    <div class="card-body p-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-9">
+                <label class="form-label fw-bold small">Search by Admission No., Student Code, Full Name, or Mobile Number</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-primary"></i></span>
+                    <input type="text" id="readmitSearchInput" class="form-control" placeholder="e.g. ADM-2025-0001, Aarav, 9876543210..." />
+                </div>
+            </div>
+            <div class="col-md-3 d-grid">
+                <button type="button" id="btnReadmitSearch" class="btn btn-primary fw-semibold">
+                    <i class="fa-solid fa-search me-1"></i> Find Student Profile
+                </button>
+            </div>
+
         </div>
     </div>
 

@@ -200,6 +200,10 @@ namespace IMS.Models.ViewModels
         public string? BatchName { get; set; }
         public string? AcademicYearName { get; set; }
         public string? PhotoUrl { get; set; }
+        public string? EligibilityRemarks { get; set; }
+        public string? OrganisationName { get; set; }
+        public string? OrganisationLogoUrl { get; set; }
+        public string? BranchName { get; set; }
         public List<ExamSubjectScheduleViewModel> SubjectSchedule { get; set; } = new();
     }
 

@@ -1,7 +1,14 @@
-﻿@{
+@using IMS.Helpers.Constants
+@using IMS.Services.Interfaces
+@using Microsoft.Extensions.Configuration
+@inject ITenantWebsiteService WebsiteService
+@inject IConfiguration Config
+@{
     ViewData["Title"] = "Contact Us";
     Layout = "~/Views/Shared/_LayoutPublic.cshtml";
-
+    var cfgTid = Config["AppSettings:TenantId"];
+    var tid = Guid.TryParse(cfgTid, out var parsed) && parsed != Guid.Empty ? parsed : HardcodedMasterData.CurrentTenantId;
+    var site = await WebsiteService.GetByTenantIdAsync(tid);
 }
 
 <div class="contact-page">
@@ -19,7 +26,7 @@
 
                 <p>
                     Whether you are looking for admission information, have a
-                    question about our school, or simply want to learn more,
+                    question about @(string.IsNullOrWhiteSpace(site.TWS_SchoolName) ? "our school" : site.TWS_SchoolName), or simply want to learn more,
                     our team is here to help.
                 </p>
             </div>
@@ -61,11 +68,11 @@
 
                             <div>
                                 <span>VISIT US</span>
-                                <h5>School Address</h5>
+                                <h5>@(string.IsNullOrWhiteSpace(site.TWS_MapLocationLabel) ? "School Address" : site.TWS_MapLocationLabel)</h5>
 
                                 <p>
-                                    123 Education Road,<br />
-                                    Kolkata, West Bengal – 700001
+                                    @(string.IsNullOrWhiteSpace(site.TWS_Address) ? "Main Campus Road" : site.TWS_Address)<br />
+                                    @(site.TWS_CityStatePin ?? "")
                                 </p>
                             </div>
                         </div>
@@ -79,11 +86,14 @@
 
                             <div>
                                 <span>CALL US</span>
-                                <h5>+91 98765 43210</h5>
+                                <h5>@(string.IsNullOrWhiteSpace(site.TWS_PrimaryPhone) ? "+91 00000 00000" : site.TWS_PrimaryPhone)</h5>
 
                                 <p>
-                                    Monday – Saturday<br />
-                                    8:00 AM – 4:00 PM
+                                    @if (!string.IsNullOrWhiteSpace(site.TWS_SecondaryPhone))
+                                    {
+                                        @site.TWS_SecondaryPhone<br />
+                                    }
+                                    @(string.IsNullOrWhiteSpace(site.TWS_OfficeHours) ? "Monday – Saturday, 8:00 AM – 4:00 PM" : site.TWS_OfficeHours)
                                 </p>
                             </div>
                         </div>
@@ -97,11 +107,17 @@
 
                             <div>
                                 <span>EMAIL US</span>
-                                <h5>info@yourschool.edu</h5>
+                                <h5>@(string.IsNullOrWhiteSpace(site.TWS_PrimaryEmail) ? "office@school.edu.in" : site.TWS_PrimaryEmail)</h5>
 
                                 <p>
-                                    We usually respond within one
-                                    working day.
+                                    @if (!string.IsNullOrWhiteSpace(site.TWS_AdmissionsEmail) && site.TWS_AdmissionsEmail != site.TWS_PrimaryEmail)
+                                    {
+                                        <span>Admissions: @site.TWS_AdmissionsEmail</span>
+                                    }
+                                    else
+                                    {
+                                        <span>We usually respond within one working day.</span>
+                                    }
                                 </p>
                             </div>
                         </div>
@@ -110,29 +126,42 @@
 
 
                     <!-- Social -->
-                    <div class="contact-social">
-                        <span>FOLLOW OUR SCHOOL</span>
+                    @if (!string.IsNullOrWhiteSpace(site.TWS_FacebookUrl) ||
+                         !string.IsNullOrWhiteSpace(site.TWS_InstagramUrl) ||
+                         !string.IsNullOrWhiteSpace(site.TWS_YoutubeUrl) ||
+                         !string.IsNullOrWhiteSpace(site.TWS_LinkedInUrl))
+                    {
+                        <div class="contact-social">
+                            <span>FOLLOW OUR SCHOOL</span>
 
-                        <div class="contact-social-links">
-
-                            <a href="#" aria-label="Facebook">
-                                <i class="bi bi-facebook"></i>
-                            </a>
-
-                            <a href="#" aria-label="Instagram">
-                                <i class="bi bi-instagram"></i>
-                            </a>
-
-                            <a href="#" aria-label="YouTube">
-                                <i class="bi bi-youtube"></i>
-                            </a>
-
-                            <a href="#" aria-label="LinkedIn">
-                                <i class="bi bi-linkedin"></i>
-                            </a>
-
+                            <div class="contact-social-links">
+                                @if (!string.IsNullOrWhiteSpace(site.TWS_FacebookUrl))
+                                {
+                                    <a href="@site.TWS_FacebookUrl" target="_blank" rel="noopener" aria-label="Facebook">
+                                        <i class="bi bi-facebook"></i>
+                                    </a>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(site.TWS_InstagramUrl))
+                                {
+                                    <a href="@site.TWS_InstagramUrl" target="_blank" rel="noopener" aria-label="Instagram">
+                                        <i class="bi bi-instagram"></i>
+                                    </a>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(site.TWS_YoutubeUrl))
+                                {
+                                    <a href="@site.TWS_YoutubeUrl" target="_blank" rel="noopener" aria-label="YouTube">
+                                        <i class="bi bi-youtube"></i>
+                                    </a>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(site.TWS_LinkedInUrl))
+                                {
+                                    <a href="@site.TWS_LinkedInUrl" target="_blank" rel="noopener" aria-label="LinkedIn">
+                                        <i class="bi bi-linkedin"></i>
+                                    </a>
+                                }
+                            </div>
                         </div>
-                    </div>
+                    }
 
                 </div>
 
@@ -360,22 +389,14 @@
                 </div>
 
                 <div class="hours-list">
-
                     <div>
-                        <span>Monday – Friday</span>
-                        <strong>8:00 AM – 4:00 PM</strong>
+                        <span>Office Schedule</span>
+                        <strong>@(string.IsNullOrWhiteSpace(site.TWS_OfficeHours) ? "Monday – Saturday, 8:00 AM – 4:00 PM" : site.TWS_OfficeHours)</strong>
                     </div>
-
                     <div>
-                        <span>Saturday</span>
-                        <strong>8:00 AM – 1:00 PM</strong>
-                    </div>
-
-                    <div>
-                        <span>Sunday</span>
+                        <span>Sunday &amp; Holidays</span>
                         <strong>Closed</strong>
                     </div>
-
                 </div>
 
             </div>
@@ -400,7 +421,15 @@
                     </h2>
                 </div>
 
-                <a href="https://www.google.com/maps"
+                @{
+                    var mapQuery = Uri.EscapeDataString(string.Join(", ", new[] { site.TWS_Address, site.TWS_CityStatePin }.Where(x => !string.IsNullOrWhiteSpace(x))));
+                    var mapEmbedSrc = !string.IsNullOrWhiteSpace(site.TWS_MapEmbedUrl)
+                        ? site.TWS_MapEmbedUrl
+                        : (!string.IsNullOrWhiteSpace(mapQuery) ? $"https://www.google.com/maps?q={mapQuery}&output=embed" : "https://www.google.com/maps?q=Kolkata,West%20Bengal&output=embed");
+                    var mapOpenUrl = !string.IsNullOrWhiteSpace(mapQuery) ? $"https://www.google.com/maps/search/?api=1&query={mapQuery}" : "https://www.google.com/maps";
+                }
+
+                <a href="@mapOpenUrl"
                    target="_blank"
                    rel="noopener noreferrer"
                    class="map-link">
@@ -415,10 +444,10 @@
 
             <div class="map-container">
 
-                <iframe src="https://www.google.com/maps?q=Kolkata,West%20Bengal&output=embed"
+                <iframe src="@mapEmbedSrc"
                         loading="lazy"
                         referrerpolicy="no-referrer-when-downgrade"
-                        title="School Location">
+                        title="@site.TWS_SchoolName Location">
                 </iframe>
 
                 <div class="map-overlay-card">
@@ -428,10 +457,10 @@
                     </div>
 
                     <div>
-                        <strong>School Management System</strong>
+                        <strong>@(string.IsNullOrWhiteSpace(site.TWS_SchoolName) ? "School Campus" : site.TWS_SchoolName)</strong>
 
                         <span>
-                            123 Education Road, Kolkata
+                            @(string.Join(", ", new[] { site.TWS_Address, site.TWS_CityStatePin }.Where(x => !string.IsNullOrWhiteSpace(x))))
                         </span>
                     </div>
 

@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using IMS.DAL.Interfaces;
+using IMS.Helpers.Security;
 using IMS.Models.Portal;
 using IMS.Services.Interfaces;
 
@@ -21,14 +22,14 @@ namespace IMS.Services
             _academicDeliveryDal = academicDeliveryDal;
         }
 
-        public async Task<PortalAuthResult> AuthenticateAsync(string email, string password)
+        public async Task<PortalAuthResult> AuthenticateAsync(string email, string password, Guid? tenantId = null)
         {
             if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             {
                 return new PortalAuthResult { IsAuthenticated = false, ErrorMessage = "Email and password are required." };
             }
 
-            var auth = await _dal.AuthenticateByEmailAsync(email);
+            var auth = await _dal.AuthenticateByEmailAsync(email, tenantId);
             if (!auth.IsAuthenticated)
             {
                 return auth;
@@ -79,6 +80,11 @@ namespace IMS.Services
         public Task<StudentIdCardViewModel> GetStudentIdCardAsync(Guid studentId, Guid tenantId)
         {
             return _dal.GetStudentIdCardDataAsync(studentId, tenantId);
+        }
+
+        public Task<bool> UpdateStudentPhotoAsync(Guid studentId, Guid tenantId, string photoUrl)
+        {
+            return _dal.UpdateStudentPhotoAsync(studentId, tenantId, photoUrl);
         }
 
         public Task<GuardianIdCardViewModel> GetGuardianIdCardAsync(Guid? guardianId, Guid? studentId, Guid tenantId)
@@ -138,9 +144,9 @@ namespace IMS.Services
             return _dal.GetMockTestsAsync(studentId, tenantId);
         }
 
-        public Task<PortalAdmitCardViewModel> GetAdmitCardAsync(Guid studentId, Guid tenantId)
+        public Task<PortalAdmitCardViewModel> GetAdmitCardAsync(Guid studentId, Guid tenantId, Guid? examId = null)
         {
-            return _dal.GetAdmitCardAsync(studentId, tenantId);
+            return _dal.GetAdmitCardAsync(studentId, tenantId, examId);
         }
 
         public Task<PortalMarkSheetViewModel> GetMarkSheetAsync(Guid studentId, Guid tenantId)
@@ -167,7 +173,12 @@ namespace IMS.Services
 
         public async Task<(bool Success, string Message)> ApplyLeaveAsync(Guid tenantId, Guid studentId, DateTime fromDate, DateTime toDate, string leaveType, string reason, string appliedBy)
         {
-            if (toDate < fromDate)
+            if (string.IsNullOrWhiteSpace(leaveType))
+            {
+                return (false, "Please select a leave type.");
+            }
+
+            if (toDate.Date < fromDate.Date)
             {
                 return (false, "End date cannot be earlier than start date.");
             }
@@ -177,8 +188,24 @@ namespace IMS.Services
                 return (false, "Please provide a reason for the leave application.");
             }
 
+            // Prevent applying for the same date or overlapping dates while a Pending/Approved leave exists
+            var existingLeaves = await _dal.GetLeavesAsync(studentId, tenantId);
+            var overlappingLeave = existingLeaves.FirstOrDefault(l =>
+                !string.Equals(l.Status, "Rejected", StringComparison.OrdinalIgnoreCase) &&
+                l.FromDate.Date <= toDate.Date &&
+                l.ToDate.Date >= fromDate.Date);
+
+            if (overlappingLeave != null)
+            {
+                var statusLabel = string.IsNullOrWhiteSpace(overlappingLeave.Status) ? "pending" : overlappingLeave.Status.ToLowerInvariant();
+                var rangeLabel = overlappingLeave.FromDate.Date == overlappingLeave.ToDate.Date
+                    ? overlappingLeave.FromDate.ToString("dd MMM yyyy")
+                    : $"{overlappingLeave.FromDate:dd MMM} - {overlappingLeave.ToDate:dd MMM yyyy}";
+                return (false, $"You already have a {statusLabel} leave application for {rangeLabel}.");
+            }
+
             var leaveId = Guid.NewGuid();
-            var ok = await _dal.ApplyLeaveAsync(leaveId, tenantId, studentId, fromDate, toDate, leaveType, reason.Trim(), appliedBy);
+            var ok = await _dal.ApplyLeaveAsync(leaveId, tenantId, studentId, fromDate.Date, toDate.Date, leaveType.Trim(), reason.Trim(), appliedBy);
             return ok ? (true, "Leave application submitted successfully.") : (false, "Failed to submit leave request.");
         }
 
@@ -199,8 +226,22 @@ namespace IMS.Services
                 return (false, "Reason for Transfer Certificate is required.");
             }
 
+            if (expectedLeavingDate.Date < DateTime.Today)
+            {
+                return (false, "Expected school leaving date cannot be in the past.");
+            }
+
+            var existing = await _dal.GetTCStatusAsync(studentId, tenantId);
+            if (existing.Any(t =>
+                string.Equals(t.Status, "Submitted", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(t.Status, "UnderReview", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(t.Status, "Approved", StringComparison.OrdinalIgnoreCase)))
+            {
+                return (false, "You already have an active Transfer Certificate application in progress.");
+            }
+
             var tcId = Guid.NewGuid();
-            var ok = await _dal.ApplyTCAsync(tcId, tenantId, studentId, reason.Trim(), expectedLeavingDate);
+            var ok = await _dal.ApplyTCAsync(tcId, tenantId, studentId, reason.Trim(), expectedLeavingDate.Date);
             return ok ? (true, "Transfer Certificate application submitted successfully.") : (false, "Failed to submit TC application.");
         }
 
@@ -211,11 +252,17 @@ namespace IMS.Services
 
         public async Task<(bool Success, string Message)> DeleteLeaveAsync(Guid leaveId, Guid studentId, Guid tenantId)
         {
-            // Enforce ownership: only the active student's own leave requests may be deleted.
+            // Enforce ownership: only the active student's own pending leave requests may be deleted.
             var leaves = await _dal.GetLeavesAsync(studentId, tenantId);
-            if (leaves == null || !leaves.Any(l => l.LeaveId == leaveId))
+            var target = leaves?.FirstOrDefault(l => l.LeaveId == leaveId);
+            if (target == null)
             {
                 return (false, "Leave application not found or does not belong to the active student.");
+            }
+
+            if (!string.Equals(target.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, "Only pending leave applications can be cancelled.");
             }
 
             var ok = await _dal.DeleteLeaveAsync(leaveId, studentId, tenantId);
@@ -224,11 +271,18 @@ namespace IMS.Services
 
         public async Task<(bool Success, string Message)> DeleteTCAsync(Guid tcId, Guid studentId, Guid tenantId)
         {
-            // Enforce ownership: only the active student's own TC requests may be deleted.
+            // Enforce ownership: only the active student's own pending TC requests may be deleted.
             var certificates = await _dal.GetTCStatusAsync(studentId, tenantId);
-            if (certificates == null || !certificates.Any(t => t.TCId == tcId))
+            var target = certificates?.FirstOrDefault(t => t.TCId == tcId);
+            if (target == null)
             {
                 return (false, "Transfer Certificate application not found or does not belong to the active student.");
+            }
+
+            if (!string.Equals(target.Status, "Submitted", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(target.Status, "UnderReview", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, "Approved or issued Transfer Certificate requests cannot be cancelled.");
             }
 
             var ok = await _dal.DeleteTCAsync(tcId, studentId, tenantId);
@@ -334,41 +388,9 @@ namespace IMS.Services
         }
 
         #region Password Hashing Helper
-        private static string HashPassword(string password)
-        {
-            byte[] salt = new byte[16];
-            using (var rng = RandomNumberGenerator.Create())
-            {
-                rng.GetBytes(salt);
-            }
+        private static string HashPassword(string password) => PortalPasswordHelper.HashPassword(password);
 
-            using var pbkdf2 = new Rfc2898DeriveBytes(password, salt, 10000, HashAlgorithmName.SHA256);
-            byte[] hash = pbkdf2.GetBytes(32);
-
-            return $"{Convert.ToBase64String(salt)}:{Convert.ToBase64String(hash)}";
-        }
-
-        private static bool VerifyPassword(string enteredPassword, string storedHash)
-        {
-            if (string.IsNullOrEmpty(storedHash)) return false;
-
-            // Plaintext fallback check (if legacy or admin-seeded plain text)
-            if (!storedHash.Contains(":"))
-            {
-                return enteredPassword == storedHash;
-            }
-
-            var parts = storedHash.Split(':');
-            if (parts.Length != 2) return false;
-
-            byte[] salt = Convert.FromBase64String(parts[0]);
-            byte[] storedSubkey = Convert.FromBase64String(parts[1]);
-
-            using var pbkdf2 = new Rfc2898DeriveBytes(enteredPassword, salt, 10000, HashAlgorithmName.SHA256);
-            byte[] generatedSubkey = pbkdf2.GetBytes(32);
-
-            return CryptographicOperations.FixedTimeEquals(storedSubkey, generatedSubkey);
-        }
+        private static bool VerifyPassword(string enteredPassword, string storedHash) => PortalPasswordHelper.VerifyPassword(enteredPassword, storedHash);
         #endregion
     }
 }

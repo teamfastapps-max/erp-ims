@@ -194,7 +194,8 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="SmtpPassword">Password / App Password</label>
-                                    <input type="password" class="form-control" asp-for="SmtpPassword" autocomplete="new-password" />
+                                    <input type="password" class="form-control" asp-for="SmtpPassword" autocomplete="new-password"
+                                           placeholder="@(!string.IsNullOrEmpty(Model.SmtpPassword) ? "Saved (leave blank to keep existing)" : "")" />
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="FromEmail">From Email</label>

@@ -126,24 +126,40 @@ var Dropdown = (function () {
 
                     });
 
-                    // Handle selected value (case-insensitive and type-tolerant)
-                    if (settings.selectedValue !== null && settings.selectedValue !== undefined && settings.selectedValue !== "") {
+                    // Handle selected value (case-insensitive, GUID, text, and code tolerant)
+                    if (settings.selectedValue !== null && settings.selectedValue !== undefined && settings.selectedValue !== "" && settings.selectedValue !== "00000000-0000-0000-0000-000000000000") {
                         var targetVal = String(settings.selectedValue).trim();
                         var matched = false;
 
-                        // Try direct match first
+                        // Try direct value match first
                         ddl.val(targetVal);
 
                         if (ddl.val() === targetVal) {
                             matched = true;
                         }
 
-                        // Try case-insensitive / GUID match
+                        // Try case-insensitive value match
                         if (!matched) {
                             var lowerTarget = targetVal.toLowerCase();
                             ddl.find("option").each(function () {
                                 var optVal = $(this).val();
                                 if (optVal && String(optVal).trim().toLowerCase() === lowerTarget) {
+                                    ddl.val(optVal);
+                                    matched = true;
+                                    return false;
+                                }
+                            });
+                        }
+
+                        // Fallback: try matching by option text or data-code (helps legacy name values)
+                        if (!matched) {
+                            var lowerTextTarget = targetVal.toLowerCase();
+                            ddl.find("option").each(function () {
+                                var optVal = $(this).val();
+                                if (!optVal) return;
+                                var optText = ($(this).text() || "").trim().toLowerCase();
+                                var optCode = ($(this).attr("data-code") || "").trim().toLowerCase();
+                                if (optText === lowerTextTarget || (optCode && optCode === lowerTextTarget)) {
                                     ddl.val(optVal);
                                     matched = true;
                                     return false;

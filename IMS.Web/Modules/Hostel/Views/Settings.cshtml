@@ -1,0 +1,79 @@
+@model HostelPageViewModel
+@{
+    ViewData["Title"] = "Hostel Settings & Fee Plans";
+    var st = Model.Settings;
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-sliders text-primary me-2"></i>Hostel Settings &amp; Fee Plans</h4>
+            <p class="text-muted small mb-0">Configure hostel branding, currency, GST %, sequential invoice prefix &amp; residential fee plans.</p>
+        </div>
+        <a href="/hostel/dashboard" class="btn btn-outline-secondary btn-sm">Back to Dashboard</a>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-2 fw-semibold small text-uppercase text-muted">General &amp; Invoicing Settings</div>
+                <div class="card-body row g-2 small">
+                    <div class="col-12"><label class="form-label fw-semibold">Hostel Name *</label><input id="sName" class="form-control form-control-sm" value="@st.HostelName" /></div>
+                    <div class="col-12"><label class="form-label fw-semibold">Address</label><input id="sAddr" class="form-control form-control-sm" value="@st.Address" /></div>
+                    <div class="col-6"><label class="form-label fw-semibold">Phone</label><input id="sPhone" class="form-control form-control-sm" value="@st.Phone" /></div>
+                    <div class="col-6"><label class="form-label fw-semibold">Email</label><input id="sEmail" class="form-control form-control-sm" value="@st.Email" /></div>
+                    <div class="col-4"><label class="form-label fw-semibold">Currency</label><input id="sCurr" class="form-control form-control-sm" value="@st.CurrencySymbol" /></div>
+                    <div class="col-4"><label class="form-label fw-semibold">GST / Tax %</label><input type="number" step="0.01" id="sTax" class="form-control form-control-sm" value="@st.TaxPercent" /></div>
+                    <div class="col-4"><label class="form-label fw-semibold">Invoice Prefix</label><input id="sPrefix" class="form-control form-control-sm" value="@st.InvoicePrefix" /></div>
+                    <div class="col-6"><label class="form-label fw-semibold">Due Days</label><input type="number" id="sDue" class="form-control form-control-sm" value="@st.DueDays" /></div>
+                    <div class="col-6"><label class="form-label fw-semibold">Late Fee / Day</label><input type="number" step="0.01" id="sLate" class="form-control form-control-sm" value="@st.LateFeePerDay" /></div>
+                    <div class="col-12 pt-2"><button id="btnSaveSettings" class="btn btn-sm btn-primary">Save Settings</button></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold small text-uppercase text-muted">Hostel Fee Plans</span>
+                    <button id="btnNewPlan" class="btn btn-sm btn-primary"><i class="fa-solid fa-plus me-1"></i>Add Plan</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 small"><thead class="table-light"><tr><th>Plan Name</th><th class="text-end">Admission</th><th class="text-end">Deposit</th><th class="text-end">Rent</th><th class="text-end">Mess</th><th>Cycle</th></tr></thead><tbody id="tblPlansBody"></tbody></table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalPlan" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Create Fee Plan</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body small row g-2">
+        <div class="col-12"><label class="form-label fw-semibold">Plan Name *</label><input id="fpName" class="form-control form-control-sm" /></div>
+        <div class="col-6"><label class="form-label fw-semibold">Admission Fee</label><input type="number" id="fpAdm" class="form-control form-control-sm" value="2000" /></div>
+        <div class="col-6"><label class="form-label fw-semibold">Security Deposit</label><input type="number" id="fpDep" class="form-control form-control-sm" value="5000" /></div>
+        <div class="col-6"><label class="form-label fw-semibold">Monthly Rent</label><input type="number" id="fpRent" class="form-control form-control-sm" value="4000" /></div>
+        <div class="col-6"><label class="form-label fw-semibold">Mess Fee</label><input type="number" id="fpMess" class="form-control form-control-sm" value="2800" /></div>
+        <div class="col-6"><label class="form-label fw-semibold">Other Charges</label><input type="number" id="fpOther" class="form-control form-control-sm" value="200" /></div>
+        <div class="col-6"><label class="form-label fw-semibold">Cycle</label><select id="fpCycle" class="form-select form-select-sm"><option>MONTHLY</option><option>QUARTERLY</option><option>ANNUAL</option></select></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnSavePlan" class="btn btn-sm btn-primary">Save Plan</button></div>
+</div></div></div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const planModal = new bootstrap.Modal(document.getElementById('modalPlan'));
+            function loadPlans() {
+                $.get('/api/hostel/fee-plans').done(r => {
+                    const $tb = $('#tblPlansBody').empty();
+                    (r.items || []).forEach(p => $tb.append(`<tr><td class="fw-semibold">${p.name}</td><td class="text-end">₹${p.admissionFee}</td><td class="text-end">₹${p.securityDeposit}</td><td class="text-end">₹${p.monthlyRent}</td><td class="text-end">₹${p.messFee}</td><td>${p.billingCycle}</td></tr>`));
+                });
+            }
+            $('#btnSaveSettings').on('click', () => $.ajax({ url: '/api/hostel/settings', type: 'POST', contentType: 'application/json', data: JSON.stringify({ HostelName: $('#sName').val(), Address: $('#sAddr').val(), Phone: $('#sPhone').val(), Email: $('#sEmail').val(), CurrencySymbol: $('#sCurr').val(), TaxPercent: parseFloat($('#sTax').val() || 0), InvoicePrefix: $('#sPrefix').val(), DueDays: parseInt($('#sDue').val() || 10), LateFeePerDay: parseFloat($('#sLate').val() || 0) }) }).done(r => IMSAlert.success(r.message)));
+            $('#btnNewPlan').on('click', () => planModal.show());
+            $('#btnSavePlan').on('click', () => $.ajax({ url: '/api/hostel/fee-plans', type: 'POST', contentType: 'application/json', data: JSON.stringify({ Name: $('#fpName').val(), AdmissionFee: parseFloat($('#fpAdm').val() || 0), SecurityDeposit: parseFloat($('#fpDep').val() || 0), MonthlyRent: parseFloat($('#fpRent').val() || 0), MessFee: parseFloat($('#fpMess').val() || 0), OtherCharges: parseFloat($('#fpOther').val() || 0), BillingCycle: $('#fpCycle').val(), IsActive: true }) }).done(r => { IMSAlert.success(r.message); planModal.hide(); loadPlans(); }));
+            loadPlans();
+        })();
+    </script>
+}

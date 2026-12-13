@@ -1,4 +1,6 @@
 @using IMS.Models.Portal
+@inject IMS.Services.Interfaces.ITenantWebsiteService WebsiteService
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     var activeWard = ViewBag.ActiveWard as LinkedStudentDto;
     var linkedStudents = ViewBag.LinkedStudents as List<LinkedStudentDto> ?? new List<LinkedStudentDto>();
@@ -7,13 +9,22 @@
     var currentStudentId = (Guid)(ViewBag.CurrentStudentId ?? Guid.Empty);
     var currentCtrl = ViewContext.RouteData.Values["controller"]?.ToString();
     var currentAct = ViewContext.RouteData.Values["action"]?.ToString();
+
+    var portalTenantRaw = User.FindFirst("TenantId")?.Value ?? User.FindFirst("tenant_id")?.Value;
+    var portalTenantId = Guid.TryParse(portalTenantRaw, out var ptid) && ptid != Guid.Empty
+        ? ptid
+        : (Guid.TryParse(Configuration["AppSettings:TenantId"], out var cfgPtid) && cfgPtid != Guid.Empty ? cfgPtid : IMS.Helpers.Constants.HardcodedMasterData.CurrentTenantId);
+    var portalSite = await WebsiteService.GetByTenantIdAsync(portalTenantId);
+    var portalShortName = !string.IsNullOrWhiteSpace(portalSite.TWS_ShortName)
+        ? portalSite.TWS_ShortName.Trim()
+        : (!string.IsNullOrWhiteSpace(portalSite.TWS_SchoolName) ? portalSite.TWS_SchoolName.Trim() : "IMS");
 }
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>@ViewData["Title"] - Student &amp; Guardian Portal</title>
+    <title>@ViewData["Title"] - @portalShortName</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -43,9 +54,16 @@
                 <button type="button" id="portalSidebarToggle" class="portal-sidebar-toggle" aria-label="Toggle sidebar menu" title="Toggle menu">
                     <i class="fa-solid fa-bars"></i>
                 </button>
-                <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Index" class="portal-brand">
-                    <span class="portal-brand-logo"><i class="fa-solid fa-graduation-cap"></i></span>
-                    <span>IMS</span>
+                <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Index" class="portal-brand" title="@portalSite.TWS_SchoolName">
+                    @if (!string.IsNullOrWhiteSpace(portalSite.TWS_LogoUrl))
+                    {
+                        <span class="portal-brand-logo" style="background:#ffffff;padding:2px;"><img src="@portalSite.TWS_LogoUrl" alt="@portalShortName" style="width:100%;height:100%;object-fit:contain;" /></span>
+                    }
+                    else
+                    {
+                        <span class="portal-brand-logo"><i class="fa-solid fa-graduation-cap"></i></span>
+                    }
+                    <span>@portalShortName</span>
                     <span class="portal-brand-badge">Student Portal</span>
                 </a>
             </div>
@@ -157,7 +175,7 @@
                     </span>
                     <i class="fa-solid fa-chevron-right portal-menu-arrow"></i>
                 </button>
-                <div id="portalMenuProfile" class="collapse @(isProfileGroup ? "show" : "")">
+                <div id="portalMenuProfile" class="collapse @(isProfileGroup ? "show" : "")" data-bs-parent="#portalSidebar">
                     <div class="portal-sub-nav">
                         <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Profile"
                            class="portal-nav-link portal-nav-sublink @(currentCtrl == "Dashboard" && currentAct == "Profile" ? "active" : "")">
@@ -193,7 +211,7 @@
                     </span>
                     <i class="fa-solid fa-chevron-right portal-menu-arrow"></i>
                 </button>
-                <div id="portalMenuAcademics" class="collapse @(isAcademicsGroup ? "show" : "")">
+                <div id="portalMenuAcademics" class="collapse @(isAcademicsGroup ? "show" : "")" data-bs-parent="#portalSidebar">
                     <div class="portal-sub-nav">
                         <a asp-area="StudentPortal" asp-controller="Academics" asp-action="Attendance"
                            class="portal-nav-link portal-nav-sublink @(currentCtrl == "Academics" && currentAct == "Attendance" ? "active" : "")">
@@ -244,7 +262,7 @@
                     </span>
                     <i class="fa-solid fa-chevron-right portal-menu-arrow"></i>
                 </button>
-                <div id="portalMenuExams" class="collapse @(isExamsGroup ? "show" : "")">
+                <div id="portalMenuExams" class="collapse @(isExamsGroup ? "show" : "")" data-bs-parent="#portalSidebar">
                     <div class="portal-sub-nav">
                         <a asp-area="StudentPortal" asp-controller="Exams" asp-action="Routine"
                            class="portal-nav-link portal-nav-sublink @(currentCtrl == "Exams" && (currentAct == "Routine" || currentAct == "ExamSchedule" || currentAct == "ExamAttendance") ? "active" : "")">
@@ -293,7 +311,7 @@
                     </span>
                     <i class="fa-solid fa-chevron-right portal-menu-arrow"></i>
                 </button>
-                <div id="portalMenuRequests" class="collapse @(isRequestsGroup ? "show" : "")">
+                <div id="portalMenuRequests" class="collapse @(isRequestsGroup ? "show" : "")" data-bs-parent="#portalSidebar">
                     <div class="portal-sub-nav">
                         <a asp-area="StudentPortal" asp-controller="Requests" asp-action="LeaveApply"
                            class="portal-nav-link portal-nav-sublink @(currentCtrl == "Requests" && currentAct == "LeaveApply" ? "active" : "")">
@@ -326,21 +344,6 @@
 
         <!-- Main Content Area -->
         <main class="portal-content">
-            @if (TempData["SuccessMessage"] != null)
-            {
-                <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm mb-4" role="alert">
-                    <i class="fa-solid fa-circle-check me-2"></i>@TempData["SuccessMessage"]
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            }
-            @if (TempData["ErrorMessage"] != null)
-            {
-                <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm mb-4" role="alert">
-                    <i class="fa-solid fa-circle-exclamation me-2"></i>@TempData["ErrorMessage"]
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            }
-
             @RenderBody()
         </main>
     </div>
@@ -350,27 +353,27 @@
     <nav class="portal-bottom-nav no-print">
         <div class="portal-bottom-nav-inner">
             <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Index"
-               class="bottom-nav-item @(currentCtrl == "Dashboard" && currentAct == "Index" ? "active" : "")">
+               class="portal-bottom-item @(currentCtrl == "Dashboard" && currentAct == "Index" ? "active" : "")">
                 <i class="fa-solid fa-house"></i>
                 <span>Home</span>
             </a>
             <a asp-area="StudentPortal" asp-controller="Academics" asp-action="Attendance"
-               class="bottom-nav-item @(currentCtrl == "Academics" && currentAct == "Attendance" ? "active" : "")">
+               class="portal-bottom-item @(currentCtrl == "Academics" && currentAct == "Attendance" ? "active" : "")">
                 <i class="fa-solid fa-calendar-check"></i>
                 <span>Attendance</span>
             </a>
             <a asp-area="StudentPortal" asp-controller="Exams" asp-action="MarkSheet"
-               class="bottom-nav-item @(currentCtrl == "Exams" ? "active" : "")">
+               class="portal-bottom-item @(currentCtrl == "Exams" ? "active" : "")">
                 <i class="fa-solid fa-square-poll-vertical"></i>
                 <span>Exams</span>
             </a>
             <a asp-area="StudentPortal" asp-controller="Requests" asp-action="LeaveApply"
-               class="bottom-nav-item @(currentCtrl == "Requests" ? "active" : "")">
+               class="portal-bottom-item @(currentCtrl == "Requests" ? "active" : "")">
                 <i class="fa-solid fa-paper-plane"></i>
                 <span>Requests</span>
             </a>
             <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Profile"
-               class="bottom-nav-item @(currentCtrl == "Dashboard" && currentAct == "Profile" ? "active" : "")">
+               class="portal-bottom-item @(currentCtrl == "Dashboard" && currentAct == "Profile" ? "active" : "")">
                 <i class="fa-solid fa-user"></i>
                 <span>Profile</span>
             </a>
@@ -426,6 +429,29 @@
     <script src="~/js/common/loader.js" asp-append-version="true"></script>
     <script src="~/js/common/alerts.js" asp-append-version="true"></script>
     @await Html.PartialAsync("_GlobalAlertFlash")
+    @if (TempData["SuccessMessage"] != null || TempData["ErrorMessage"] != null || TempData["WarningMessage"] != null)
+    {
+        var portalSuccess = TempData["SuccessMessage"] as string;
+        var portalError = TempData["ErrorMessage"] as string;
+        var portalWarning = TempData["WarningMessage"] as string;
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                if (!window.IMSAlert) return;
+                @if (!string.IsNullOrWhiteSpace(portalSuccess))
+                {
+                    <text>IMSAlert.success(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(portalSuccess)));</text>
+                }
+                @if (!string.IsNullOrWhiteSpace(portalError))
+                {
+                    <text>IMSAlert.error(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(portalError)));</text>
+                }
+                @if (!string.IsNullOrWhiteSpace(portalWarning))
+                {
+                    <text>IMSAlert.warning(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(portalWarning)));</text>
+                }
+            });
+        </script>
+    }
     <script src="~/js/student-portal.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
