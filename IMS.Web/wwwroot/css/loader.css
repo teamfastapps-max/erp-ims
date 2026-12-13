@@ -1,0 +1,81 @@
+/* ==========================================================================
+   Global IMS Loaders (Page Loader, Button Spinner & Table Skeleton)
+   ========================================================================== */
+
+#imsPageLoader {
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 24, 40, 0.35);
+    display: none;
+    place-items: center;
+    z-index: 10000;
+}
+
+#imsPageLoader.on {
+    display: grid;
+}
+
+.ims-loader-card {
+    background: var(--ims-card, #ffffff);
+    color: var(--ims-text, #1b2230);
+    border: 1px solid var(--ims-line, #e6e8ec);
+    border-radius: 12px;
+    padding: 20px 26px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-shadow: 0 20px 48px rgba(16, 24, 40, 0.25);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.ims-spin {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    animation: imsSpin 0.7s linear infinite;
+    display: inline-block;
+    flex: none;
+}
+
+.ims-spin.lg {
+    width: 28px;
+    height: 28px;
+    border-width: 3px;
+    color: var(--ims-brand, #0f766e);
+}
+
+@keyframes imsSpin {
+    to { transform: rotate(360deg); }
+}
+
+.ims-btn-loading {
+    pointer-events: none;
+    opacity: 0.85;
+}
+
+.ims-sk {
+    display: block;
+    height: 12px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, var(--ims-hover, #f4f5f7) 25%, var(--ims-line, #e6e8ec) 50%, var(--ims-hover, #f4f5f7) 75%);
+    background-size: 200% 100%;
+    animation: imsShimmer 1.3s ease-in-out infinite;
+}
+
+.ims-sk.pill {
+    height: 20px;
+    border-radius: 999px;
+}
+
+@keyframes imsShimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ims-spin { animation-duration: 1.6s; }
+    .ims-sk { animation: none; }
+}

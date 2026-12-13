@@ -147,16 +147,37 @@
             var token = $('input[name="__RequestVerificationToken"]').val();
 
             $('.btn-verify').on('click', function () {
-                if (!confirm('Verify these marks?')) return;
-                postAction('/Exam/VerifyMarks?examSubjectId=' + $(this).data('id'));
+                var id = $(this).data('id');
+                IMSAlert.confirm('Verify these marks?', {
+                    title: 'Verify marks?',
+                    confirmText: 'Verify',
+                    type: 'warning',
+                    onConfirm: function (done) {
+                        postAction('/Exam/VerifyMarks?examSubjectId=' + id, done);
+                    }
+                });
             });
             $('.btn-approve').on('click', function () {
-                if (!confirm('Approve these verified marks?')) return;
-                postAction('/Exam/ApproveMarks?examSubjectId=' + $(this).data('id'));
+                var id = $(this).data('id');
+                IMSAlert.confirm('Approve these verified marks?', {
+                    title: 'Approve marks?',
+                    confirmText: 'Approve',
+                    type: 'warning',
+                    onConfirm: function (done) {
+                        postAction('/Exam/ApproveMarks?examSubjectId=' + id, done);
+                    }
+                });
             });
             $('.btn-lock').on('click', function () {
-                if (!confirm('Lock these marks? Locked entries cannot be edited by teachers.')) return;
-                postAction('/Exam/LockMarks?examSubjectId=' + $(this).data('id'));
+                var id = $(this).data('id');
+                IMSAlert.confirm('Lock these marks? Locked entries cannot be edited by teachers.', {
+                    title: 'Lock marks?',
+                    confirmText: 'Lock',
+                    type: 'warning',
+                    onConfirm: function (done) {
+                        postAction('/Exam/LockMarks?examSubjectId=' + id, done);
+                    }
+                });
             });
             $('.btn-reject').on('click', function () {
                 var r = prompt('Reason for sending marks back to teacher (Draft):', 'Please re-check totals');
@@ -169,17 +190,20 @@
                 postAction('/Exam/UnlockMarks?examSubjectId=' + $(this).data('id') + '&remarks=' + encodeURIComponent(r));
             });
 
-            function postAction(url) {
+            function postAction(url, done) {
                 $.ajax({
                     url: url,
                     type: 'POST',
                     headers: { 'RequestVerificationToken': token },
                     success: function (res) {
-                        if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 600); }
-                        else toastr.error(res.message || 'Operation failed.');
+                        if (res.success) { IMSAlert.success(res.message); setTimeout(() => location.reload(), 600); }
+                        else IMSAlert.error(res.message || 'Operation failed.');
                     },
                     error: function (xhr) {
-                        toastr.error(xhr.responseJSON?.message || 'Operation failed.');
+                        IMSAlert.handleAjaxError(xhr);
+                    },
+                    complete: function () {
+                        if (typeof done === 'function') done();
                     }
                 });
             }

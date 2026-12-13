@@ -188,14 +188,14 @@
             var token = $('input[name="__RequestVerificationToken"]').val();
             $('#btnPublishExam').on('click', function () {
                 $.post('/Exam/PublishExam/@Model.EX_Id', { __RequestVerificationToken: token }, function (res) {
-                    if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 600); }
-                    else toastr.error(res.message);
+                    if (res.success) { IMSAlert.success(res.message); setTimeout(() => location.reload(), 600); }
+                    else IMSAlert.error(res.message);
                 });
             });
             $('#btnUnpublishExam').on('click', function () {
                 $.post('/Exam/UnpublishExam/@Model.EX_Id', { __RequestVerificationToken: token }, function (res) {
-                    if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 600); }
-                    else toastr.error(res.message);
+                    if (res.success) { IMSAlert.success(res.message); setTimeout(() => location.reload(), 600); }
+                    else IMSAlert.error(res.message);
                 });
             });
         });

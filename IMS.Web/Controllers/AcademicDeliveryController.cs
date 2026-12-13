@@ -44,7 +44,7 @@ namespace IMS.Web.Controllers
         private Guid CurrentUserId => User.ResolveUserId();
 
         // ─── Teacher / Academic Dashboard ──────────────────────────────────────────
-        [Permission(Permissions.ViewDashboard)]
+        [Permission(Permissions.ViewAcademicWorkspace)]
         public async Task<IActionResult> MyDashboard()
         {
             var isAdmin = User.IsAcademicAdmin();
@@ -54,7 +54,7 @@ namespace IMS.Web.Controllers
         }
 
         // ─── Admin: Teacher Allocations & Substitutions ─────────────────────────────
-        [Permission(Permissions.ViewBatch)]
+        [Permission(Permissions.ViewTeacherAllocations)]
         public async Task<IActionResult> TeacherAllocations(Guid? academicYearId = null, Guid? batchId = null, Guid? teacherId = null)
         {
             var vm = await _service.GetAllocationsPageAsync(CurrentTenantId, academicYearId, batchId, teacherId);
@@ -62,7 +62,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.UpdateBatch)]
+        [Permission(Permissions.ManageTeacherAllocations)]
         public async Task<IActionResult> SaveAllocation(TeacherAllocationFormModel model)
         {
             try
@@ -78,7 +78,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.UpdateBatch)]
+        [Permission(Permissions.ManageTeacherAllocations)]
         public async Task<IActionResult> BulkAssignAllocations(Guid academicYearId, Guid batchId, Guid teacherId, [FromForm] List<Guid> subjectIds)
         {
             try
@@ -94,7 +94,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.UpdateBatch)]
+        [Permission(Permissions.ManageTeacherAllocations)]
         public async Task<IActionResult> CopyAllocationsYear(Guid sourceYearId, Guid targetYearId)
         {
             try
@@ -110,7 +110,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.DeleteBatch)]
+        [Permission(Permissions.ManageTeacherAllocations)]
         public async Task<IActionResult> DeleteAllocation(Guid id)
         {
             try
@@ -126,7 +126,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.UpdateTimetable)]
+        [Permission(Permissions.ManageTeacherAllocations)]
         public async Task<IActionResult> CreateSubstitution(TeacherSubstitutionFormModel model)
         {
             try
@@ -142,7 +142,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.DeleteTimetable)]
+        [Permission(Permissions.ManageTeacherAllocations)]
         public async Task<IActionResult> DeleteSubstitution(Guid id)
         {
             try
@@ -158,7 +158,7 @@ namespace IMS.Web.Controllers
         }
 
         // ─── Admin: Student Electives & Cascading Endpoints ────────────────────────
-        [Permission(Permissions.ViewEnrollment)]
+        [Permission(Permissions.ViewStudentElectives)]
         public async Task<IActionResult> StudentElectives(Guid? academicYearId = null, Guid? batchId = null)
         {
             var vm = await _service.GetStudentElectivesPageAsync(CurrentTenantId, academicYearId, batchId);
@@ -166,7 +166,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.UpdateEnrollment)]
+        [Permission(Permissions.ManageStudentElectives)]
         public async Task<IActionResult> SaveStudentElectives(Guid studentId, Guid batchId, Guid academicYearId, [FromForm] List<Guid> subjectIds)
         {
             try
@@ -182,7 +182,6 @@ namespace IMS.Web.Controllers
         }
 
         [HttpGet]
-        [Permission(Permissions.ViewBatch)]
         public async Task<IActionResult> GetBatchSubjects(Guid batchId)
         {
             var items = await _service.GetSubjectsByBatchAsync(CurrentTenantId, batchId);
@@ -190,7 +189,6 @@ namespace IMS.Web.Controllers
         }
 
         [HttpGet]
-        [Permission(Permissions.ViewBatch)]
         public async Task<IActionResult> GetBatchElectives(Guid batchId)
         {
             var items = await _service.GetElectiveSubjectsByBatchAsync(CurrentTenantId, batchId);
@@ -198,7 +196,7 @@ namespace IMS.Web.Controllers
         }
 
         // ─── Teacher & Admin: Learning Hub (Lesson Plans, Materials, Online Classes, Diary) ──
-        [Permission(Permissions.ViewHomeTasks)]
+        [Permission(Permissions.ViewLearningHub)]
         public async Task<IActionResult> LearningHub(Guid? batchId = null, Guid? subjectId = null)
         {
             var vm = await _service.GetLearningHubAsync(CurrentTenantId, CurrentUserId, User.IsAcademicAdmin(), batchId, subjectId);
@@ -206,7 +204,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.AddHomeTasks)]
+        [Permission(Permissions.ManageLearningHub)]
         public async Task<IActionResult> SaveLessonPlan(LessonPlan model)
         {
             try
@@ -222,7 +220,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.DeleteHomeTasks)]
+        [Permission(Permissions.ManageLearningHub)]
         public async Task<IActionResult> DeleteLessonPlan(Guid id)
         {
             try
@@ -238,7 +236,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.AddHomeTasks)]
+        [Permission(Permissions.ManageLearningHub)]
         public async Task<IActionResult> SaveStudyMaterial(StudyMaterialFormModel model)
         {
             try
@@ -254,7 +252,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.UpdateHomeTasks)]
+        [Permission(Permissions.ManageLearningHub)]
         public async Task<IActionResult> ToggleStudyMaterialPublish(Guid id, bool isPublished)
         {
             try
@@ -270,7 +268,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.DeleteHomeTasks)]
+        [Permission(Permissions.ManageLearningHub)]
         public async Task<IActionResult> DeleteStudyMaterial(Guid id)
         {
             try
@@ -286,7 +284,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.AddHomeTasks)]
+        [Permission(Permissions.ManageLearningHub)]
         public async Task<IActionResult> SaveOnlineClass(OnlineClassFormModel model)
         {
             try
@@ -302,7 +300,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.UpdateHomeTasks)]
+        [Permission(Permissions.ManageLearningHub)]
         public async Task<IActionResult> UpdateOnlineClassStatus(Guid id, string status)
         {
             try
@@ -318,7 +316,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.DeleteHomeTasks)]
+        [Permission(Permissions.ManageLearningHub)]
         public async Task<IActionResult> DeleteOnlineClass(Guid id)
         {
             try
@@ -334,7 +332,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.AddHomeTasks)]
+        [Permission(Permissions.ManageLearningHub)]
         public async Task<IActionResult> CreateDiaryEntry(StudentDiaryEntry model)
         {
             try
@@ -350,7 +348,7 @@ namespace IMS.Web.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Permission(Permissions.DeleteHomeTasks)]
+        [Permission(Permissions.ManageLearningHub)]
         public async Task<IActionResult> DeleteDiaryEntry(Guid id)
         {
             try
@@ -366,7 +364,7 @@ namespace IMS.Web.Controllers
         }
 
         // ─── Admin: Academic Delivery Health Reports ────────────────────────────────
-        [Permission(Permissions.ViewReports)]
+        [Permission(Permissions.ViewAcademicReports)]
         public async Task<IActionResult> Reports(Guid? academicYearId = null)
         {
             var vm = await _service.GetAdminReportsAsync(CurrentTenantId, academicYearId);

@@ -1,170 +1,204 @@
 @model IMS.Models.ViewModels.AdmissionApplicationIndexViewModel
-@{ ViewData["Title"] = "Admission Applications"; }
+@{
+    ViewData["Title"] = "Admission Applications";
 
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-    <div>
-        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-file-signature text-primary me-2"></i>Admission Applications</h4>
-        <p class="text-muted small mb-0">Manage incoming new admissions, drafts, readmissions, document verification, and student enrollment.</p>
-    </div>
-    <div class="d-flex gap-2">
-        <a asp-controller="AdmissionApplication" asp-action="Readmission" class="btn btn-outline-primary shadow-sm">
-            <i class="fa-solid fa-rotate-left me-1"></i> Readmission (Existing / Alumni)
-        </a>
-        <a asp-controller="AdmissionApplication" asp-action="Create" class="btn btn-primary shadow-sm">
-            <i class="fa-solid fa-plus me-1"></i> New Application
-        </a>
-    </div>
-</div>
+    var activeStatus = Model.StatusFilter ?? "";
+    var isAllLoaded = string.IsNullOrEmpty(activeStatus) && Model.TotalCount == Model.Applications.Count;
 
-<!-- Search & Filter Card -->
-<div class="card border-0 shadow-sm rounded-3 mb-3">
-    <div class="card-body p-3">
-        @using (Html.BeginForm("Index", "AdmissionApplication", FormMethod.Get, new { @class = "row g-2 align-items-end" }))
+    var tabStatuses = new[]
+    {
+        (Value: "", Label: "All"),
+        (Value: "Draft", Label: "Draft"),
+        (Value: "Submitted", Label: "Submitted"),
+        (Value: "UnderReview", Label: "Under Review"),
+        (Value: "Approved", Label: "Approved"),
+        (Value: "Enrolled", Label: "Enrolled")
+    };
+
+    string StatusPill(string s) => s switch
+    {
+        "Approved" or "Enrolled" => "ims-pill-ok",
+        "UnderReview" or "Draft" or "Waitlisted" => "ims-pill-warn",
+        "Rejected" or "Cancelled" => "ims-pill-err",
+        "Submitted" => "ims-pill-brand",
+        _ => "ims-pill-neutral"
+    };
+}
+
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">Admission applications</h1>
+        <div class="ims-header-actions">
+            <a asp-controller="AdmissionApplication" asp-action="Readmission" class="ims-btn">Readmission</a>
+            <a asp-controller="AdmissionApplication" asp-action="Create" class="ims-btn ims-btn-primary">+ New application</a>
+        </div>
+    </div>
+
+    <div class="ims-card">
+        <div class="ims-tabs" role="tablist" aria-label="Filter by status">
+            @foreach (var tab in tabStatuses)
+            {
+                var isActive = string.Equals(activeStatus, tab.Value, StringComparison.OrdinalIgnoreCase);
+                int? count = null;
+                if (string.IsNullOrEmpty(tab.Value) && string.IsNullOrEmpty(activeStatus))
+                {
+                    count = Model.TotalCount;
+                }
+                else if (isAllLoaded)
+                {
+                    count = Model.Applications.Count(a => string.Equals(a.AA_Status, tab.Value, StringComparison.OrdinalIgnoreCase));
+                }
+                else if (isActive)
+                {
+                    count = Model.TotalCount;
+                }
+
+                <button type="button" class="ims-tab aa-status-tab @(isActive ? "active" : "")" data-status="@tab.Value">
+                    <span>@tab.Label</span>
+                    @if (count.HasValue)
+                    {
+                        <span class="ims-tab-count">@count.Value</span>
+                    }
+                </button>
+            }
+        </div>
+
+        @using (Html.BeginForm("Index", "AdmissionApplication", FormMethod.Get, new { id = "admissionFilterForm" }))
         {
-            <div class="col-md-2">
-                <label class="form-label small fw-bold text-muted mb-1">Search Keyword</label>
-                @Html.TextBox("searchTerm", Model.SearchTerm, new { @class = "form-control form-control-sm", placeholder = "App #, name, phone..." })
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small fw-bold text-muted mb-1">Type</label>
-                <select name="admissionType" class="form-select form-select-sm">
-                    <option value="">All Types</option>
+            <input type="hidden" name="status" id="hiddenStatusInput" value="@activeStatus" />
+            <div class="ims-filter-bar">
+                <div class="ims-search">
+                    <span class="ims-search-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                    </span>
+                    @Html.TextBox("searchTerm", Model.SearchTerm, new { id = "aaSearchInput", placeholder = "Search application no. or name", data_submit_on_clear = "true", autocomplete = "off" })
+                    <button type="button" class="ims-search-clear" title="Clear search" aria-label="Clear search">×</button>
+                </div>
+                <select name="admissionType" class="ims-select form-select">
+                    <option value="">All types</option>
                     <!option value="New Admission" @(Model.AdmissionTypeFilter == "New Admission" ? "selected" : "")>New Admission</!option>
                     <!option value="Readmission" @(Model.AdmissionTypeFilter == "Readmission" ? "selected" : "")>Readmission</!option>
                 </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small fw-bold text-muted mb-1">Branch / Campus</label>
-                <select name="branchId" id="filterBranch" class="form-select form-select-sm" data-selected-value="@(Model.BranchFilter?.ToString())"></select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small fw-bold text-muted mb-1">Class / Grade</label>
-                <select name="classId" id="filterClass" class="form-select form-select-sm" data-selected-value="@(Model.ClassFilter?.ToString())"></select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small fw-bold text-muted mb-1">Academic Year</label>
-                <select name="academicYearId" id="filterYear" class="form-select form-select-sm" data-selected-value="@(Model.AcademicYearFilter?.ToString())"></select>
-            </div>
-            <div class="col-md-1">
-                <label class="form-label small fw-bold text-muted mb-1">Status</label>
-                <select name="status" id="filterStatus" class="form-select form-select-sm" data-selected-value="@(Model.StatusFilter)"></select>
-            </div>
-            <div class="col-md-1 d-grid">
-                <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-filter me-1"></i> Filter</button>
+                <select name="branchId" id="filterBranch" class="ims-select form-select" data-selected-value="@(Model.BranchFilter?.ToString())"></select>
+                <select name="classId" id="filterClass" class="ims-select form-select" data-selected-value="@(Model.ClassFilter?.ToString())"></select>
+                <select name="academicYearId" id="filterYear" class="ims-select form-select" data-selected-value="@(Model.AcademicYearFilter?.ToString())"></select>
+                <button type="submit" class="ims-btn ims-btn-primary">Filter</button>
+                @if (!string.IsNullOrWhiteSpace(Model.SearchTerm) || !string.IsNullOrWhiteSpace(Model.AdmissionTypeFilter) || Model.BranchFilter.HasValue || Model.ClassFilter.HasValue || Model.AcademicYearFilter.HasValue || !string.IsNullOrWhiteSpace(activeStatus))
+                {
+                    <a asp-action="Index" class="ims-btn ims-btn-ghost">Reset</a>
+                }
             </div>
         }
-    </div>
-</div>
 
-<!-- Table Card -->
-<div class="card border-0 shadow-sm rounded-3">
-    <div class="table-responsive p-3">
-        <table id="dataTable" class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Application #</th>
-                    <th>Applicant Name</th>
-                    <th>Type / Grade</th>
-                    <th>Campus</th>
-                    <th>Parent / Contact</th>
-                    <th>Submitted</th>
-                    <th>Status</th>
-                    <th class="text-end">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var a in Model.Applications)
-                {
-                    <tr id="aa-row-@a.AA_Id">
-                        <td class="fw-bold">
-                            <a asp-action="Details" asp-route-id="@a.AA_Id" class="text-primary text-decoration-none">
-                                @a.AA_ApplicationNumber
-                            </a>
-                            @if (a.AA_WaitingListPosition.HasValue && a.AA_Status == "Waitlisted")
-                            {
-                                <small class="badge bg-secondary-subtle text-dark d-block mt-1">Waitlist #@a.AA_WaitingListPosition</small>
-                            }
-                        </td>
-                        <td>
-                            <span class="fw-semibold d-block">@a.FullName</span>
-                            <small class="text-muted"><i class="fa-solid fa-venus-mars me-1"></i>@(a.AA_Gender ?? "-")</small>
-                        </td>
-                        <td>
-                            <span class="badge @(a.AA_AdmissionType == "Readmission" ? "bg-purple text-white" : "bg-light text-dark border")" style="@(a.AA_AdmissionType == "Readmission" ? "background:#6f42c1;" : "")">@a.AA_AdmissionType</span>
-                            <span class="badge bg-light text-dark border">@(a.ClassName != "-" ? a.ClassName : a.CourseName)</span>
-                            <small class="text-muted d-block">@a.AcademicYearName @(!string.IsNullOrEmpty(a.BatchName) ? "· " + a.BatchName : "")</small>
-                        </td>
-                        <td>@a.BranchName</td>
-                        <td>
-                            @if (!string.IsNullOrWhiteSpace(a.ParentName))
-                            {
-                                <span class="d-block small"><i class="fa-solid fa-user-tie me-1 text-muted"></i>@a.ParentName</span>
-                            }
-                            <small class="text-muted"><i class="fa-solid fa-phone me-1"></i>@(a.AA_Phone ?? "-")</small>
-                        </td>
-                        <td>
-                            <span class="small">@(a.AA_SubmittedAt?.ToString("dd-MMM-yyyy") ?? (a.AA_IsDraft ? "Draft" : "-"))</span>
-                        </td>
-                        <td>
-                            <span class="badge @StatusBadge(a.AA_Status) px-2 py-1">@a.AA_Status</span>
-                        </td>
-                        <td class="text-end">
-                            <div class="btn-group btn-group-sm">
-                                <a asp-action="Details" asp-route-id="@a.AA_Id" class="btn btn-outline-info" title="View Application Details">
-                                    <i class="fa-solid fa-eye"></i>
-                                </a>
-                                @if (a.AA_Status != "Enrolled")
-                                {
-                                    <a asp-action="Edit" asp-route-id="@a.AA_Id" class="btn btn-outline-primary" title="Edit Application">
-                                        <i class="fa-solid fa-pen"></i>
-                                    </a>
-                                    <button class="btn btn-outline-danger aa-delete-btn" data-id="@a.AA_Id" data-name="@a.FullName" title="Delete Application">
-                                        <i class="fa-solid fa-trash"></i>
-                                    </button>
-                                }
-                            </div>
-                        </td>
+        <div class="ims-rows-bar">
+            <label class="ims-rows-label" for="aaRowsSelect">
+                Rows
+                <select id="aaRowsSelect" class="ims-rows-select">
+                    <option value="10" selected>10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                </select>
+            </label>
+        </div>
+
+        <div class="ims-table-wrap">
+            <table id="dataTable" class="ims-table">
+                <thead>
+                    <tr>
+                        <th>Application #</th>
+                        <th>Applicant</th>
+                        <th>Type / Grade</th>
+                        <th>Campus</th>
+                        <th>Parent / Contact</th>
+                        <th>Submitted</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.Applications)
+                    {
+                        <tr id="aa-row-@a.AA_Id">
+                            <td>
+                                <a asp-action="Details" asp-route-id="@a.AA_Id" class="ims-code" style="text-decoration:none;">@a.AA_ApplicationNumber</a>
+                                @if (a.AA_WaitingListPosition.HasValue && a.AA_Status == "Waitlisted")
+                                {
+                                    <div class="ims-cell-sub">Waitlist #@a.AA_WaitingListPosition</div>
+                                }
+                            </td>
+                            <td>
+                                <div class="ims-cell-main">@a.FullName</div>
+                                @if (!string.IsNullOrWhiteSpace(a.AA_Gender))
+                                {
+                                    <div class="ims-cell-sub">@a.AA_Gender</div>
+                                }
+                            </td>
+                            <td>
+                                <div class="ims-cell-main">@(a.ClassName != "-" ? a.ClassName : a.CourseName)</div>
+                                <div class="ims-cell-sub">@a.AA_AdmissionType · @a.AcademicYearName</div>
+                            </td>
+                            <td>@a.BranchName</td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(a.ParentName))
+                                {
+                                    <div class="ims-cell-main">@a.ParentName</div>
+                                }
+                                <div class="ims-cell-sub">@(a.AA_Phone ?? "—")</div>
+                            </td>
+                            <td>@(a.AA_SubmittedAt?.ToString("dd MMM yyyy") ?? (a.AA_IsDraft ? "Draft" : "—"))</td>
+                            <td><span class="ims-pill @StatusPill(a.AA_Status)">@a.AA_Status</span></td>
+                            <td class="text-end">
+                                <div class="ims-actions">
+                                    <a asp-action="Details" asp-route-id="@a.AA_Id" class="ims-icon-btn" title="View">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                    </a>
+                                    @if (a.AA_Status != "Enrolled")
+                                    {
+                                        <a asp-action="Edit" asp-route-id="@a.AA_Id" class="ims-icon-btn" title="Edit">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                                        </a>
+                                        <button type="button" class="ims-icon-btn danger aa-delete-btn" data-id="@a.AA_Id" data-name="@a.FullName" title="Delete">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
 @Html.AntiForgeryToken()
 
-@functions {
-    string StatusBadge(string s) => s switch {
-        "Draft" => "bg-light text-secondary border",
-        "Submitted" => "bg-info text-dark",
-        "UnderReview" => "bg-warning text-dark",
-        "Approved" => "bg-success text-white",
-        "Enrolled" => "bg-primary text-white",
-        "Rejected" => "bg-danger text-white",
-        "Cancelled" => "bg-dark text-white",
-        "Waitlisted" => "bg-secondary text-white",
-        _ => "bg-light text-dark"
-    };
-}
-
 @section Scripts {
 <script>
 $(function () {
-    Dropdown.load({ element: '#filterBranch', entityType: 'Branch', defaultText: 'All Branches', includeDefault: true, selectedValue: $('#filterBranch').data('selected-value') });
-    Dropdown.load({ element: '#filterClass', entityType: 'Class', defaultText: 'All Classes', includeDefault: true, selectedValue: $('#filterClass').data('selected-value') });
-    Dropdown.load({ element: '#filterYear', entityType: 'AcademicYear', defaultText: 'All Years', includeDefault: true, selectedValue: $('#filterYear').data('selected-value') });
-    Dropdown.load({ element: '#filterStatus', entityType: 'AdmissionStatus', defaultText: 'All Statuses', includeDefault: true, selectedValue: $('#filterStatus').data('selected-value') });
+    Dropdown.load({ element: '#filterBranch', entityType: 'Branch', defaultText: 'All branches', includeDefault: true, selectedValue: $('#filterBranch').data('selected-value') });
+    Dropdown.load({ element: '#filterClass', entityType: 'Class', defaultText: 'All classes', includeDefault: true, selectedValue: $('#filterClass').data('selected-value') });
+    Dropdown.load({ element: '#filterYear', entityType: 'AcademicYear', defaultText: 'All years', includeDefault: true, selectedValue: $('#filterYear').data('selected-value') });
 
-    $('#dataTable').DataTable({ pageLength: 10, lengthMenu: [10, 25, 50, 100], order: [] });
+    $(document).on('click', '.aa-status-tab', function () {
+        $('#hiddenStatusInput').val($(this).data('status') || '');
+        $('#admissionFilterForm').submit();
+    });
+
+    IMSManage.initTable('#dataTable', {
+        searchInput: '#aaSearchInput',
+        rowsSelect: '#aaRowsSelect',
+        dtOptions: { order: [] }
+    });
 
     $(document).on("click", ".aa-delete-btn", function () {
         var id = $(this).data("id");
         var applicantName = ($(this).data("name") || "").toString().trim();
         var promptText = applicantName
-            ? "Are you sure you want to delete the admission application for \"" + applicantName + "\"? This action cannot be undone."
-            : "Are you sure you want to delete this admission application? This action cannot be undone.";
+            ? "Delete the admission application for \"" + applicantName + "\"?"
+            : "Delete this admission application?";
 
-        IMSAlert.confirm(promptText, { title: "Delete Application", confirmText: "Yes, Delete" }, function () {
+        IMSAlert.confirm(promptText, { title: "Delete Application", confirmText: "Delete" }, function () {
             $.ajax({
                 url: "/AdmissionApplication/DeleteApplication/" + id,
                 type: "POST",

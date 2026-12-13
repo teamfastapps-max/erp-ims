@@ -3,23 +3,18 @@
     ViewData["Title"] = "New Student Enrollment";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-        <h3 class="mb-0 text-primary fw-bold"><i class="fa-solid fa-user-plus me-2"></i>New Student Enrollment</h3>
-        <p class="text-muted mb-0 small">Enroll students into Classes (Nursery to 12th) or Higher Degree & Vocational Streams.</p>
+<div class="ims-header">
+    <h1 class="ims-title">New student enrollment</h1>
+    <div class="ims-header-actions">
+        <a asp-action="Index" class="ims-btn">Back to enrollments</a>
     </div>
-    <a asp-action="Index" class="btn btn-outline-secondary">
-        <i class="fa-solid fa-list me-1"></i> Back to Enrollments
-    </a>
 </div>
 
-<div class="card shadow-sm border-0">
-    <div class="card-body p-4">
+<div>
         <form id="enrollmentCreateForm" asp-controller="Enrollment" asp-action="AddEnrollment" method="post" novalidate>
             @Html.AntiForgeryToken()
             <partial name="_Form" model="Model" />
         </form>
-    </div>
 </div>
 
 @section Scripts {

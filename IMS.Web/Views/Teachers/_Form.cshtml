@@ -1,11 +1,11 @@
-﻿@model IMS.Models.Teacher.TeacherFormViewModel
+@model IMS.Models.Teacher.TeacherFormViewModel
 
 @if (Model.T_Id.HasValue)
 {
     @Html.HiddenFor(m => m.T_Id)
 }
 
-<h6 class="text-muted mb-3">Account</h6>
+<h2 class="ims-form-section-title">Account</h2>
 <div class="row g-3">
     <div class="col-md-4">
         <label for="Email" class="form-label">Email</label>
@@ -52,8 +52,7 @@
     </div>
 </div>
 
-<hr class="my-4" />
-<h6 class="text-muted mb-3">Employment</h6>
+<h2 class="ims-form-section-title mt-4">Employment</h2>
 <div class="row g-3">
     <div class="col-md-4">
         <label for="T_BranchId" class="form-label">Branch</label>
@@ -62,7 +61,7 @@
     </div>
     <div class="col-md-4">
         <label for="T_EmployeeCode" class="form-label">Employee Code</label>
-        @Html.TextBoxFor(m => m.T_EmployeeCode, new { @class = "form-control bg-light text-muted", @readonly = "readonly", tabindex = "-1", placeholder = "Auto-generated" })
+        @Html.TextBoxFor(m => m.T_EmployeeCode, new { @class = "form-control bg-light text-muted", @readonly = "readonly", tabindex = "-1" })
     </div>
     <div class="col-md-4">
         <label for="T_JoiningDate" class="form-label">Joining Date</label>
@@ -97,8 +96,7 @@
     </div>
 </div>
 
-<hr class="my-4" />
-<h6 class="text-muted mb-3">Address</h6>
+<h2 class="ims-form-section-title mt-4">Address</h2>
 <div class="row g-3">
     <div class="col-md-6">
         <label for="AddressLine1" class="form-label">Address Line 1</label>
@@ -126,9 +124,7 @@
     </div>
 </div>
 
-<div class="d-flex justify-content-end gap-2 mt-4">
-    <a asp-controller="Teachers" asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
-    <button type="submit" class="btn btn-primary">
-        <i class="bi bi-check-lg me-1"></i> Save Teacher
-    </button>
+<div class="ims-form-actions">
+    <a asp-controller="Teachers" asp-action="Index" class="ims-btn">Cancel</a>
+    <button type="submit" class="ims-btn ims-btn-primary">Save Teacher</button>
 </div>

@@ -184,7 +184,7 @@
             </div>
             <div class="d-flex gap-2">
                 <button type="button" class="btn btn-primary" onclick="window.print()">
-                    <i class="fa-solid fa-print me-1"></i> Print Receipt (মানি রসিদ প্রিন্ট)
+                    <i class="fa-solid fa-print me-1"></i> Print Receipt
                 </button>
                 <a href="javascript:window.close()" class="btn btn-outline-secondary">
                     <i class="fa-solid fa-xmark me-1"></i> Close
@@ -192,9 +192,9 @@
             </div>
         </div>
 
-        <!-- COPY 1: STUDENT COPY (ছাত্র/ছাত্রী কপি) -->
+        <!-- COPY 1: STUDENT COPY -->
         <div class="receipt-card">
-            <div class="receipt-badge">STUDENT COPY / ছাত্র কপি</div>
+            <div class="receipt-badge">STUDENT COPY</div>
 
             <div class="text-center">
                 <div class="school-title">@Model.OrganizationName</div>
@@ -205,7 +205,7 @@
                     @Model.AffiliationInfo | @(string.IsNullOrEmpty(Model.UDISECode) ? "" : "U-DISE: " + Model.UDISECode)
                 </div>
                 <div>
-                    <span class="receipt-heading">MONEY RECEIPT / ফি আদায়ের রসিদ</span>
+                    <span class="receipt-heading">MONEY RECEIPT</span>
                 </div>
             </div>
 
@@ -234,7 +234,7 @@
                 <thead>
                     <tr>
                         <th style="width: 40px;" class="text-center">SL</th>
-                        <th>Particulars / ফি-এর বিবরণ</th>
+                        <th>Particulars</th>
                         <th>Period</th>
                         <th class="text-end" style="width: 140px;">Amount (₹)</th>
                     </tr>
@@ -264,7 +264,7 @@
                 </tbody>
                 <tfoot>
                     <tr>
-                        <td colspan="3" class="text-end fw-bold">TOTAL AMOUNT PAID / গৃহীত মোট অর্থ:</td>
+                        <td colspan="3" class="text-end fw-bold">TOTAL AMOUNT PAID:</td>
                         <td class="text-end fw-bold text-success fs-6">₹@Model.PaidAmount.ToString("N2")</td>
                     </tr>
                 </tfoot>
@@ -304,12 +304,12 @@
         <!-- Cutting Perforation Separator -->
         <div class="scissor-line">
             <i class="fa-solid fa-scissors"></i>
-            <span>Cut Here for Office Counterfoil / ডুপ্লিকেট অফিস কপি</span>
+            <span>Cut Here for Office Counterfoil</span>
         </div>
 
-        <!-- COPY 2: OFFICE / SCHOOL COUNTERFOIL (বিদ্যালয় কপি) -->
+        <!-- COPY 2: OFFICE / SCHOOL COUNTERFOIL -->
         <div class="receipt-card">
-            <div class="receipt-badge" style="border-color: #6c757d; color: #6c757d;">OFFICE COPY / অফিস কপি</div>
+            <div class="receipt-badge" style="border-color: #6c757d; color: #6c757d;">OFFICE COPY</div>
 
             <div class="text-center">
                 <div class="school-title" style="font-size: 16px;">@Model.OrganizationName</div>

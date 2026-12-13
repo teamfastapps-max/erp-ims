@@ -3,11 +3,8 @@
     ViewData["Title"] = "My Profile";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-circle-user me-2 text-primary"></i>My Profile</h4>
-        <p class="text-muted small mb-0">View personal account credentials, role assignments, and profile photo.</p>
-    </div>
+<div class="ims-header">
+    <h1 class="ims-title">My Profile</h1>
 </div>
 
 @if (TempData["ErrorMessage"] != null)
@@ -86,7 +83,6 @@
                 <div class="col-md-4">
                     <label for="Email" class="form-label">Email</label>
                     @Html.TextBoxFor(m => m.Email, new { @class = "form-control bg-light text-muted", @readonly = "readonly", tabindex = "-1" })
-                    <div class="form-text small">Email can't be changed here — contact an administrator.</div>
                 </div>
                 <div class="col-md-4">
                     <label for="FirstName" class="form-label">First Name</label>

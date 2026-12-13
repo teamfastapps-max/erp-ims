@@ -8,23 +8,90 @@
 @{
     var currentArea = ViewContext.RouteData.Values["area"]?.ToString() ?? "";
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "Index";
     var currentEntityType = ViewContext.RouteData.Values["entityType"]?.ToString() ?? "";
-
-    Func<string, string, string> isActive = (area, controller) =>
-    {
-        if (string.IsNullOrEmpty(controller)) return "";
-        var matchArea = string.Equals(currentArea, area ?? "", StringComparison.OrdinalIgnoreCase);
-        var matchCtrl = string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase) ||
-                       (string.Equals(controller, "AdmissionApplication", StringComparison.OrdinalIgnoreCase) && string.Equals(currentController, "Admission", StringComparison.OrdinalIgnoreCase)) ||
-                       (string.Equals(controller, "Students", StringComparison.OrdinalIgnoreCase) && string.Equals(currentController, "Student", StringComparison.OrdinalIgnoreCase));
-        return matchArea && matchCtrl ? "active" : "";
-    };
+    var currentPath = Context.Request.Path.Value?.TrimEnd('/') ?? "";
 
     var masterConfigs = MasterConfigRegistry.GetMenuConfigs();
     var isMasterController = string.Equals(currentController, "Master", StringComparison.OrdinalIgnoreCase);
     var isAdmin = User.IsInRole(AppRoles.TenantAdmin) || User.IsInRole("SYSTEM_ADMIN");
 
     var sections = await SidebarMenuService.GetSidebarMenuAsync();
+
+    Func<string, string, bool> controllerMatches = (itemController, activeController) =>
+    {
+        if (string.IsNullOrEmpty(itemController) || string.IsNullOrEmpty(activeController))
+            return false;
+
+        return string.Equals(activeController, itemController, StringComparison.OrdinalIgnoreCase) ||
+               (string.Equals(itemController, "AdmissionApplication", StringComparison.OrdinalIgnoreCase) && string.Equals(activeController, "Admission", StringComparison.OrdinalIgnoreCase)) ||
+               (string.Equals(itemController, "Students", StringComparison.OrdinalIgnoreCase) && string.Equals(activeController, "Student", StringComparison.OrdinalIgnoreCase));
+    };
+
+    Func<string, string, string, bool> actionMatches = (itemController, itemAction, activeAction) =>
+    {
+        var targetAction = string.IsNullOrEmpty(itemAction) ? "Index" : itemAction;
+        if (string.Equals(targetAction, activeAction, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        // HomeController.Index redirects authenticated users to HomeController.Dashboard
+        if (string.Equals(itemController, "Home", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(targetAction, "Index", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(activeAction, "Dashboard", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return false;
+    };
+
+    // Match controller items by exact (Area, Controller, Action) when present, falling back to Index/single item for sub-pages
+    var controllerItemsForCurrentRoute = sections
+        .SelectMany(s => s.Items)
+        .Where(i => !i.IsMasterManagement &&
+                    string.IsNullOrEmpty(i.CustomUrl) &&
+                    !string.IsNullOrEmpty(i.Controller) &&
+                    string.Equals(currentArea, i.Area ?? "", StringComparison.OrdinalIgnoreCase) &&
+                    controllerMatches(i.Controller, currentController))
+        .ToList();
+
+    var hasExactActionMatch = controllerItemsForCurrentRoute
+        .Any(i => actionMatches(i.Controller, i.Action, currentAction));
+
+    var hasIndexActionItem = controllerItemsForCurrentRoute
+        .Any(i => string.Equals(string.IsNullOrEmpty(i.Action) ? "Index" : i.Action, "Index", StringComparison.OrdinalIgnoreCase));
+
+    Func<NavItemConfig, string> getItemActiveClass = item =>
+    {
+        if (!string.IsNullOrEmpty(item.CustomUrl))
+        {
+            if (item.CustomUrl.StartsWith("/", StringComparison.Ordinal))
+            {
+                var customPath = item.CustomUrl.Split('?')[0].TrimEnd('/');
+                if (!string.IsNullOrEmpty(customPath) &&
+                    string.Equals(currentPath, customPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return "active";
+                }
+            }
+            return "";
+        }
+
+        if (string.IsNullOrEmpty(item.Controller)) return "";
+        if (!string.Equals(currentArea, item.Area ?? "", StringComparison.OrdinalIgnoreCase)) return "";
+        if (!controllerMatches(item.Controller, currentController)) return "";
+
+        if (hasExactActionMatch)
+        {
+            return actionMatches(item.Controller, item.Action, currentAction) ? "active" : "";
+        }
+
+        var targetAction = string.IsNullOrEmpty(item.Action) ? "Index" : item.Action;
+        if (hasIndexActionItem)
+        {
+            return string.Equals(targetAction, "Index", StringComparison.OrdinalIgnoreCase) ? "active" : "";
+        }
+
+        return controllerItemsForCurrentRoute.Count == 1 ? "active" : "";
+    };
 }
 
 <aside class="IMS-sidebar" id="IMSSidebar">
@@ -80,42 +147,35 @@
                                data-bs-target="#@(item.CollapseTargetId ?? "masterMenuCollapse")"
                                href="javascript:void(0);"
                                role="button"
+                               title="@item.Title"
                                aria-expanded="@(isMasterController ? "true" : "false")"
                                aria-controls="@(item.CollapseTargetId ?? "masterMenuCollapse")">
-                                <div class="d-flex align-items-center gap-2">
+                                <div class="IMS-nav-link-main">
                                     <i class="fa-solid @item.Icon"></i>
-                                    <span>@item.Title</span>
+                                    <span class="IMS-nav-label">@item.Title</span>
                                 </div>
                                 <i class="fa-solid fa-chevron-down IMS-menu-arrow"></i>
                             </a>
 
                             <div class="collapse @(isMasterController ? "show" : "")" id="@(item.CollapseTargetId ?? "masterMenuCollapse")">
-                                <ul class="nav flex-column ps-3 py-1 IMS-sub-nav">
+                                <ul class="nav flex-column IMS-sub-nav">
                                     <li class="nav-item">
                                         <a class="nav-link sub-link @(isMasterController && string.IsNullOrEmpty(currentEntityType) ? "active" : "")"
                                            href="/Master">
-                                            <i class="fa-solid fa-border-all me-2"></i>
                                             <span>Master Overview</span>
                                         </a>
                                     </li>
-                                    @{
-                                        string lastGroup = "";
-                                    }
                                     @foreach (var master in masterConfigs)
                                     {
-                                        if (!string.IsNullOrEmpty(master.GroupName) && master.GroupName != lastGroup)
-                                        {
-                                            lastGroup = master.GroupName;
-                                            <li class="nav-item pt-2 pb-1 px-3">
-                                                <span class="text-uppercase fw-semibold text-muted" style="font-size: 0.65rem; letter-spacing: 0.5px; opacity: 0.85;">@master.GroupName</span>
-                                            </li>
-                                        }
+                                        var masterLabel = master.DisplayName.EndsWith(" Master", StringComparison.OrdinalIgnoreCase)
+                                            ? master.DisplayName.Substring(0, master.DisplayName.Length - " Master".Length)
+                                            : master.DisplayName;
                                         var isThisMasterActive = isMasterController && string.Equals(currentEntityType, master.EntityType, StringComparison.OrdinalIgnoreCase);
                                         <li class="nav-item">
                                             <a class="nav-link sub-link @(isThisMasterActive ? "active" : "")"
-                                               href="/Master/@master.EntityType">
-                                                <i class="fa-solid @(string.IsNullOrEmpty(master.Icon) ? "fa-cube" : master.Icon) me-2"></i>
-                                                <span>@master.DisplayName</span>
+                                               href="/Master/@master.EntityType"
+                                               title="@masterLabel">
+                                                <span>@masterLabel</span>
                                             </a>
                                         </li>
                                     }
@@ -128,7 +188,7 @@
                         <li class="nav-item">
                             @if (!string.IsNullOrEmpty(item.CustomUrl))
                             {
-                                <a class="nav-link" href="@item.CustomUrl">
+                                <a class="nav-link @getItemActiveClass(item)" href="@item.CustomUrl" title="@item.Title">
                                     <i class="fa-solid @item.Icon"></i>
                                     <span>@item.Title</span>
                                     @if (!string.IsNullOrEmpty(item.BadgeText))
@@ -139,10 +199,11 @@
                             }
                             else if (!string.IsNullOrEmpty(item.Controller))
                             {
-                                <a class="nav-link @isActive(item.Area, item.Controller)"
+                                <a class="nav-link @getItemActiveClass(item)"
                                    asp-area="@item.Area"
                                    asp-controller="@item.Controller"
-                                   asp-action="@(string.IsNullOrEmpty(item.Action) ? "Index" : item.Action)">
+                                   asp-action="@(string.IsNullOrEmpty(item.Action) ? "Index" : item.Action)"
+                                   title="@item.Title">
                                     <i class="fa-solid @item.Icon"></i>
                                     <span>@item.Title</span>
                                     @if (!string.IsNullOrEmpty(item.BadgeText))
@@ -153,7 +214,7 @@
                             }
                             else
                             {
-                                <a class="nav-link" href="javascript:void(0);">
+                                <a class="nav-link" href="javascript:void(0);" title="@item.Title">
                                     <i class="fa-solid @item.Icon"></i>
                                     <span>@item.Title</span>
                                     @if (!string.IsNullOrEmpty(item.BadgeText))

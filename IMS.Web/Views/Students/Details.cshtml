@@ -1104,16 +1104,16 @@
                     const modalEl = document.getElementById('promoteStudentModal');
                     const modal = bootstrap.Modal.getInstance(modalEl);
                     if (modal) modal.hide();
-                    alert("Success: " + (res.message || "Student promoted successfully!"));
-                    window.location.reload();
+                    IMSAlert.success(res.message || "Student promoted successfully!");
+                    setTimeout(() => window.location.reload(), 700);
                 } else {
-                    alert("Promotion Failed: " + (res.message || "An error occurred."));
+                    IMSAlert.error(res.message || "Promotion failed. Please try again.");
                     btn.disabled = false;
                     btn.innerHTML = originalHtml;
                 }
             })
             .catch(err => {
-                alert("An error occurred while submitting promotion: " + err);
+                IMSAlert.error("An error occurred while submitting promotion.");
                 btn.disabled = false;
                 btn.innerHTML = originalHtml;
             });

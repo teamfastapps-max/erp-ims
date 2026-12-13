@@ -129,42 +129,6 @@ input[readonly] {
     border-color: var(--ims-accent);
 }
 
-/* ---- Fallback toast (used only if toastr.js isn't loaded) ---- */
-.ims-toast-container {
-    position: fixed;
-    top: 1rem;
-    right: 1rem;
-    z-index: 1080;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    max-width: 320px;
-}
-
-.ims-toast {
-    padding: 0.75rem 1rem;
-    border-radius: 8px;
-    color: #fff;
-    font-size: 0.9rem;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    opacity: 0;
-    transform: translateX(20px);
-    transition: opacity 0.25s ease, transform 0.25s ease;
-}
-
-    .ims-toast.show {
-        opacity: 1;
-        transform: translateX(0);
-    }
-
-.ims-toast-success {
-    background-color: #16a34a;
-}
-
-.ims-toast-error {
-    background-color: #dc2626;
-}
-
 /* ---- Details page: profile hero, info fields, guardian cards ---- */
 .sd-avatar {
     width: 72px;

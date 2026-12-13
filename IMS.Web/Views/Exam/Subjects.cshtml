@@ -97,7 +97,11 @@
                             <input type="checkbox" class="form-check-input fld-mandatory" @(s.IsMandatory ? "checked" : "") />
                         </td>
                         <td class="text-end">
-                            <button type="button" class="btn btn-sm btn-outline-danger btn-remove-subj"><i class="fa-solid fa-xmark"></i></button>
+                            <div class="ims-actions">
+                                <button type="button" class="ims-icon-btn danger btn-remove-subj" title="Remove">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 }
@@ -168,7 +172,7 @@
                         <td><input type="number" class="form-control form-control-sm fld-internal" style="width:85px;" min="0" /></td>
                         <td><input type="number" class="form-control form-control-sm fld-project" style="width:85px;" min="0" /></td>
                         <td class="text-center"><input type="checkbox" class="form-check-input fld-mandatory" checked /></td>
-                        <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger btn-remove-subj"><i class="fa-solid fa-xmark"></i></button></td>
+                        <td class="text-end"><div class="ims-actions"><button type="button" class="ims-icon-btn danger btn-remove-subj" title="Remove"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg></button></div></td>
                     </tr>`;
                     $('#subjectConfigTable tbody').append(rowHtml);
                     $c.prop('checked', false);
@@ -205,10 +209,10 @@
                     headers: { 'RequestVerificationToken': token },
                     data: JSON.stringify({ examId: '@Model.ExamId', subjects: subjects }),
                     success: function (res) {
-                        if (res.success) { toastr.success(res.message); setTimeout(() => location.reload(), 600); }
-                        else toastr.error(res.message);
+                        if (res.success) { IMSAlert.success(res.message); setTimeout(() => location.reload(), 600); }
+                        else IMSAlert.error(res.message);
                     },
-                    error: function () { toastr.error('Failed to save subjects.'); }
+                    error: function () { IMSAlert.error('Failed to save subjects.'); }
                 });
             });
 
@@ -230,10 +234,10 @@
                     headers: { 'RequestVerificationToken': token },
                     data: JSON.stringify({ examId: '@Model.ExamId', assignments: assignments }),
                     success: function (res) {
-                        if (res.success) toastr.success(res.message);
-                        else toastr.error(res.message);
+                        if (res.success) IMSAlert.success(res.message);
+                        else IMSAlert.error(res.message);
                     },
-                    error: function () { toastr.error('Failed to save teacher assignments.'); }
+                    error: function () { IMSAlert.error('Failed to save teacher assignments.'); }
                 });
             });
         });

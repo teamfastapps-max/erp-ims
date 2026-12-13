@@ -3,11 +3,8 @@
     ViewData["Title"] = "Academic Learning Hub";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-    <div>
-        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-graduation-cap text-primary me-2"></i>Academic Learning Hub</h4>
-        <p class="text-muted small mb-0">Manage Lesson Plans, Study Materials, Online Classes, and Student Diary remarks scoped to your classes.</p>
-    </div>
+<div class="ims-header">
+    <h1 class="ims-title">Academic Learning Hub</h1>
 </div>
 
 <div class="card shadow-sm mb-3">
@@ -77,7 +74,11 @@
                                     <td><span class="badge @(lp.LP_IsSharedWithStudents ? "bg-success" : "bg-secondary")">@(lp.LP_IsSharedWithStudents ? "Shared" : "Private")</span></td>
                                     <td>@lp.LP_Status</td>
                                     <td class="text-end">
-                                        <button type="button" class="btn btn-sm btn-outline-danger btn-hub-delete" data-url="/AcademicDelivery/DeleteLessonPlan" data-id="@lp.LP_Id" data-row="#lp-row-@lp.LP_Id"><i class="fa-solid fa-trash"></i></button>
+                                        <div class="ims-actions">
+                                            <button type="button" class="ims-icon-btn danger btn-hub-delete" data-url="/AcademicDelivery/DeleteLessonPlan" data-id="@lp.LP_Id" data-row="#lp-row-@lp.LP_Id" title="Delete">
+                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             }
@@ -118,7 +119,11 @@
                                         </div>
                                     </td>
                                     <td class="text-end">
-                                        <button type="button" class="btn btn-sm btn-outline-danger btn-hub-delete" data-url="/AcademicDelivery/DeleteStudyMaterial" data-id="@sm.SM_Id" data-row="#sm-row-@sm.SM_Id"><i class="fa-solid fa-trash"></i></button>
+                                        <div class="ims-actions">
+                                            <button type="button" class="ims-icon-btn danger btn-hub-delete" data-url="/AcademicDelivery/DeleteStudyMaterial" data-id="@sm.SM_Id" data-row="#sm-row-@sm.SM_Id" title="Delete">
+                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             }
@@ -156,7 +161,11 @@
                                     <td><a href="@oc.OC_MeetingUrl" target="_blank" class="btn btn-sm btn-outline-success">Join Link</a></td>
                                     <td><span class="badge @(oc.OC_Status == "Live" ? "bg-danger" : oc.OC_Status == "Completed" ? "bg-secondary" : "bg-primary")">@oc.OC_Status</span></td>
                                     <td class="text-end">
-                                        <button type="button" class="btn btn-sm btn-outline-danger btn-hub-delete" data-url="/AcademicDelivery/DeleteOnlineClass" data-id="@oc.OC_Id" data-row="#oc-row-@oc.OC_Id"><i class="fa-solid fa-trash"></i></button>
+                                        <div class="ims-actions">
+                                            <button type="button" class="ims-icon-btn danger btn-hub-delete" data-url="/AcademicDelivery/DeleteOnlineClass" data-id="@oc.OC_Id" data-row="#oc-row-@oc.OC_Id" title="Delete">
+                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             }
@@ -193,7 +202,11 @@
                                     <td><span class="badge bg-info text-dark">@d.SD_Category</span></td>
                                     <td><strong>@d.SD_Title</strong><div class="small text-muted">@d.SD_Note</div></td>
                                     <td class="text-end">
-                                        <button type="button" class="btn btn-sm btn-outline-danger btn-hub-delete" data-url="/AcademicDelivery/DeleteDiaryEntry" data-id="@d.SD_Id" data-row="#sd-row-@d.SD_Id"><i class="fa-solid fa-trash"></i></button>
+                                        <div class="ims-actions">
+                                            <button type="button" class="ims-icon-btn danger btn-hub-delete" data-url="/AcademicDelivery/DeleteDiaryEntry" data-id="@d.SD_Id" data-row="#sd-row-@d.SD_Id" title="Delete">
+                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             }

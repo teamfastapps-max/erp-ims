@@ -3,23 +3,18 @@
     ViewData["Title"] = "Edit Fee Structure"; 
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-        <h3 class="mb-0"><i class="fa-solid fa-pen-to-square me-2 text-primary"></i>Edit Fee Structure</h3>
-        <span class="text-muted small">Update fee structure details and item breakdown (@Model.FS_Name - @Model.FS_Code)</span>
+<div class="ims-header">
+    <h1 class="ims-title">Edit fee structure</h1>
+    <div class="ims-header-actions">
+        <a asp-controller="Fees" asp-action="Index" class="ims-btn">Back to list</a>
     </div>
-    <a asp-controller="Fees" asp-action="Index" class="btn btn-outline-secondary btn-sm">
-        <i class="fa-solid fa-list me-1"></i> Fee Structures List
-    </a>
 </div>
 
-<div class="card shadow-sm">
-    <div class="card-body p-4">
+<div class="ims-form-card">
         <form id="feeStructureForm" asp-controller="Fees" asp-action="EditFeeStructure" method="post" novalidate>
             @Html.AntiForgeryToken()
             <partial name="_Form" model="Model" />
         </form>
-    </div>
 </div>
 
 @section Scripts {

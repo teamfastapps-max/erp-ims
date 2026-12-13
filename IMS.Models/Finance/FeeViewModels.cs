@@ -242,7 +242,7 @@ namespace IMS.Models.ViewModels
     }
 
     // =========================================================================
-    // Student Fee Ledger (Passbook / খতিয়ান) Models
+    // Student Fee Ledger (Passbook) Models
     // =========================================================================
 
     public class StudentFeeLedgerViewModel
@@ -320,7 +320,7 @@ namespace IMS.Models.ViewModels
     }
 
     // =========================================================================
-    // Official Money Receipt (মানি রসিদ) Printable DTO
+    // Official Money Receipt Printable DTO
     // =========================================================================
 
     public class FeeReceiptPrintViewModel

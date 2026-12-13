@@ -1,9 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using IMS.Helpers.Constants;
 using IMS.Services.Interfaces;
@@ -13,21 +14,25 @@ namespace IMS.Web.Authorization
     public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionRequirement>
     {
         private static readonly TimeSpan PermissionTtl = TimeSpan.FromHours(1);
+        private static readonly TimeSpan LocalCacheTtl = TimeSpan.FromMinutes(5);
         private const string RequestCacheKeyPrefix = "ims_resolved_permissions_";
 
         private readonly IRedisService _redis;
         private readonly IRoleApiService _roleApi;
+        private readonly IMemoryCache _memoryCache;
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ILogger<PermissionAuthorizationHandler> _logger;
 
         public PermissionAuthorizationHandler(
             IRedisService redis,
             IRoleApiService roleApi,
+            IMemoryCache memoryCache,
             IHttpContextAccessor httpContextAccessor,
             ILogger<PermissionAuthorizationHandler> logger)
         {
             _redis = redis;
             _roleApi = roleApi;
+            _memoryCache = memoryCache;
             _httpContextAccessor = httpContextAccessor;
             _logger = logger;
         }
@@ -69,9 +74,16 @@ namespace IMS.Web.Authorization
 
         private async Task<ICollection<string>> ResolvePermissionsAsync(string roleId)
         {
+            var memKey = RequestCacheKeyPrefix + roleId;
+            if (_memoryCache.TryGetValue(memKey, out ICollection<string>? memPermissions) && memPermissions != null)
+                return memPermissions;
+
             var cachedPermissions = await _redis.GetPermissionSetAsync(roleId);
             if (cachedPermissions.Count > 0)
+            {
+                _memoryCache.Set(memKey, (ICollection<string>)cachedPermissions, LocalCacheTtl);
                 return cachedPermissions;
+            }
 
             var httpContext = _httpContextAccessor.HttpContext;
             var accessToken = await httpContext.GetTokenAsync("access_token");
@@ -83,7 +95,10 @@ namespace IMS.Web.Authorization
 
             var permissions = await _roleApi.GetRolePermissionsAsync(roleId, accessToken);
             if (permissions.Count > 0)
+            {
                 await _redis.SetPermissionSetAsync(roleId, permissions, PermissionTtl);
+                _memoryCache.Set(memKey, (ICollection<string>)permissions, LocalCacheTtl);
+            }
 
             return permissions;
         }
