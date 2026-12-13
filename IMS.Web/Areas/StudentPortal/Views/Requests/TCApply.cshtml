@@ -21,9 +21,14 @@
                 <form asp-area="StudentPortal" asp-controller="Requests" asp-action="TCApply" method="post">
                     @Html.AntiForgeryToken()
 
+                    @if (!ViewData.ModelState.IsValid)
+                    {
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 px-3 small mb-3"></div>
+                    }
+
                     <div class="mb-3">
                         <label asp-for="ExpectedLeavingDate" class="form-label small fw-semibold">Expected School Leaving Date</label>
-                        <input asp-for="ExpectedLeavingDate" type="date" class="form-control rounded-3" required />
+                        <input asp-for="ExpectedLeavingDate" type="date" min="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control rounded-3" required />
                         <span asp-validation-for="ExpectedLeavingDate" class="text-danger small"></span>
                     </div>
 
@@ -69,7 +74,7 @@
                             <div class="p-3 border rounded-3 bg-light" id="portal-tc-card-@app.TCId">
                                 <div class="d-flex justify-content-between align-items-center mb-2">
                                     <span class="fw-bold text-dark fs-6">@app.ApplicationNumber</span>
-                                    <span class="badge @(app.Status.ToLower() == "issued" ? "bg-success" : (app.Status.ToLower() == "approved" ? "bg-primary" : (app.Status.ToLower() == "rejected" ? "bg-danger" : "bg-warning text-dark"))) px-3 py-1">
+                                    <span class="badge @(app.Status.ToLower() == "issued" ? "bg-success-subtle" : (app.Status.ToLower() == "approved" ? "bg-primary-subtle" : (app.Status.ToLower() == "rejected" ? "bg-danger-subtle" : "bg-warning-subtle"))) px-3 py-1 rounded-pill">
                                         @app.Status.ToUpper()
                                     </span>
                                 </div>
@@ -120,8 +125,8 @@
                                     }
                                     @if (string.Equals(app.Status, "Submitted", StringComparison.OrdinalIgnoreCase) || string.Equals(app.Status, "UnderReview", StringComparison.OrdinalIgnoreCase))
                                     {
-                                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1" onclick="cancelPortalTC('@app.TCId')">
-                                            <i class="fa-solid fa-trash-can me-1"></i>Cancel Request
+                                        <button type="button" class="ims-icon-btn danger" onclick="cancelPortalTC('@app.TCId')" title="Cancel Request">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
                                         </button>
                                     }
                                 </div>
@@ -141,8 +146,8 @@
             title: "Cancel TC Request",
             message: "Are you sure you want to cancel this Transfer Certificate request?",
             confirmText: "Yes, Cancel",
-            confirmBtnClass: "btn-confirm btn-danger",
-            iconClass: "fas fa-ban",
+            confirmStyle: "danger",
+            type: "danger",
             onConfirm: function () {
                 const token = $('input[name="__RequestVerificationToken"]').val();
                 $.ajax({
@@ -151,7 +156,10 @@
                     data: { tcId: tcId, __RequestVerificationToken: token },
                     success: function (res) {
                         if (IMSAlert.handleResponse(res, "Transfer Certificate request cancelled.")) {
-                            $(`#portal-tc-card-${tcId}`).fadeOut(300, function() { $(this).remove(); });
+                            $(`#portal-tc-card-${tcId}`).fadeOut(300, function() {
+                                $(this).remove();
+                                setTimeout(function () { location.reload(); }, 350);
+                            });
                         }
                     },
                     error: function (xhr) {

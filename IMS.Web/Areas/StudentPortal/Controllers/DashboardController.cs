@@ -1,5 +1,8 @@
 using System;
+using System.IO;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using IMS.Services.Interfaces;
 
@@ -8,12 +11,15 @@ namespace IMS.Web.Areas.StudentPortal.Controllers
     public class DashboardController : StudentPortalBaseController
     {
         private readonly IStudentPortalService _portalService;
-        private readonly IIdCardService _idCardService;
+        private readonly IWebHostEnvironment _env;
+        private static readonly string[] AllowedPhotoExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
+        private static readonly string[] AllowedPhotoContentTypes = { "image/jpeg", "image/jpg", "image/png", "image/webp" };
+        private const long MaxPhotoBytes = 2 * 1024 * 1024;
 
-        public DashboardController(IStudentPortalService portalService, IIdCardService idCardService)
+        public DashboardController(IStudentPortalService portalService, IWebHostEnvironment env)
         {
             _portalService = portalService;
-            _idCardService = idCardService;
+            _env = env;
         }
 
         [HttpGet]
@@ -59,25 +65,53 @@ namespace IMS.Web.Areas.StudentPortal.Controllers
             return View(vm);
         }
 
-        [HttpGet]
-        public async Task<IActionResult> DownloadIdCardPdf()
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(MaxPhotoBytes + 4096)]
+        public async Task<IActionResult> UploadStudentPhoto(IFormFile file)
         {
             var studentId = CurrentStudentId;
-            if (studentId == Guid.Empty) return NotFound();
+            if (studentId == Guid.Empty)
+                return Json(new { success = false, message = "No active student selected." });
 
-            var verifyBase = $"{Request.Scheme}://{Request.Host}/IdCard/Verify";
-            var (enabled, issuedCard, pdfBytes) = await _idCardService.GetStudentPortalCardAsync(CurrentTenantId, studentId, verifyBase, true);
-            if (!enabled)
+            if (file == null || file.Length == 0)
+                return Json(new { success = false, message = "Please select a photo to upload." });
+
+            if (file.Length > MaxPhotoBytes)
+                return Json(new { success = false, message = "Photo must be 2 MB or smaller." });
+
+            var ext = Path.GetExtension(file.FileName)?.ToLowerInvariant();
+            var contentType = file.ContentType?.ToLowerInvariant();
+            if (string.IsNullOrEmpty(ext) || Array.IndexOf(AllowedPhotoExtensions, ext) < 0 ||
+                string.IsNullOrEmpty(contentType) || Array.IndexOf(AllowedPhotoContentTypes, contentType) < 0)
             {
-                return StatusCode(403, "Student ID card portal access is currently disabled by administrator.");
-            }
-            if (issuedCard == null || pdfBytes == null)
-            {
-                return NotFound("No issued ID card found for your profile yet. Please contact the school office.");
+                return Json(new { success = false, message = "Only JPG, PNG, or WEBP images are allowed." });
             }
 
-            Response.Headers["X-Content-Type-Options"] = "nosniff";
-            return File(pdfBytes, "application/pdf", $"{issuedCard.ICP_CardNumber}.pdf");
+            try
+            {
+                var uploadsDir = Path.Combine(_env.WebRootPath, "uploads", "students");
+                Directory.CreateDirectory(uploadsDir);
+
+                var fileName = $"student_{studentId:N}_{Guid.NewGuid():N}{ext}";
+                var fullPath = Path.Combine(uploadsDir, fileName);
+
+                await using (var stream = new FileStream(fullPath, FileMode.Create))
+                {
+                    await file.CopyToAsync(stream);
+                }
+
+                var relativeUrl = $"/uploads/students/{fileName}";
+                var updated = await _portalService.UpdateStudentPhotoAsync(studentId, CurrentTenantId, relativeUrl);
+                if (!updated)
+                    return Json(new { success = false, message = "Could not update student photo." });
+
+                return Json(new { success = true, message = "Student photo updated.", photoUrl = relativeUrl });
+            }
+            catch
+            {
+                return Json(new { success = false, message = "Failed to upload photo. Please try again." });
+            }
         }
 
         [HttpGet]

@@ -42,6 +42,7 @@ namespace IMS.Web.Areas.StudentPortal.Controllers
 
             if (!ModelState.IsValid)
             {
+                TempData["ErrorMessage"] = "Please correct the highlighted fields and try again.";
                 model.Leaves = await _portalService.GetLeavesAsync(studentId, CurrentTenantId);
                 return View(model);
             }
@@ -60,19 +61,24 @@ namespace IMS.Web.Areas.StudentPortal.Controllers
             {
                 TempData["SuccessMessage"] = "Leave application submitted successfully.";
 
-                // Trigger in-app / email notification to Admin
-                await notificationService.RaiseNotificationAsync(
-                    CurrentTenantId,
-                    "STUDENT_LEAVE_APPLIED",
-                    $"Student Leave Request ({model.LeaveType})",
-                    $"A student submitted a {model.LeaveType.ToLowerInvariant()} leave request from {model.FromDate.Value:dd MMM} to {model.ToDate.Value:dd MMM}. Reason: {model.Reason}",
-                    "/StudentLeave",
-                    "TENANT_ADMIN"
-                );
+                // Trigger in-app / email notification to Admin without blocking submission
+                try
+                {
+                    await notificationService.RaiseNotificationAsync(
+                        CurrentTenantId,
+                        "STUDENT_LEAVE_APPLIED",
+                        $"Student Leave Request ({model.LeaveType})",
+                        $"A student submitted a {model.LeaveType.ToLowerInvariant()} leave request from {model.FromDate.Value:dd MMM} to {model.ToDate.Value:dd MMM}. Reason: {model.Reason}",
+                        "/StudentLeave",
+                        "TENANT_ADMIN"
+                    );
+                }
+                catch { }
 
                 return RedirectToAction(nameof(LeaveApply));
             }
 
+            TempData["ErrorMessage"] = res.Message;
             ModelState.AddModelError(string.Empty, res.Message);
             model.Leaves = await _portalService.GetLeavesAsync(studentId, CurrentTenantId);
             return View(model);
@@ -104,13 +110,16 @@ namespace IMS.Web.Areas.StudentPortal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> TCApply(PortalTCApplyViewModel model)
+        public async Task<IActionResult> TCApply(
+            PortalTCApplyViewModel model,
+            [FromServices] INotificationService notificationService)
         {
             var studentId = CurrentStudentId;
             if (studentId == Guid.Empty) return View("NoStudentLinked");
 
             if (!ModelState.IsValid)
             {
+                TempData["ErrorMessage"] = "Please correct the highlighted fields and try again.";
                 model.Applications = await _portalService.GetTCStatusAsync(studentId, CurrentTenantId);
                 return View(model);
             }
@@ -125,9 +134,24 @@ namespace IMS.Web.Areas.StudentPortal.Controllers
             if (res.Success)
             {
                 TempData["SuccessMessage"] = "Transfer certificate application submitted successfully.";
+
+                try
+                {
+                    await notificationService.RaiseNotificationAsync(
+                        CurrentTenantId,
+                        "STUDENT_TC_APPLIED",
+                        "Transfer Certificate Request",
+                        $"A student applied for a Transfer Certificate (expected leaving: {model.ExpectedLeavingDate.Value:dd MMM yyyy}).",
+                        "/TransferCertificate",
+                        "TENANT_ADMIN"
+                    );
+                }
+                catch { }
+
                 return RedirectToAction(nameof(TCApply));
             }
 
+            TempData["ErrorMessage"] = res.Message;
             ModelState.AddModelError(string.Empty, res.Message);
             model.Applications = await _portalService.GetTCStatusAsync(studentId, CurrentTenantId);
             return View(model);
