@@ -85,13 +85,19 @@ namespace IMS.Web.Extensions
 
                 options.Events = new OpenIdConnectEvents
                 {
-                    // STORE USER + ROLES IN REDIS
+                    // STORE USER + ROLES IN REDIS (and verify tenant match)
                     OnTokenValidated = async context =>
                     {
                         var sessionService = context.HttpContext.RequestServices.GetRequiredService<IUserSessionService>();
                         var accessToken = context.TokenEndpointResponse?.AccessToken;
                         await sessionService.StoreUserSessionAsync(context.Principal, accessToken);
 
+                        if (context.Principal?.HasClaim("tenant_mismatch", "true") == true)
+                        {
+                            context.Response.Redirect("/Home/AccessDenied?reason=tenant_mismatch");
+                            context.HandleResponse();
+                            return;
+                        }
                     },
 
                     // FIXED LOGOUT 

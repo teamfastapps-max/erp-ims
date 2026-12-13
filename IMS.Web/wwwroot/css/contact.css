@@ -1,4 +1,4 @@
-﻿/* =========================================================
+/* =========================================================
    CONTACT PAGE
    ========================================================= */
 
@@ -772,4 +772,84 @@
 .contact-visible {
     opacity: 1;
     transform: translateY(0);
+}
+
+/* =========================================================
+   IMS UNIFIED PALETTE OVERRIDES
+   ========================================================= */
+.contact-page {
+    background: var(--bg, #f6f7f9);
+    color: var(--text, #1b2230);
+}
+
+.contact-hero {
+    background: var(--card, #ffffff);
+    color: var(--text, #1b2230);
+    border-bottom: 1px solid var(--line, #e6e8ec);
+    padding: 48px 0;
+}
+
+.contact-hero::before,
+.contact-hero::after {
+    display: none;
+}
+
+.contact-hero h1,
+.contact-hero p {
+    color: var(--text, #1b2230);
+}
+
+.contact-hero p {
+    color: var(--muted, #667085);
+}
+
+.contact-hero .contact-eyebrow,
+.contact-section-heading .section-tag,
+.contact-location .section-tag,
+.contact-hours .section-tag,
+.contact-form-card .section-tag {
+    color: var(--brand, #0f766e);
+}
+
+.contact-hero h1 span,
+.contact-section-heading h2 span,
+.contact-location h2 span,
+.contact-form-card h3 span {
+    color: var(--brand, #0f766e);
+}
+
+.contact-detail-icon,
+.map-card-icon,
+.hours-icon {
+    background: var(--brand-tint, #e6f4f1) !important;
+    color: var(--brand, #0f766e) !important;
+}
+
+.contact-form-card,
+.contact-detail,
+.hours-box {
+    background: var(--card, #ffffff) !important;
+    border-color: var(--line, #e6e8ec) !important;
+}
+
+.contact-btn-submit,
+.contact-cta .btn-ims-primary {
+    background: var(--brand, #0f766e) !important;
+    border-color: var(--brand, #0f766e) !important;
+    color: #ffffff !important;
+}
+
+.contact-btn-submit:hover {
+    background: var(--brand-dark, #115e59) !important;
+}
+
+.contact-social-links a {
+    border-color: var(--line, #e6e8ec);
+    color: var(--muted, #667085);
+    background: var(--card, #ffffff);
+}
+
+.contact-social-links a:hover {
+    border-color: var(--brand, #0f766e);
+    color: var(--brand, #0f766e);
 }

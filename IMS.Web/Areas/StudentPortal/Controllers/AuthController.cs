@@ -53,7 +53,8 @@ namespace IMS.Web.Areas.StudentPortal.Controllers
                 return View(model);
             }
 
-            var result = await _portalService.AuthenticateAsync(model.Email.Trim(), model.Password);
+            var hostedTenantId = IMS.Helpers.Constants.HardcodedMasterData.CurrentTenantId;
+            var result = await _portalService.AuthenticateAsync(model.Email.Trim(), model.Password, hostedTenantId);
             if (!result.IsAuthenticated)
             {
                 ModelState.AddModelError(string.Empty, result.ErrorMessage ?? "Invalid credentials. Please check your email and password.");

@@ -22,14 +22,14 @@ namespace IMS.Services
             _academicDeliveryDal = academicDeliveryDal;
         }
 
-        public async Task<PortalAuthResult> AuthenticateAsync(string email, string password)
+        public async Task<PortalAuthResult> AuthenticateAsync(string email, string password, Guid? tenantId = null)
         {
             if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             {
                 return new PortalAuthResult { IsAuthenticated = false, ErrorMessage = "Email and password are required." };
             }
 
-            var auth = await _dal.AuthenticateByEmailAsync(email);
+            var auth = await _dal.AuthenticateByEmailAsync(email, tenantId);
             if (!auth.IsAuthenticated)
             {
                 return auth;
@@ -144,9 +144,9 @@ namespace IMS.Services
             return _dal.GetMockTestsAsync(studentId, tenantId);
         }
 
-        public Task<PortalAdmitCardViewModel> GetAdmitCardAsync(Guid studentId, Guid tenantId)
+        public Task<PortalAdmitCardViewModel> GetAdmitCardAsync(Guid studentId, Guid tenantId, Guid? examId = null)
         {
-            return _dal.GetAdmitCardAsync(studentId, tenantId);
+            return _dal.GetAdmitCardAsync(studentId, tenantId, examId);
         }
 
         public Task<PortalMarkSheetViewModel> GetMarkSheetAsync(Guid studentId, Guid tenantId)

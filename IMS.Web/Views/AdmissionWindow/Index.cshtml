@@ -3,193 +3,196 @@
     ViewData["Title"] = "Admission Activity & Windows";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-    <div>
-        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-calendar-check text-primary me-2"></i>Admission Activity Windows</h4>
-        <p class="text-muted small mb-0">
-            Configure separate New Admission and Re-admission windows per academic session. Server clock: <strong>@Model.CurrentLocalTimeDisplay</strong>
-        </p>
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">Admission windows</h1>
+        <div class="ims-header-actions">
+            <a asp-action="OverridesReport" class="ims-btn">Override report</a>
+            <button type="button" class="ims-btn" data-bs-toggle="modal" data-bs-target="#copySessionModal">Copy session</button>
+            <button type="button" class="ims-btn ims-btn-primary" id="btnAddWindow">+ Create window</button>
+        </div>
     </div>
-    <div class="d-flex gap-2 flex-wrap">
-        <a asp-action="OverridesReport" class="btn btn-outline-dark shadow-sm">
-            <i class="fa-solid fa-shield-halved me-1"></i> Override Audit Report
-        </a>
-        <button type="button" class="btn btn-outline-secondary shadow-sm" data-bs-toggle="modal" data-bs-target="#copySessionModal">
-            <i class="fa-solid fa-copy me-1"></i> Copy Previous Session
-        </button>
-        <button type="button" class="btn btn-primary shadow-sm" id="btnAddWindow">
-            <i class="fa-solid fa-plus me-1"></i> Create Window
-        </button>
-    </div>
-</div>
 
-<!-- Policy Settings Card -->
-<div class="card shadow-sm border-0 mb-3">
-    <div class="card-body py-3">
+    <!-- Policy Settings Card -->
+    <div class="ims-card ims-card-pad">
         <form id="policySettingsForm" class="row g-3 align-items-end">
             @Html.AntiForgeryToken()
-            <div class="col-md-4">
-                <div class="form-check form-switch">
+            <div class="col-md-5">
+                <div class="form-check form-switch mb-0">
                     <input type="checkbox" class="form-check-input" name="AdminOverrideEnabled" value="true" id="AdminOverrideEnabled" @(Model.Policy.AdminOverrideEnabled ? "checked" : "") />
-                    <label class="form-check-label fw-semibold" for="AdminOverrideEnabled">Allow Admin to admit outside admission window</label>
+                    <label class="form-check-label" for="AdminOverrideEnabled">Allow admin to admit outside window</label>
                 </div>
-                <div class="text-muted small">Applies globally to Admin role. Specific staff roles require <code>admission.override_window</code> permission.</div>
             </div>
             <div class="col-md-3">
-                <label class="form-label small fw-semibold">Configured Application Timezone</label>
-                <input type="text" name="TimeZoneId" class="form-control form-control-sm" value="@Model.Policy.TimeZoneId" placeholder="Asia/Kolkata" />
+                <label class="form-label" for="PolicyTimeZoneId">Timezone</label>
+                <input type="text" name="TimeZoneId" id="PolicyTimeZoneId" class="form-control ims-control" value="@Model.Policy.TimeZoneId" />
             </div>
-            <div class="col-md-3">
-                <label class="form-label small fw-semibold">Draft Completion Grace Days (after close)</label>
-                <input type="number" name="DraftGraceDays" class="form-control form-control-sm" min="0" max="90" value="@Model.Policy.DraftGraceDays" />
+            <div class="col-md-2">
+                <label class="form-label" for="PolicyDraftGraceDays">Grace days</label>
+                <input type="number" name="DraftGraceDays" id="PolicyDraftGraceDays" class="form-control ims-control" min="0" max="90" value="@Model.Policy.DraftGraceDays" />
             </div>
-            <div class="col-md-2 d-grid">
-                <button type="submit" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-floppy-disk me-1"></i> Save Policy</button>
+            <div class="col-md-2 d-flex justify-content-md-end">
+                <button type="submit" class="ims-btn w-100">Save policy</button>
             </div>
         </form>
     </div>
-</div>
 
-<!-- Filters -->
-<div class="card shadow-sm mb-3">
-    <div class="card-body">
-        @using (Html.BeginForm("Index", "AdmissionWindow", FormMethod.Get, new { @class = "row g-3 align-items-end" }))
+    <!-- Windows Card -->
+    <div class="ims-card">
+        @using (Html.BeginForm("Index", "AdmissionWindow", FormMethod.Get, new { @class = "ims-toolbar", id = "awFilterForm" }))
         {
-            <div class="col-md-4">
-                <label class="form-label">Academic Session</label>
-                <select name="academicYearId" class="form-select">
-                    <option value="">All Academic Sessions</option>
+            <div class="ims-toolbar-left">
+                <div class="ims-search" id="awSearchWrap">
+                    <span class="ims-search-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                    </span>
+                    <input type="text" id="awSearchInput" placeholder="Search window or session" autocomplete="off" />
+                    <button type="button" class="ims-search-clear" id="awSearchClear" title="Clear search" aria-label="Clear search">&times;</button>
+                </div>
+                <select name="academicYearId" class="ims-select form-select">
+                    <option value="">All sessions</option>
                     @foreach (var opt in Model.AcademicYearOptions)
                     {
                         <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
                     }
                 </select>
-            </div>
-            <div class="col-md-4">
-                <label class="form-label">Admission Type</label>
-                <select name="admissionType" class="form-select">
-                    <option value="">All Types</option>
+                <select name="admissionType" class="ims-select form-select">
+                    <option value="">All types</option>
                     @foreach (var opt in Model.AdmissionTypeOptions)
                     {
                         <option value="@opt.Value" selected="@(Model.AdmissionTypeFilter == opt.Value)">@opt.Text</option>
                     }
                 </select>
+                <button type="submit" class="ims-btn">Filter</button>
+                @if (Model.AcademicYearFilter.HasValue || !string.IsNullOrWhiteSpace(Model.AdmissionTypeFilter))
+                {
+                    <a asp-action="Index" class="ims-btn ims-btn-ghost">Reset</a>
+                }
             </div>
-            <div class="col-md-4 d-flex gap-2">
-                <button type="submit" class="btn btn-outline-primary flex-grow-1"><i class="fa-solid fa-filter me-1"></i> Filter</button>
-                <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+            <div class="ims-toolbar-right">
+                <span class="ims-cell-sub">Server: @Model.CurrentLocalTimeDisplay</span>
             </div>
         }
-    </div>
-</div>
 
-<!-- Windows List -->
-<div class="card shadow-sm">
-    <div class="table-responsive p-3">
-        <table id="windowsTable" class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Academic Session</th>
-                    <th>Type</th>
-                    <th>Window Name</th>
-                    <th>Start Date</th>
-                    <th>End Date</th>
-                    <th>Status</th>
-                    <th>Admissions</th>
-                    <th class="text-end">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (!Model.Windows.Any())
-                {
-                    <tr><td colspan="8" class="text-center text-muted py-4">No admission windows configured yet. Click "Create Window" to define session windows.</td></tr>
-                }
-                else
-                {
-                    foreach (var item in Model.Windows)
+        <div class="ims-table-wrap">
+            <table id="windowsTable" class="ims-table">
+                <thead>
+                    <tr>
+                        <th>Academic session</th>
+                        <th>Type</th>
+                        <th>Window name</th>
+                        <th>Start date</th>
+                        <th>End date</th>
+                        <th>Status</th>
+                        <th>Admissions</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Windows.Any())
                     {
-                        var w = item.Window;
-                        var badgeClass = item.LiveStatus switch
-                        {
-                            IMS.Models.Academic.AdmissionWindowLiveStatus.Open => "bg-success",
-                            IMS.Models.Academic.AdmissionWindowLiveStatus.Upcoming => "bg-info text-dark",
-                            IMS.Models.Academic.AdmissionWindowLiveStatus.Paused => "bg-warning text-dark",
-                            IMS.Models.Academic.AdmissionWindowLiveStatus.Inactive => "bg-secondary",
-                            _ => "bg-danger"
-                        };
-                        <tr id="aw-row-@w.AW_Id">
-                            <td>
-                                <strong>@w.AcademicYearName</strong>
-                                @if (item.OutsideSessionWarning)
-                                {
-                                    <div><span class="badge bg-warning-subtle text-warning border border-warning">Outside session dates</span></div>
-                                }
-                            </td>
-                            <td>
-                                <span class="badge @(w.AW_AdmissionType == "READMISSION" ? "bg-purple text-white" : "bg-primary")" style="@(w.AW_AdmissionType == "READMISSION" ? "background-color:#7c3aed;" : "")">
-                                    @(w.AW_AdmissionType == "READMISSION" ? "Re-admission" : "New Admission")
-                                </span>
-                            </td>
-                            <td>
-                                <strong>@w.AW_WindowName</strong>
-                                @if (!string.IsNullOrWhiteSpace(w.AW_ClosedMessage))
-                                {
-                                    <div class="small text-muted text-truncate" style="max-width:220px;" title="@w.AW_ClosedMessage">@w.AW_ClosedMessage</div>
-                                }
-                            </td>
-                            <td>@w.AW_StartDate.ToString("dd MMM yyyy")</td>
-                            <td>@w.AW_EndDate.ToString("dd MMM yyyy") <span class="text-muted small">23:59</span></td>
-                            <td><span class="badge @badgeClass">@item.StatusBadgeText</span></td>
-                            <td><span class="badge bg-light text-dark border">@w.LinkedAdmissionsCount</span></td>
-                            <td class="text-end text-nowrap">
-                                <button type="button" class="btn btn-sm btn-outline-primary btn-edit-window" data-id="@w.AW_Id" data-linked="@w.LinkedAdmissionsCount" title="Edit"><i class="fa-solid fa-pen"></i></button>
-                                <button type="button" class="btn btn-sm btn-outline-info btn-extend-window" data-id="@w.AW_Id" data-name="@w.AW_WindowName" data-end="@w.AW_EndDate.ToString("yyyy-MM-dd")" title="Extend End Date"><i class="fa-solid fa-calendar-plus"></i></button>
-                                @if (w.AW_IsPaused)
-                                {
-                                    <button type="button" class="btn btn-sm btn-outline-success btn-pause-window" data-id="@w.AW_Id" data-paused="false" title="Resume"><i class="fa-solid fa-play"></i></button>
-                                }
-                                else
-                                {
-                                    <button type="button" class="btn btn-sm btn-outline-warning btn-pause-window" data-id="@w.AW_Id" data-paused="true" title="Pause"><i class="fa-solid fa-pause"></i></button>
-                                }
-                                @if (item.LiveStatus == IMS.Models.Academic.AdmissionWindowLiveStatus.Open)
-                                {
-                                    <button type="button" class="btn btn-sm btn-outline-dark btn-close-early" data-id="@w.AW_Id" data-name="@w.AW_WindowName" title="Close Early"><i class="fa-solid fa-lock"></i></button>
-                                }
-                                <button type="button" class="btn btn-sm btn-outline-secondary btn-toggle-active" data-id="@w.AW_Id" data-active="@(!w.AW_IsActive)" title="@(w.AW_IsActive ? "Deactivate" : "Activate")">
-                                    <i class="fa-solid @(w.AW_IsActive ? "fa-toggle-on text-success" : "fa-toggle-off")"></i>
-                                </button>
-                                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-window" data-id="@w.AW_Id" data-name="@w.AW_WindowName" data-linked="@w.LinkedAdmissionsCount" title="Delete"><i class="fa-solid fa-trash"></i></button>
-                            </td>
-                        </tr>
+                        <tr><td colspan="8" class="ims-empty">No admission windows found.</td></tr>
                     }
-                }
-            </tbody>
-        </table>
+                    else
+                    {
+                        foreach (var item in Model.Windows)
+                        {
+                            var w = item.Window;
+                            var pillClass = item.LiveStatus switch
+                            {
+                                IMS.Models.Academic.AdmissionWindowLiveStatus.Open => "ims-pill-ok",
+                                IMS.Models.Academic.AdmissionWindowLiveStatus.Upcoming => "ims-pill-brand",
+                                IMS.Models.Academic.AdmissionWindowLiveStatus.Paused => "ims-pill-warn",
+                                IMS.Models.Academic.AdmissionWindowLiveStatus.Inactive => "ims-pill-neutral",
+                                _ => "ims-pill-err"
+                            };
+                            <tr id="aw-row-@w.AW_Id" data-search="@($"{w.AcademicYearName} {w.AW_WindowName} {w.AW_AdmissionType}".ToLowerInvariant())">
+                                <td>
+                                    <div class="ims-cell-main">@w.AcademicYearName</div>
+                                    @if (item.OutsideSessionWarning)
+                                    {
+                                        <div class="ims-cell-sub" style="color:var(--ims-off);">Outside session dates</div>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="ims-pill @(w.AW_AdmissionType == "READMISSION" ? "ims-pill-warn" : "ims-pill-brand")">
+                                        @(w.AW_AdmissionType == "READMISSION" ? "Re-admission" : "New admission")
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="ims-cell-main">@w.AW_WindowName</div>
+                                    @if (!string.IsNullOrWhiteSpace(w.AW_ClosedMessage))
+                                    {
+                                        <div class="ims-cell-sub ims-truncate" title="@w.AW_ClosedMessage">@w.AW_ClosedMessage</div>
+                                    }
+                                </td>
+                                <td>@w.AW_StartDate.ToString("dd MMM yyyy")</td>
+                                <td>@w.AW_EndDate.ToString("dd MMM yyyy")</td>
+                                <td><span class="ims-pill @pillClass">@item.StatusBadgeText</span></td>
+                                <td><span class="ims-pill ims-pill-neutral">@w.LinkedAdmissionsCount</span></td>
+                                <td class="text-end text-nowrap">
+                                    <div class="ims-actions">
+                                        <button type="button" class="ims-icon-btn btn-edit-window" data-id="@w.AW_Id" data-linked="@w.LinkedAdmissionsCount" title="Edit">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                        </button>
+                                        <button type="button" class="ims-icon-btn btn-extend-window" data-id="@w.AW_Id" data-name="@w.AW_WindowName" data-end="@w.AW_EndDate.ToString("yyyy-MM-dd")" title="Extend end date">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><line x1="12" y1="14" x2="12" y2="18"></line><line x1="10" y1="16" x2="14" y2="16"></line></svg>
+                                        </button>
+                                        @if (w.AW_IsPaused)
+                                        {
+                                            <button type="button" class="ims-icon-btn btn-pause-window" data-id="@w.AW_Id" data-paused="false" title="Resume">
+                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="ims-icon-btn btn-pause-window" data-id="@w.AW_Id" data-paused="true" title="Pause">
+                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+                                            </button>
+                                        }
+                                        @if (item.LiveStatus == IMS.Models.Academic.AdmissionWindowLiveStatus.Open)
+                                        {
+                                            <button type="button" class="ims-icon-btn btn-close-early" data-id="@w.AW_Id" data-name="@w.AW_WindowName" title="Close early">
+                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                            </button>
+                                        }
+                                        <button type="button" class="ims-btn ims-btn-sm btn-toggle-active" data-id="@w.AW_Id" data-active="@(!w.AW_IsActive)">
+                                            @(w.AW_IsActive ? "Deactivate" : "Activate")
+                                        </button>
+                                        <button type="button" class="ims-icon-btn danger btn-delete-window" data-id="@w.AW_Id" data-name="@w.AW_WindowName" data-linked="@w.LinkedAdmissionsCount" title="Delete">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
 <!-- Create / Edit Window Modal -->
 <div class="modal fade" id="windowModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="windowModalTitle"><i class="fa-solid fa-calendar-check text-primary me-2"></i>Admission Window</h5>
+                <h5 class="modal-title" id="windowModalTitle">Admission window</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="windowForm">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="AW_Id" id="AW_Id" />
                 <div class="modal-body">
-                    <div id="editImpactWarn" class="alert alert-warning d-none small mb-3">
-                        <i class="fa-solid fa-triangle-exclamation me-1"></i>
-                        This window already has <strong id="editImpactCount">0</strong> admission(s). Editing applies to <strong>future</strong> admissions only.
+                    <div id="editImpactWarn" class="ims-cell-sub mb-3 p-2 rounded border d-none" style="background:var(--ims-off-bg); color:var(--ims-off);">
+                        This window has <strong id="editImpactCount">0</strong> admission(s). Editing applies to future admissions only.
                     </div>
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold">Academic Session <span class="text-danger">*</span></label>
+                            <label class="form-label" for="AW_AcademicYearId">Academic session <span class="text-danger">*</span></label>
                             <select name="AW_AcademicYearId" id="AW_AcademicYearId" class="form-select" required>
-                                <option value="">-- Select Academic Session --</option>
+                                <option value="">Select session</option>
                                 @foreach (var opt in Model.AcademicYearOptions)
                                 {
                                     <option value="@opt.Value">@opt.Text</option>
@@ -197,45 +200,45 @@
                             </select>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold">Admission Type <span class="text-danger">*</span></label>
+                            <label class="form-label" for="AW_AdmissionType">Admission type <span class="text-danger">*</span></label>
                             <select name="AW_AdmissionType" id="AW_AdmissionType" class="form-select" required>
-                                <option value="NEW">New Admission</option>
+                                <option value="NEW">New admission</option>
                                 <option value="READMISSION">Re-admission</option>
                             </select>
                         </div>
                         <div class="col-md-12">
-                            <label class="form-label fw-semibold">Window Label / Round Name <span class="text-danger">*</span></label>
-                            <input type="text" name="AW_WindowName" id="AW_WindowName" class="form-control" placeholder="e.g. Round 1 - Regular" required />
+                            <label class="form-label" for="AW_WindowName">Window name <span class="text-danger">*</span></label>
+                            <input type="text" name="AW_WindowName" id="AW_WindowName" class="form-control" required />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold">Start Date (00:00 @Model.Policy.TimeZoneId) <span class="text-danger">*</span></label>
+                            <label class="form-label" for="AW_StartDate">Start date <span class="text-danger">*</span></label>
                             <input type="date" name="AW_StartDate" id="AW_StartDate" class="form-control" required />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold">End Date (Valid through 23:59:59) <span class="text-danger">*</span></label>
+                            <label class="form-label" for="AW_EndDate">End date <span class="text-danger">*</span></label>
                             <input type="date" name="AW_EndDate" id="AW_EndDate" class="form-control" required />
                         </div>
                         <div class="col-md-12">
-                            <label class="form-label fw-semibold">Custom Closed / Paused Message (Shown to users when closed)</label>
-                            <textarea name="AW_ClosedMessage" id="AW_ClosedMessage" class="form-control" rows="2" placeholder="Optional custom notice when window is closed or paused..."></textarea>
+                            <label class="form-label" for="AW_ClosedMessage">Closed or paused message</label>
+                            <textarea name="AW_ClosedMessage" id="AW_ClosedMessage" class="form-control" rows="2"></textarea>
                         </div>
                         <div class="col-md-6">
                             <div class="form-check form-switch">
                                 <input type="checkbox" class="form-check-input" name="AW_IsActive" id="AW_IsActive" value="true" checked />
-                                <label class="form-check-label fw-semibold" for="AW_IsActive">Active</label>
+                                <label class="form-check-label" for="AW_IsActive">Active</label>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-check form-switch">
                                 <input type="checkbox" class="form-check-input" name="AW_IsPaused" id="AW_IsPaused" value="true" />
-                                <label class="form-check-label fw-semibold" for="AW_IsPaused">Temporarily Paused</label>
+                                <label class="form-check-label" for="AW_IsPaused">Paused</label>
                             </div>
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary" id="btnSaveWindow">Save Window</button>
+                    <button type="button" class="ims-btn" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="ims-btn ims-btn-primary" id="btnSaveWindow">Save window</button>
                 </div>
             </form>
         </div>
@@ -244,22 +247,22 @@
 
 <!-- Extend End Date Modal -->
 <div class="modal fade" id="extendModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="fa-solid fa-calendar-plus text-info me-2"></i>Extend Window — <span id="extendName"></span></h5>
+                <h5 class="modal-title">Extend window — <span id="extendName"></span></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="extendForm">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" id="extendId" />
                 <div class="modal-body">
-                    <label class="form-label fw-semibold">New End Date</label>
+                    <label class="form-label" for="extendNewEnd">New end date</label>
                     <input type="date" name="newEndDate" id="extendNewEnd" class="form-control" required />
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-info text-white">Extend Window</button>
+                    <button type="button" class="ims-btn" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="ims-btn ims-btn-primary">Extend window</button>
                 </div>
             </form>
         </div>
@@ -268,31 +271,31 @@
 
 <!-- Copy Session Modal -->
 <div class="modal fade" id="copySessionModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="fa-solid fa-copy text-primary me-2"></i>Copy Windows From Previous Session</h5>
+                <h5 class="modal-title">Copy windows from session</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="copySessionForm">
                 @Html.AntiForgeryToken()
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Source Academic Session</label>
-                        <select name="sourceYearId" class="form-select" required>
+                        <label class="form-label" for="copySourceYearId">Source session</label>
+                        <select name="sourceYearId" id="copySourceYearId" class="form-select" required>
                             @foreach (var opt in Model.AcademicYearOptions) { <option value="@opt.Value">@opt.Text</option> }
                         </select>
                     </div>
                     <div class="mb-0">
-                        <label class="form-label fw-semibold">Target Academic Session</label>
-                        <select name="targetYearId" class="form-select" required>
+                        <label class="form-label" for="copyTargetYearId">Target session</label>
+                        <select name="targetYearId" id="copyTargetYearId" class="form-select" required>
                             @foreach (var opt in Model.AcademicYearOptions) { <option value="@opt.Value">@opt.Text</option> }
                         </select>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Copy Windows</button>
+                    <button type="button" class="ims-btn" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="ims-btn ims-btn-primary">Copy windows</button>
                 </div>
             </form>
         </div>
@@ -302,10 +305,32 @@
 @section Scripts {
 <script>
 $(function () {
+    function todayStr(offsetDays) {
+        var d = new Date();
+        if (offsetDays) d.setDate(d.getDate() + offsetDays);
+        return d.toISOString().substring(0, 10);
+    }
+
+    function filterRows() {
+        var q = ($('#awSearchInput').val() || '').trim().toLowerCase();
+        $('#awSearchWrap').toggleClass('has-value', q.length > 0);
+        $('#windowsTable tbody tr[data-search]').each(function () {
+            var text = $(this).attr('data-search') || '';
+            $(this).toggle(!q || text.indexOf(q) !== -1);
+        });
+    }
+
+    $('#awSearchInput').on('input', filterRows);
+    $('#awSearchClear').on('click', function () { $('#awSearchInput').val(''); filterRows(); $('#awSearchInput').focus(); });
+
     $('#btnAddWindow').on('click', function () {
-        $('#windowModalTitle').text('Create Admission Window');
+        $('#windowModalTitle').text('Create admission window');
         $('#AW_Id').val('');
-        $('#AW_WindowName').val('Round 1');
+        $('#AW_AcademicYearId').val('');
+        $('#AW_AdmissionType').val('NEW');
+        $('#AW_WindowName').val('');
+        $('#AW_StartDate').val(todayStr(0));
+        $('#AW_EndDate').val(todayStr(30));
         $('#AW_ClosedMessage').val('');
         $('#AW_IsActive').prop('checked', true);
         $('#AW_IsPaused').prop('checked', false);
@@ -319,16 +344,16 @@ $(function () {
         $.get('/AdmissionWindow/GetWindow', { id: id }, function (res) {
             if (!res || !res.success || !res.data) { IMSAlert.handleResponse(res); return; }
             var w = res.data;
-            $('#windowModalTitle').text('Edit Admission Window');
-            $('#AW_Id').val(w.aW_Id);
-            $('#AW_AcademicYearId').val(w.aW_AcademicYearId);
-            $('#AW_AdmissionType').val(w.aW_AdmissionType);
-            $('#AW_WindowName').val(w.aW_WindowName);
-            $('#AW_StartDate').val((w.aW_StartDate || '').substring(0, 10));
-            $('#AW_EndDate').val((w.aW_EndDate || '').substring(0, 10));
-            $('#AW_ClosedMessage').val(w.aW_ClosedMessage || '');
-            $('#AW_IsActive').prop('checked', !!w.aW_IsActive);
-            $('#AW_IsPaused').prop('checked', !!w.aW_IsPaused);
+            $('#windowModalTitle').text('Edit admission window');
+            $('#AW_Id').val(w.aW_Id || w.AW_Id || '');
+            $('#AW_AcademicYearId').val(w.aW_AcademicYearId || w.AW_AcademicYearId || '');
+            $('#AW_AdmissionType').val(w.aW_AdmissionType || w.AW_AdmissionType || 'NEW');
+            $('#AW_WindowName').val(w.aW_WindowName || w.AW_WindowName || '');
+            $('#AW_StartDate').val(((w.aW_StartDate || w.AW_StartDate) || '').substring(0, 10));
+            $('#AW_EndDate').val(((w.aW_EndDate || w.AW_EndDate) || '').substring(0, 10));
+            $('#AW_ClosedMessage').val(w.aW_ClosedMessage || w.AW_ClosedMessage || '');
+            $('#AW_IsActive').prop('checked', !!(w.aW_IsActive !== undefined ? w.aW_IsActive : w.AW_IsActive));
+            $('#AW_IsPaused').prop('checked', !!(w.aW_IsPaused !== undefined ? w.aW_IsPaused : w.AW_IsPaused));
             if (linked > 0) {
                 $('#editImpactCount').text(linked);
                 $('#editImpactWarn').removeClass('d-none');
@@ -346,7 +371,7 @@ $(function () {
             data: data,
             success: function (r) {
                 if (IMSAlert.handleResponse(r, 'Saved successfully.')) {
-                    if (reload) setTimeout(function () { window.location.reload(); }, 600);
+                    if (reload) setTimeout(function () { window.location.reload(); }, 500);
                 }
             },
             error: function (xhr) { IMSAlert.handleAjaxError(xhr); }
@@ -380,11 +405,11 @@ $(function () {
         var name = $(this).data('name');
         var token = $('input[name="__RequestVerificationToken"]').first().val();
         IMSAlert.confirm('Close admission window "' + name + '" early immediately?', {
-            title: 'Close Window Early',
-            confirmText: 'Yes, Close Now',
+            title: 'Close window early',
+            confirmText: 'Close now',
             onConfirm: function (done) {
                 $.post('/AdmissionWindow/CloseEarly', { id: id, __RequestVerificationToken: token })
-                    .done(function (r) { if (IMSAlert.handleResponse(r, 'Window closed.')) setTimeout(function () { window.location.reload(); }, 600); })
+                    .done(function (r) { if (IMSAlert.handleResponse(r, 'Window closed.')) setTimeout(function () { window.location.reload(); }, 500); })
                     .fail(function (xhr) { IMSAlert.handleAjaxError(xhr); })
                     .always(done);
             }
@@ -397,14 +422,14 @@ $(function () {
         var linked = parseInt($(this).data('linked') || '0', 10);
         var token = $('input[name="__RequestVerificationToken"]').first().val();
         var msg = linked > 0
-            ? 'Warning: "' + name + '" already has ' + linked + ' admission(s) recorded under it. Deleting it affects future admissions only (past records remain preserved). Proceed?'
+            ? '"' + name + '" has ' + linked + ' admission(s). Deleting affects future admissions only. Proceed?'
             : 'Delete admission window "' + name + '"?';
-        IMSAlert.confirm(msg, {
-            title: linked > 0 ? 'Admissions Exist Under Window' : 'Delete Window',
-            confirmText: 'Yes, Delete',
+        IMSConfirm.delete({
+            title: linked > 0 ? 'Admissions exist under window' : 'Delete admission window',
+            message: msg,
             onConfirm: function (done) {
                 $.post('/AdmissionWindow/Delete', { id: id, __RequestVerificationToken: token })
-                    .done(function (r) { if (IMSAlert.handleResponse(r, 'Deleted.')) $('#aw-row-' + id).fadeOut(300, function () { $(this).remove(); }); })
+                    .done(function (r) { if (IMSAlert.handleResponse(r, 'Deleted.')) $('#aw-row-' + id).fadeOut(250, function () { $(this).remove(); }); })
                     .fail(function (xhr) { IMSAlert.handleAjaxError(xhr); })
                     .always(done);
             }

@@ -6,89 +6,86 @@
     bool canReprint = ViewBag.CanReprint is bool cr && cr;
 }
 
-<div class="container-fluid py-3">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="ims-page">
+    <div class="ims-header">
         <div>
-            <h4 class="fw-bold mb-1">
-                <i class="fa-solid fa-folder-open text-primary me-2"></i>Batch @(batch?.ICPL_BatchCode ?? "")
-            </h4>
-            <p class="text-muted small mb-0">
-                Type: <strong>@batch?.ICPL_CardType</strong> &bull;
-                Template: <strong>@(batch?.TemplateName ?? "-")</strong> &bull;
-                Session: <strong>@(batch?.AcademicYearName ?? "-")</strong> &bull;
-                Status: <span class="badge bg-primary">@batch?.ICPL_Status</span>
-            </p>
+            <h1 class="ims-title">Batch @(batch?.ICPL_BatchCode ?? "")</h1>
+            <div class="ims-sub">
+                @(batch?.ICPL_CardType) &bull; @(batch?.TemplateName ?? "-") &bull; @(batch?.AcademicYearName ?? "-") &bull; @(batch?.ICPL_Status)
+            </div>
         </div>
-        <div class="d-flex gap-2">
+        <div class="ims-header-actions">
             @if (!string.IsNullOrEmpty(downloadUrl))
             {
-                <a href="@downloadUrl" class="btn btn-primary btn-sm" target="_blank">
-                    <i class="fa-solid fa-download me-1"></i>Download PDF / ZIP
-                </a>
+                <a href="@downloadUrl" class="ims-btn ims-btn-primary" target="_blank">Download file</a>
             }
             @if (batch?.ICPL_Status == "Completed")
             {
-                <button type="button" id="btnMarkBatchPrinted" data-id="@batch.ICPL_Id" class="btn btn-outline-success btn-sm">
-                    <i class="fa-solid fa-check-double me-1"></i>Mark Batch Printed
-                </button>
+                <button type="button" id="btnMarkBatchPrinted" data-id="@batch.ICPL_Id" class="ims-btn">Mark batch printed</button>
             }
-            <a asp-action="History" class="btn btn-outline-secondary btn-sm">Back to History</a>
+            <a asp-action="History" class="ims-btn">Back to history</a>
         </div>
     </div>
 
     @Html.AntiForgeryToken()
 
-    <div class="card border-0 shadow-sm">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 small">
-                <thead class="table-light">
+    <div class="ims-card">
+        <div class="ims-table-wrap">
+            <table class="ims-table">
+                <thead>
                     <tr>
-                        <th>Card Number</th>
+                        <th>Card number</th>
                         <th>Name</th>
-                        <th>Adm / Emp Code</th>
+                        <th>Adm / emp code</th>
                         <th>Session</th>
                         <th>Issued</th>
-                        <th>Valid Until</th>
+                        <th>Valid until</th>
                         <th>Reason</th>
                         <th>Reprints</th>
                         <th>Status</th>
-                        <th>Actions</th>
+                        <th class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var c in Model)
+                    @if (!Model.Any())
                     {
-                        bool isCancelled = string.Equals(c.ICP_Status, "Cancelled", StringComparison.OrdinalIgnoreCase);
-                        <tr>
-                            <td class="fw-bold">@c.ICP_CardNumber</td>
-                            <td>@(c.PersonName ?? "-")</td>
-                            <td>@(c.PersonCode ?? "-")</td>
-                            <td>@(c.SessionName ?? "-")</td>
-                            <td>@c.ICP_IssueDate.ToString("dd MMM yyyy")</td>
-                            <td>@c.ICP_ValidUntil.ToString("dd MMM yyyy")</td>
-                            <td><span class="text-uppercase">@c.ICP_Reason</span></td>
-                            <td>@c.ICP_ReprintCount</td>
-                            <td>
-                                <span class="badge @(isCancelled ? "bg-danger" : c.ICP_Status == "Printed" ? "bg-dark" : "bg-success")">
-                                    @c.ICP_Status
-                                </span>
-                                @if (isCancelled && !string.IsNullOrWhiteSpace(c.ICP_CancelReason))
-                                {
-                                    <div class="text-danger" style="font-size:11px;">@c.ICP_CancelReason</div>
-                                }
-                            </td>
-                            <td class="d-flex gap-1">
-                                <a asp-action="Verify" asp-route-t="@c.ICP_VerifyToken" target="_blank" class="btn btn-outline-info btn-sm">
-                                    <i class="fa-solid fa-qrcode me-1"></i>Verify
-                                </a>
-                                @if (!isCancelled && canReprint)
-                                {
-                                    <button type="button" class="btn btn-outline-danger btn-sm btn-cancel-card" data-id="@c.ICP_Id" data-num="@c.ICP_CardNumber">
-                                        Cancel
-                                    </button>
-                                }
-                            </td>
-                        </tr>
+                        <tr><td colspan="10" class="ims-empty">No cards in this batch.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var c in Model)
+                        {
+                            bool isCancelled = string.Equals(c.ICP_Status, "Cancelled", StringComparison.OrdinalIgnoreCase);
+                            var pillClass = isCancelled ? "ims-pill-err" : c.ICP_Status == "Printed" ? "ims-pill-brand" : "ims-pill-ok";
+                            <tr>
+                                <td class="ims-code">@c.ICP_CardNumber</td>
+                                <td>@(c.PersonName ?? "-")</td>
+                                <td>@(c.PersonCode ?? "-")</td>
+                                <td>@(c.SessionName ?? "-")</td>
+                                <td>@c.ICP_IssueDate.ToString("dd MMM yyyy")</td>
+                                <td>@c.ICP_ValidUntil.ToString("dd MMM yyyy")</td>
+                                <td class="text-uppercase">@c.ICP_Reason</td>
+                                <td>@c.ICP_ReprintCount</td>
+                                <td>
+                                    <span class="ims-pill @pillClass">@c.ICP_Status</span>
+                                    @if (isCancelled && !string.IsNullOrWhiteSpace(c.ICP_CancelReason))
+                                    {
+                                        <div class="ims-cell-sub" style="color:var(--ims-danger);">@c.ICP_CancelReason</div>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <div class="ims-actions">
+                                        <a asp-action="Verify" asp-route-t="@c.ICP_VerifyToken" target="_blank" class="ims-btn ims-btn-sm">Verify</a>
+                                        @if (!isCancelled && canReprint)
+                                        {
+                                            <button type="button" class="ims-btn ims-btn-sm btn-cancel-card" style="color:var(--ims-danger);" data-id="@c.ICP_Id" data-num="@c.ICP_CardNumber">
+                                                Cancel
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
                     }
                 </tbody>
             </table>
@@ -99,20 +96,20 @@
 <!-- Cancel Card Modal -->
 <div class="modal fade" id="cancelCardModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-danger-subtle">
-                <h6 class="modal-title fw-bold text-danger"><i class="fa-solid fa-ban me-2"></i>Cancel ID Card <span id="cancelCardNoLabel"></span></h6>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Cancel ID card <span id="cancelCardNoLabel"></span></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <div class="modal-body small">
+            <div class="modal-body">
                 <input type="hidden" id="cancelPrintId" />
-                <label class="form-label fw-semibold">Cancellation Reason</label>
-                <input type="text" id="cancelReasonInput" class="form-control form-control-sm" value="Lost / Replaced" />
-                <div class="text-muted mt-2">Cancelled cards immediately report <strong>CANCELLED</strong> on public QR verification.</div>
+                <label class="form-label" for="cancelReasonInput">Cancellation reason</label>
+                <input type="text" id="cancelReasonInput" class="form-control" value="Lost / Replaced" />
+                <div class="ims-cell-sub mt-2">Cancelled cards immediately report CANCELLED on QR verification.</div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Close</button>
-                <button type="button" id="btnConfirmCancelCard" class="btn btn-danger btn-sm">Confirm Cancellation</button>
+                <button type="button" class="ims-btn" data-bs-dismiss="modal">Close</button>
+                <button type="button" id="btnConfirmCancelCard" class="ims-btn ims-btn-danger">Confirm cancellation</button>
             </div>
         </div>
     </div>

@@ -14,11 +14,13 @@ namespace IMS.Services
     {
         private readonly ITeacherLeaveDAL _repo;
         private readonly ITeacherDirectoryLookup _directory;
+        private readonly ITeacherDAL? _teacherRepo;
 
-        public TeacherLeaveService(ITeacherLeaveDAL repo, ITeacherDirectoryLookup directory)
+        public TeacherLeaveService(ITeacherLeaveDAL repo, ITeacherDirectoryLookup directory, ITeacherDAL? teacherRepo = null)
         {
             _repo = repo;
             _directory = directory;
+            _teacherRepo = teacherRepo;
         }
 
         public async Task<TeacherLeaveIndexViewModel> GetAllForAdminAsync(Guid tenantId, string status, int page, int pageSize)
@@ -66,16 +68,30 @@ namespace IMS.Services
         {
             if (!model.FromDate.HasValue || !model.ToDate.HasValue)
                 return ServiceResult.Fail("From and To dates are required.");
+            if (string.IsNullOrWhiteSpace(model.LeaveType))
+                return ServiceResult.Fail("Leave type is required.");
 
             try
             {
-                var teacherName = await _directory.GetTeacherNameAsync(tenantId, teacherId, accessToken);
+                string? teacherName = null;
 
-                // Both Teachers_T FKs (TeacherLeaves_TL and TeacherAttendance_TA)
-                // mean a "pending setup" teacher (no local Teachers_T row) can't
-                // have a leave request inserted at all - catch this explicitly
-                // rather than letting it surface as a raw FK-violation SqlException.
-                if (teacherName == null)
+                if (_teacherRepo != null)
+                {
+                    var localProfile = await _teacherRepo.GetByIdAsync(teacherId, tenantId);
+                    if (localProfile != null)
+                    {
+                        teacherName = !string.IsNullOrWhiteSpace(localProfile.T_FullName)
+                            ? localProfile.T_FullName.Trim()
+                            : localProfile.T_EmployeeCode;
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(teacherName) && !string.IsNullOrWhiteSpace(accessToken))
+                {
+                    teacherName = await _directory.GetTeacherNameAsync(tenantId, teacherId, accessToken);
+                }
+
+                if (teacherName == null && _teacherRepo != null)
                     return ServiceResult.Fail("Your teacher profile setup isn't complete yet. Please contact the administrator.");
 
                 var entity = new TeacherLeave

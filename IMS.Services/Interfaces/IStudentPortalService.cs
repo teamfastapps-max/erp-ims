@@ -7,7 +7,7 @@ namespace IMS.Services.Interfaces
 {
     public interface IStudentPortalService
     {
-        Task<PortalAuthResult> AuthenticateAsync(string email, string password);
+        Task<PortalAuthResult> AuthenticateAsync(string email, string password, Guid? tenantId = null);
         Task<PortalDashboardViewModel> GetDashboardAsync(Guid studentId, Guid tenantId);
         Task<StudentProfileViewModel> GetStudentProfileAsync(Guid studentId, Guid tenantId);
         Task<StudentIdCardViewModel> GetStudentIdCardAsync(Guid studentId, Guid tenantId);
@@ -20,7 +20,7 @@ namespace IMS.Services.Interfaces
         Task<bool> SubmitHomeTaskAsync(Guid taskId, Guid studentId, string? content, string? attachmentUrl);
         Task<PortalSyllabusViewModel> GetSyllabusAsync(Guid studentId, Guid tenantId);
         Task<PortalMockTestViewModel> GetMockTestsAsync(Guid studentId, Guid tenantId);
-        Task<PortalAdmitCardViewModel> GetAdmitCardAsync(Guid studentId, Guid tenantId);
+        Task<PortalAdmitCardViewModel> GetAdmitCardAsync(Guid studentId, Guid tenantId, Guid? examId = null);
         Task<PortalMarkSheetViewModel> GetMarkSheetAsync(Guid studentId, Guid tenantId);
         Task<PortalFeeTransactionViewModel> GetFeeTransactionsAsync(Guid studentId, Guid tenantId);
         Task<PortalReceiptViewModel?> GetReceiptDetailsAsync(Guid paymentId, Guid studentId, Guid tenantId);

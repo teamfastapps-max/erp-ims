@@ -181,7 +181,7 @@ BEGIN
         NS_SmtpHost = @SmtpHost,
         NS_SmtpPort = @SmtpPort,
         NS_SmtpUsername = @SmtpUsername,
-        NS_SmtpPassword = @SmtpPassword,
+        NS_SmtpPassword = CASE WHEN NULLIF(LTRIM(RTRIM(ISNULL(@SmtpPassword, ''))), '') IS NULL THEN NS_SmtpPassword ELSE @SmtpPassword END,
         NS_FromEmail = @FromEmail,
         NS_FromName = @FromName,
         NS_EnableSsl = @EnableSsl,

@@ -85,6 +85,7 @@ namespace IMS.DAL
                     ('HR & Faculty', 4, 'Teachers', 'Teachers', 'Index', '', 'fa-chalkboard-user', 'ViewTeacher', 1, NULL, NULL, NULL, 0, NULL, 0, 1),
                     ('HR & Faculty', 4, 'Staff', 'Staff', 'Index', '', 'fa-user-tie', 'ViewStaff', 2, NULL, NULL, NULL, 0, NULL, 0, 1),
                     ('HR & Faculty', 4, 'Teacher Leaves', 'TeacherLeave', 'Index', '', 'fa-calendar-xmark', 'ViewTeacherLeave', 3, NULL, NULL, NULL, 0, NULL, 0, 1),
+                    ('HR & Faculty', 4, 'Apply Leave', 'TeacherLeave', 'MyLeave', '', 'fa-calendar-plus', 'ApplyTeacherLeave', 4, NULL, NULL, NULL, 0, NULL, 0, 1),
                     ('Examinations', 5, 'Examinations', 'Exam', 'Index', '', 'fa-file-pen', 'ViewExam', 1, NULL, NULL, NULL, 0, NULL, 0, 1),
                     ('Finance', 6, 'Fees & Payments', 'Fees', 'Index', '', 'fa-indian-rupee-sign', 'ViewFees', 1, NULL, NULL, NULL, 0, NULL, 0, 1),
                     ('Finance', 6, 'Expenses', 'Expense', 'Index', '', 'fa-receipt', 'ViewExpense', 2, NULL, NULL, NULL, 0, NULL, 0, 1),
@@ -400,6 +401,7 @@ namespace IMS.DAL
                 new() { Id = 15, SectionTitle = "HR & Faculty", SectionOrder = 4, Title = "Teachers", Controller = "Teachers", Action = "Index", Area = "", Icon = "fa-chalkboard-user", PermissionCode = "ViewTeacher", MenuOrder = 1, IsActive = true },
                 new() { Id = 16, SectionTitle = "HR & Faculty", SectionOrder = 4, Title = "Staff", Controller = "Staff", Action = "Index", Area = "", Icon = "fa-user-tie", PermissionCode = "ViewStaff", MenuOrder = 2, IsActive = true },
                 new() { Id = 17, SectionTitle = "HR & Faculty", SectionOrder = 4, Title = "Teacher Leaves", Controller = "TeacherLeave", Action = "Index", Area = "", Icon = "fa-calendar-xmark", PermissionCode = "ViewTeacherLeave", MenuOrder = 3, IsActive = true },
+                new() { Id = 33, SectionTitle = "HR & Faculty", SectionOrder = 4, Title = "Apply Leave", Controller = "TeacherLeave", Action = "MyLeave", Area = "", Icon = "fa-calendar-plus", PermissionCode = "ApplyTeacherLeave", MenuOrder = 4, IsActive = true },
 
                 // Examinations
                 new() { Id = 18, SectionTitle = "Examinations", SectionOrder = 5, Title = "Examinations", Controller = "Exam", Action = "Index", Area = "", Icon = "fa-file-pen", PermissionCode = "ViewExam", MenuOrder = 1, IsActive = true },

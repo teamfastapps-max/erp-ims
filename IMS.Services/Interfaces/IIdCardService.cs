@@ -11,6 +11,7 @@ namespace IMS.Services.Interfaces
         Task<IdCardUserContext> BuildUserContextAsync(Guid tenantId, Guid userId, string? userName, bool isAdmin, bool canManageTemplates, bool canPrint, bool canReprint, bool canViewHistory, bool isTeacher, bool isStudentOrGuardian);
 
         Task<IdCardIndexPageViewModel> GetIndexPageModelAsync(Guid tenantId, string cardType, IdCardUserContext user, Guid? sessionId = null);
+        Task<IdCardSchoolProfile> GetSchoolProfileAsync(Guid tenantId);
         Task<List<IdCardTemplate>> GetTemplatesAsync(Guid tenantId, string? cardType = null, bool activeOnly = false);
         Task<IdCardTemplate?> GetTemplateByIdAsync(Guid tenantId, Guid templateId);
         Task<(bool Success, string Message, Guid Id)> SaveTemplateAsync(Guid tenantId, IdCardTemplateSaveRequest request, Guid userId);

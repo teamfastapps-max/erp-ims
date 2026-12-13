@@ -142,6 +142,7 @@ namespace IMS.Services
             {
                 var key = PermissionKeyPrefix + roleId;
                 var values = permissions.Select(p => (RedisValue)p).ToArray();
+                await _db.KeyDeleteAsync(key);
                 if (values.Length == 0) return;
 
                 await _db.SetAddAsync(key, values);

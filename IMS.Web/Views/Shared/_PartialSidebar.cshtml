@@ -4,6 +4,8 @@
 @using Microsoft.AspNetCore.Authorization
 @inject IAuthorizationService AuthorizationService
 @inject IMS.Services.Interfaces.ISidebarMenuService SidebarMenuService
+@inject IMS.Services.Interfaces.ITenantWebsiteService WebsiteService
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 
 @{
     var currentArea = ViewContext.RouteData.Values["area"]?.ToString() ?? "";
@@ -27,6 +29,16 @@
     var isAdmin = User.IsInRole(AppRoles.TenantAdmin) || User.IsInRole("SYSTEM_ADMIN");
 
     var sections = await SidebarMenuService.GetSidebarMenuAsync();
+
+    var sidebarTenantRaw = User.FindFirst("tenant_id")?.Value;
+    var sidebarTenantId = Guid.TryParse(sidebarTenantRaw, out var stid) && stid != Guid.Empty
+        ? stid
+        : (Guid.TryParse(Configuration["AppSettings:TenantId"], out var cfgStid) && cfgStid != Guid.Empty ? cfgStid : HardcodedMasterData.CurrentTenantId);
+    var sidebarSite = await WebsiteService.GetByTenantIdAsync(sidebarTenantId);
+    var brandShortName = !string.IsNullOrWhiteSpace(sidebarSite.TWS_ShortName)
+        ? sidebarSite.TWS_ShortName.Trim()
+        : (!string.IsNullOrWhiteSpace(sidebarSite.TWS_SchoolName) ? sidebarSite.TWS_SchoolName.Trim() : "IMS");
+    var brandSchoolName = !string.IsNullOrWhiteSpace(sidebarSite.TWS_SchoolName) ? sidebarSite.TWS_SchoolName.Trim() : brandShortName;
 
     Func<string, string, bool> controllerMatches = (itemController, activeController) =>
     {
@@ -107,9 +119,16 @@
 <aside class="IMS-sidebar" id="IMSSidebar">
 
     <!-- Brand -->
-    <div class="IMS-sidebar-brand">
-        <i class="fa-solid fa-graduation-cap IMS-brand-icon"></i>
-        <span class="brand-text">IMS</span>
+    <div class="IMS-sidebar-brand" title="@brandSchoolName">
+        @if (!string.IsNullOrWhiteSpace(sidebarSite.TWS_LogoUrl))
+        {
+            <img src="@sidebarSite.TWS_LogoUrl" alt="@brandShortName" class="IMS-brand-logo-img" />
+        }
+        else
+        {
+            <i class="fa-solid fa-graduation-cap IMS-brand-icon"></i>
+        }
+        <span class="brand-text">@brandShortName</span>
     </div>
 
     <nav class="IMS-nav">
@@ -120,7 +139,14 @@
             var visibleItems = new List<NavItemConfig>();
             foreach (var item in navSec.Items)
             {
-                if (string.IsNullOrEmpty(item.PermissionCode) || isAdmin)
+                if (string.Equals(item.PermissionCode, Permissions.ManageSchoolWebsite, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (User.IsInRole(AppRoles.TenantAdmin))
+                    {
+                        visibleItems.Add(item);
+                    }
+                }
+                else if (string.IsNullOrEmpty(item.PermissionCode) || isAdmin)
                 {
                     visibleItems.Add(item);
                 }

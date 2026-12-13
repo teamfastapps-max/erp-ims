@@ -36,7 +36,7 @@ namespace IMS.Web.Controllers
         {
             get
             {
-                var raw = User.FindFirst("user_id")?.Value;
+                var raw = User.FindFirst("user_id")?.Value ?? User.FindFirst("sub")?.Value;
                 return Guid.TryParse(raw, out var id) ? id : Guid.Empty;
             }
         }
@@ -115,13 +115,12 @@ namespace IMS.Web.Controllers
             if (CurrentTenantId == Guid.Empty || CurrentUserId == Guid.Empty)
                 return Json(new { success = false, message = "Your session has expired. Please sign in again." });
 
+            if (!ModelState.IsValid)
+                return Json(new { success = false, message = "Please fill all required leave fields with valid dates." });
+
             try
             {
-                var accessToken = await HttpContext.GetTokenAsync("access_token");
-                if (string.IsNullOrEmpty(accessToken))
-                {
-                    return Unauthorized();
-                }
+                var accessToken = await HttpContext.GetTokenAsync("access_token") ?? string.Empty;
                 var result = await _leaveService.ApplyAsync(CurrentTenantId, CurrentUserId, accessToken, model);
                 return Json(new { success = result.Success, message = result.Message });
             }

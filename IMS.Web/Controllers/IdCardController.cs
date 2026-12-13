@@ -269,8 +269,10 @@ namespace IMS.Web.Controllers
         {
             var templates = await _service.GetTemplatesAsync(CurrentTenantId, null, false);
             var portalEnabled = await _service.IsStudentPortalDownloadEnabledAsync(CurrentTenantId);
+            var school = await _service.GetSchoolProfileAsync(CurrentTenantId);
             ViewBag.CardTypeFilter = cardType;
             ViewBag.StudentPortalEnabled = portalEnabled;
+            ViewBag.SchoolName = string.IsNullOrWhiteSpace(school?.SchoolName) ? "INSTITUTE OF EDUCATION" : school.SchoolName.ToUpperInvariant();
             return View(templates);
         }
 

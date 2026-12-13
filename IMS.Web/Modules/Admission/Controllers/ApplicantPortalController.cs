@@ -102,7 +102,7 @@ namespace IMS.Web.Modules.Admission.Controllers
             if (u.IsApplicantOrParent)
             {
                 var owned = await _queries.GetForTrackingAsync(appNo, tokenOrPhone);
-                if (owned == null || owned.Id != applicationId)
+                if (owned == null || owned.TenantId != TenantId || owned.Id != applicationId)
                     return StatusCode(StatusCodes.Status403Forbidden, ApiAlertResponse.Fail(AlertMessages.Forbidden));
             }
 
@@ -125,7 +125,7 @@ namespace IMS.Web.Modules.Admission.Controllers
             }
 
             var app = await _queries.GetForTrackingAsync(appNo.Trim(), phoneOrToken?.Trim());
-            if (app == null)
+            if (app == null || app.TenantId != TenantId)
             {
                 this.SetFlashAlert("warning", "No matching admission application found for those credentials.");
                 return View("~/Modules/Admission/Views/Track.cshtml", null);
@@ -142,7 +142,7 @@ namespace IMS.Web.Modules.Admission.Controllers
             if (u.IsApplicantOrParent)
             {
                 var owned = await _queries.GetForTrackingAsync(req.ApplicationNo, req.PhoneOrToken);
-                if (owned == null || owned.Id != req.Payment.ApplicationId)
+                if (owned == null || owned.TenantId != TenantId || owned.Id != req.Payment.ApplicationId)
                     return StatusCode(StatusCodes.Status403Forbidden, ApiAlertResponse.Fail(AlertMessages.Forbidden));
             }
 

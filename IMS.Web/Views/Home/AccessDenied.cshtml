@@ -1,15 +1,30 @@
-﻿@{
+@{
     ViewData["Title"] = "Access Denied";
+    bool isTenantMismatch = string.Equals(Context.Request.Query["reason"], "tenant_mismatch", StringComparison.OrdinalIgnoreCase);
 }
 
 <div class="d-flex flex-column align-items-center justify-content-center text-center" style="min-height: 70vh;">
     <h1 class="display-4 text-danger mb-3">403</h1>
-    <h2 class="mb-3">Access Denied</h2>
+    <h2 class="mb-3">@(isTenantMismatch ? "School / Tenant Mismatch" : "Access Denied")</h2>
     <p class="text-muted mb-4">
-        You don't have permission to view this page. If you believe this is a mistake,
-        please contact your administrator.
+        @if (isTenantMismatch)
+        {
+            <span>Your account belongs to a different school tenant and cannot sign in to this school domain.</span>
+        }
+        else
+        {
+            <span>You don't have permission to view this page. If you believe this is a mistake, please contact your administrator.</span>
+        }
     </p>
-    <a asp-controller="Home" asp-action="Dashboard" class="btn btn-primary">
-        Back to Dashboard
-    </a>
+    <div class="d-flex gap-2">
+        @if (isTenantMismatch)
+        {
+            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Home</a>
+            <a asp-controller="Home" asp-action="Logout" class="btn btn-primary">Sign Out</a>
+        }
+        else
+        {
+            <a asp-controller="Home" asp-action="Dashboard" class="btn btn-primary">Back to Dashboard</a>
+        }
+    </div>
 </div>

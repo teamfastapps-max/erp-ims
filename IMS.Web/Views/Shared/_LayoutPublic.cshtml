@@ -1,15 +1,32 @@
+@using IMS.Helpers.Constants
+@using IMS.Models.Common
+@using IMS.Services.Interfaces
+@using Microsoft.Extensions.Configuration
+@inject ITenantWebsiteService WebsiteService
+@inject IConfiguration Config
+@{
+    var cfgTenant = Config["AppSettings:TenantId"];
+    var siteTenantId = Guid.TryParse(cfgTenant, out var parsedTid) && parsedTid != Guid.Empty
+        ? parsedTid
+        : HardcodedMasterData.CurrentTenantId;
+
+    var site = await WebsiteService.GetByTenantIdAsync(siteTenantId);
+    var schoolName = string.IsNullOrWhiteSpace(site.TWS_SchoolName) ? "School Management System" : site.TWS_SchoolName;
+    var hasLogo = !string.IsNullOrWhiteSpace(site.TWS_LogoUrl);
+    var locationText = string.Join(", ", new[] { site.TWS_Address, site.TWS_CityStatePin }.Where(s => !string.IsNullOrWhiteSpace(s)));
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>@ViewData["Title"] — School Management System</title>
-    <meta name="description" content="School Management System — admissions, academics, notices, and secure portal access for students, staff, and administrators." />
+    <title>@ViewData["Title"] — @schoolName</title>
+    <meta name="description" content="@schoolName — @(site.TWS_Tagline ?? "Admissions, academics, notices, and portal access.")" />
 
     <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="~/css/publicsite.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/publicsite.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/contact.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/notice.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/alerts.css" asp-append-version="true" />
@@ -19,8 +36,17 @@
     <header class="site-header">
         <div class="container site-header-inner">
             <a class="brand" asp-controller="Home" asp-action="Index">
-                <span class="brand-mark"><i class="bi bi-mortarboard-fill"></i></span>
-                <span class="brand-name">School Management System</span>
+                <span class="brand-mark @(hasLogo ? "has-logo" : "")">
+                    @if (hasLogo)
+                    {
+                        <img src="@site.TWS_LogoUrl" alt="@schoolName" />
+                    }
+                    else
+                    {
+                        <i class="bi bi-mortarboard-fill"></i>
+                    }
+                </span>
+                <span class="brand-name">@schoolName</span>
             </a>
 
             <button class="nav-toggle d-lg-none" type="button" id="navToggle" aria-label="Toggle navigation" aria-expanded="false">
@@ -32,8 +58,8 @@
                 <a asp-controller="Home" asp-action="About">About</a>
                 <a asp-controller="Home" asp-action="Academics">Academics</a>
                 <a href="/Admissions/Apply">Admission</a>
-                <a href="/Admissions/Track"><i class="bi bi-search me-1"></i>Track Status</a>
-                <a asp-controller="Home" asp-action="Notices">Notice Board</a>
+                <a href="/Admissions/Track">Track Status</a>
+                <a asp-controller="Home" asp-action="Notices">Notices</a>
                 <a asp-controller="Home" asp-action="Gallery">Gallery</a>
                 <a asp-controller="Home" asp-action="Contact">Contact</a>
 
@@ -43,23 +69,24 @@
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end portal-menu">
                         <li>
-                            <a class="dropdown-item" asp-controller="Home" asp-action="Login">
-                                <i class="bi bi-shield-lock"></i>
-                                <span><strong>Admin &amp; Staff</strong><small>Secure sign-in via institute account</small></span>
-                            </a>
-                        </li>
-                        <li>
-                            <a class="dropdown-item" asp-controller="Home" asp-action="Login">
-                                <i class="bi bi-person-video3"></i>
-                                <span><strong>Teacher</strong><small>Access your classes and students</small></span>
-                            </a>
-                        </li>
-                        <li>
                             <a class="dropdown-item" href="/Student/Login">
                                 <i class="bi bi-mortarboard"></i>
                                 <span><strong>Student &amp; Guardian</strong><small>View attendance, results and fees</small></span>
                             </a>
                         </li>
+                        <li>
+                            <a class="dropdown-item" asp-controller="Home" asp-action="Login">
+                                <i class="bi bi-shield-lock"></i>
+                                <span><strong>Staff &amp; Admin</strong><small>Secure sign-in via institute account</small></span>
+                            </a>
+                        </li>
+                        @* <li>
+                            <a class="dropdown-item" asp-controller="Home" asp-action="Login">
+                                <i class="bi bi-person-video3"></i>
+                                <span><strong>Teacher</strong><small>Access your classes and students</small></span>
+                            </a>
+                        </li> *@
+                       
                     </ul>
                 </div>
             </nav>
@@ -75,16 +102,44 @@
             <div class="footer-grid">
                 <div class="footer-brand">
                     <div class="brand-row">
-                        <span class="brand-mark"><i class="bi bi-mortarboard-fill"></i></span>
-                        <span class="brand-name">School Management System</span>
+                        <span class="brand-mark @(hasLogo ? "has-logo" : "")">
+                            @if (hasLogo)
+                            {
+                                <img src="@site.TWS_LogoUrl" alt="@schoolName" />
+                            }
+                            else
+                            {
+                                <i class="bi bi-mortarboard-fill"></i>
+                            }
+                        </span>
+                        <span class="brand-name">@schoolName</span>
                     </div>
-                    <p>A unified platform for admissions, academics, attendance, examinations, and secure campus access — built around how a school actually runs.</p>
-                    <div class="footer-social">
-                        <a href="#" aria-label="Facebook"><i class="bi bi-facebook"></i></a>
-                        <a href="#" aria-label="Instagram"><i class="bi bi-instagram"></i></a>
-                        <a href="#" aria-label="YouTube"><i class="bi bi-youtube"></i></a>
-                        <a href="#" aria-label="LinkedIn"><i class="bi bi-linkedin"></i></a>
-                    </div>
+                    <p>@(string.IsNullOrWhiteSpace(site.TWS_Tagline) ? "Structured academics, transparent operations, and connected campus communication." : site.TWS_Tagline)</p>
+
+                    @if (!string.IsNullOrWhiteSpace(site.TWS_FacebookUrl) ||
+                         !string.IsNullOrWhiteSpace(site.TWS_InstagramUrl) ||
+                         !string.IsNullOrWhiteSpace(site.TWS_YoutubeUrl) ||
+                         !string.IsNullOrWhiteSpace(site.TWS_LinkedInUrl))
+                    {
+                        <div class="footer-social">
+                            @if (!string.IsNullOrWhiteSpace(site.TWS_FacebookUrl))
+                            {
+                                <a href="@site.TWS_FacebookUrl" target="_blank" rel="noopener" aria-label="Facebook"><i class="bi bi-facebook"></i></a>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(site.TWS_InstagramUrl))
+                            {
+                                <a href="@site.TWS_InstagramUrl" target="_blank" rel="noopener" aria-label="Instagram"><i class="bi bi-instagram"></i></a>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(site.TWS_YoutubeUrl))
+                            {
+                                <a href="@site.TWS_YoutubeUrl" target="_blank" rel="noopener" aria-label="YouTube"><i class="bi bi-youtube"></i></a>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(site.TWS_LinkedInUrl))
+                            {
+                                <a href="@site.TWS_LinkedInUrl" target="_blank" rel="noopener" aria-label="LinkedIn"><i class="bi bi-linkedin"></i></a>
+                            }
+                        </div>
+                    }
                 </div>
 
                 <div class="footer-col">
@@ -98,28 +153,37 @@
                 </div>
 
                 <div class="footer-col">
-                    <h6>Academics</h6>
-                    <a asp-controller="Home" asp-action="Academics">Pre-Primary &amp; Primary</a>
-                    <a asp-controller="Home" asp-action="Academics">Middle &amp; Secondary</a>
-                    <a asp-controller="Home" asp-action="Academics">Senior Secondary</a>
-                    <a asp-controller="Home" asp-action="Academics">Sports &amp; Activities</a>
+                    <h6>Academics &amp; Portals</h6>
+                    <a asp-controller="Home" asp-action="Academics">Academic Curriculum</a>
+                    <a href="/Student/Login">Student &amp; Guardian Login</a>
+                    <a asp-controller="Home" asp-action="Login">Staff &amp; Admin Login</a>
+                    <a asp-controller="Home" asp-action="Contact">Contact Office</a>
                 </div>
 
                 <div class="footer-col">
                     <h6>Contact</h6>
-                    <p class="footer-contact"><i class="bi bi-geo-alt"></i>123 Campus Road, Your City, State 000000</p>
-                    <p class="footer-contact"><i class="bi bi-telephone"></i>+91 00000 00000</p>
-                    <p class="footer-contact"><i class="bi bi-envelope"></i>info@yourschool.edu</p>
+                    @if (!string.IsNullOrWhiteSpace(locationText))
+                    {
+                        <p class="footer-contact"><i class="bi bi-geo-alt"></i><span>@locationText</span></p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(site.TWS_PrimaryPhone))
+                    {
+                        <p class="footer-contact"><i class="bi bi-telephone"></i><span>@site.TWS_PrimaryPhone</span></p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(site.TWS_PrimaryEmail))
+                    {
+                        <p class="footer-contact"><i class="bi bi-envelope"></i><span>@site.TWS_PrimaryEmail</span></p>
+                    }
                 </div>
             </div>
 
             <div class="footer-rule"></div>
 
             <div class="footer-bottom">
-                <span>&copy; @DateTime.Now.Year School Management System. All rights reserved.</span>
+                <span>&copy; @DateTime.Now.Year @schoolName. All rights reserved.</span>
                 <span class="footer-bottom-links">
-                    <a href="#">Privacy Policy</a>
-                    <a href="#">Terms of Use</a>
+                    <a asp-controller="Home" asp-action="About">About</a>
+                    <a asp-controller="Home" asp-action="Contact">Contact</a>
                 </span>
             </div>
         </div>
@@ -129,7 +193,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/common/dropdown.js" asp-append-version="true"></script>
     <script src="~/js/common/alerts.js" asp-append-version="true"></script>
-    <script src="~/js/publicsite.js"></script>
+    <script src="~/js/publicsite.js" asp-append-version="true"></script>
     <script src="~/js/contact.js" asp-append-version="true"></script>
     <script src="~/js/notice.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)

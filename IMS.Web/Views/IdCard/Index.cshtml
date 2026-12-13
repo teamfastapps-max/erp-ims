@@ -4,216 +4,203 @@
     bool isStaff = Model.CardType == IMS.Models.IdCard.IdCardCardTypes.Staff;
 }
 
-<div class="container-fluid py-3">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <div>
-            <h4 class="fw-bold mb-1">
-                <i class="fa-solid fa-id-card text-primary me-2"></i>Bulk ID Card Print
-            </h4>
-            <p class="text-muted small mb-0">
-                Select students or staff in bulk, preview live CR80 / A4 sheets, and print or export PDFs.
-            </p>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">Bulk ID card print</h1>
+        <div class="ims-header-actions">
             @if (Model.UserContext.CanManageTemplates)
             {
-                <a asp-action="Templates" asp-route-cardType="@Model.CardType" class="btn btn-outline-secondary btn-sm">
-                    <i class="fa-solid fa-layer-group me-1"></i>Template Manager
-                </a>
+                <a asp-action="Templates" asp-route-cardType="@Model.CardType" class="ims-btn">Template manager</a>
             }
             @if (Model.UserContext.CanViewHistory)
             {
-                <a asp-action="History" asp-route-cardType="@Model.CardType" class="btn btn-outline-primary btn-sm">
-                    <i class="fa-solid fa-clock-rotate-left me-1"></i>Print History
-                </a>
+                <a asp-action="History" asp-route-cardType="@Model.CardType" class="ims-btn ims-btn-primary">Print history</a>
             }
         </div>
     </div>
 
     @if (Model.UserContext.IsTeacher && !Model.UserContext.IsAdmin)
     {
-        <div class="alert alert-info border-0 shadow-sm py-2 small mb-3">
-            <i class="fa-solid fa-chalkboard-user me-2"></i>
-            <strong>Class Teacher Scope:</strong> Showing students strictly in your assigned class teacher section(s).
+        <div class="ims-card ims-card-pad mb-3" style="background:var(--ims-brand-tint) !important;">
+            <span class="ims-cell-main" style="color:var(--ims-brand);">Class teacher scope: showing students in your assigned class teacher section(s).</span>
         </div>
     }
 
     <!-- Card Type Tabs -->
-    <ul class="nav nav-pills mb-3">
-        <li class="nav-item">
-            <a class="nav-link @(!isStaff ? "active" : "")" asp-action="Index" asp-route-cardType="STUDENT" asp-route-sessionId="@Model.SelectedAcademicYearId">
-                <i class="fa-solid fa-user-graduate me-1"></i>Student ID Cards
+    <div class="ims-card mb-3">
+        <div class="ims-tabs">
+            <a class="ims-tab @(!isStaff ? "active" : "")" asp-action="Index" asp-route-cardType="STUDENT" asp-route-sessionId="@Model.SelectedAcademicYearId">
+                Student ID cards
             </a>
-        </li>
-        @if (!Model.UserContext.IsTeacher || Model.UserContext.IsAdmin)
-        {
-            <li class="nav-item">
-                <a class="nav-link @(isStaff ? "active" : "")" asp-action="Index" asp-route-cardType="STAFF" asp-route-sessionId="@Model.SelectedAcademicYearId">
-                    <i class="fa-solid fa-user-tie me-1"></i>Staff &amp; Faculty ID Cards
+            @if (!Model.UserContext.IsTeacher || Model.UserContext.IsAdmin)
+            {
+                <a class="ims-tab @(isStaff ? "active" : "")" asp-action="Index" asp-route-cardType="STAFF" asp-route-sessionId="@Model.SelectedAcademicYearId">
+                    Staff &amp; faculty ID cards
                 </a>
-            </li>
-        }
-    </ul>
+            }
+        </div>
+    </div>
 
     <div class="row g-3">
         <!-- LEFT 8 COLS: Filters + Selection Grid -->
         <div class="col-lg-8">
-            <div class="card border-0 shadow-sm mb-3">
-                <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold small text-uppercase text-muted"><i class="fa-solid fa-filter me-1"></i>Filter Records</span>
-                    <button type="button" id="btnResetFilters" class="btn btn-link btn-sm p-0 text-decoration-none">Reset Filters</button>
+            <div class="ims-card ims-card-pad">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="ims-card-title">Filter records</span>
+                    <button type="button" id="btnResetFilters" class="ims-btn ims-btn-sm ims-btn-ghost">Reset</button>
                 </div>
-                <div class="card-body py-2">
-                    <form id="idCardFilterForm" class="row g-2 align-items-end">
-                        <input type="hidden" id="fltCardType" name="CardType" value="@Model.CardType" />
+                <form id="idCardFilterForm" class="row g-2 align-items-end">
+                    <input type="hidden" id="fltCardType" name="CardType" value="@Model.CardType" />
+                    <div class="col-md-4 col-sm-6">
+                        <label class="form-label" for="fltSession">Academic session</label>
+                        <select id="fltSession" name="AcademicYearId" class="form-select ims-control" asp-items="Model.SessionOptions"></select>
+                    </div>
+
+                    @if (!isStaff)
+                    {
                         <div class="col-md-4 col-sm-6">
-                            <label class="form-label small fw-semibold mb-1">Academic Session</label>
-                            <select id="fltSession" name="AcademicYearId" class="form-select form-select-sm" asp-items="Model.SessionOptions"></select>
-                        </div>
-
-                        @if (!isStaff)
-                        {
-                            <div class="col-md-4 col-sm-6">
-                                <label class="form-label small fw-semibold mb-1">Class</label>
-                                <select id="fltClass" name="CourseId" class="form-select form-select-sm">
-                                    <option value="">All Classes</option>
-                                    @foreach (var item in Model.ClassOptions)
-                                    {
-                                        <option value="@item.Value">@item.Text</option>
-                                    }
-                                </select>
-                            </div>
-                            <div class="col-md-4 col-sm-6">
-                                <label class="form-label small fw-semibold mb-1">Section / Batch</label>
-                                <select id="fltBatch" name="BatchId" class="form-select form-select-sm">
-                                    <option value="">All Sections</option>
-                                    @foreach (var item in Model.BatchSectionOptions)
-                                    {
-                                        <option value="@item.Value">@item.Text</option>
-                                    }
-                                </select>
-                            </div>
-                            <div class="col-md-3 col-sm-6">
-                                <label class="form-label small fw-semibold mb-1">Stream / Group</label>
-                                <select id="fltStream" name="StreamName" class="form-select form-select-sm">
-                                    <option value="">All Streams</option>
-                                    @foreach (var item in Model.StreamOptions)
-                                    {
-                                        <option value="@item.Value">@item.Text</option>
-                                    }
-                                </select>
-                            </div>
-                            <div class="col-md-3 col-sm-6">
-                                <label class="form-label small fw-semibold mb-1">Transport Route</label>
-                                <select id="fltRoute" name="TransportRouteId" class="form-select form-select-sm">
-                                    <option value="">All Routes</option>
-                                    @foreach (var item in Model.TransportRouteOptions)
-                                    {
-                                        <option value="@item.Value">@item.Text</option>
-                                    }
-                                </select>
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="col-md-4 col-sm-6">
-                                <label class="form-label small fw-semibold mb-1">Department</label>
-                                <select id="fltDept" name="DepartmentName" class="form-select form-select-sm">
-                                    <option value="">All Departments</option>
-                                    @foreach (var item in Model.DepartmentOptions)
-                                    {
-                                        <option value="@item.Value">@item.Text</option>
-                                    }
-                                </select>
-                            </div>
-                        }
-
-                        <div class="col-md-2 col-sm-6">
-                            <label class="form-label small fw-semibold mb-1">Gender</label>
-                            <select id="fltGender" name="Gender" class="form-select form-select-sm">
-                                <option value="">All</option>
-                                <option value="Male">Male</option>
-                                <option value="Female">Female</option>
-                                <option value="Other">Other</option>
+                            <label class="form-label" for="fltClass">Class</label>
+                            <select id="fltClass" name="CourseId" class="form-select ims-control">
+                                <option value="">All classes</option>
+                                @foreach (var item in Model.ClassOptions)
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
                             </select>
                         </div>
-                        <div class="col-md-2 col-sm-6">
-                            <label class="form-label small fw-semibold mb-1">Status</label>
-                            <select id="fltStatus" name="StatusFilter" class="form-select form-select-sm">
-                                <option value="Active" selected>Active Only</option>
-                                <option value="Inactive">Inactive Only</option>
-                                <option value="All">All Statuses</option>
+                        <div class="col-md-4 col-sm-6">
+                            <label class="form-label" for="fltBatch">Section / batch</label>
+                            <select id="fltBatch" name="BatchId" class="form-select ims-control">
+                                <option value="">All sections</option>
+                                @foreach (var item in Model.BatchSectionOptions)
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
                             </select>
                         </div>
-                        <div class="col-md-4 col-sm-8">
-                            <label class="form-label small fw-semibold mb-1">Search Name / @(isStaff ? "Emp Code" : "Adm No")</label>
-                            <input type="text" id="fltSearch" name="Search" class="form-control form-control-sm" placeholder="Type name, code, admission no..." />
+                        <div class="col-md-4 col-sm-6">
+                            <label class="form-label" for="fltStream">Stream</label>
+                            <select id="fltStream" name="StreamName" class="form-select ims-control">
+                                <option value="">All streams</option>
+                                @foreach (var item in Model.StreamOptions)
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
+                            </select>
                         </div>
+                        <div class="col-md-4 col-sm-6">
+                            <label class="form-label" for="fltRoute">Transport route</label>
+                            <select id="fltRoute" name="TransportRouteId" class="form-select ims-control">
+                                <option value="">All routes</option>
+                                @foreach (var item in Model.TransportRouteOptions)
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="col-md-4 col-sm-6">
+                            <label class="form-label" for="fltDept">Department</label>
+                            <select id="fltDept" name="DepartmentName" class="form-select ims-control">
+                                <option value="">All departments</option>
+                                @foreach (var item in Model.DepartmentOptions)
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
+                            </select>
+                        </div>
+                    }
 
-                        <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-2 pt-1">
-                            <div class="d-flex flex-wrap gap-3 small">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="fltPhotoMissing" name="OnlyPhotoMissing" value="true">
-                                    <label class="form-check-label" for="fltPhotoMissing">Photo Missing</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="fltNeverPrinted" name="OnlyNeverPrinted" value="true">
-                                    <label class="form-check-label" for="fltNeverPrinted">Never Printed</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="fltPrintedBefore" name="OnlyPrintedBefore" value="true">
-                                    <label class="form-check-label" for="fltPrintedBefore">Printed Before</label>
-                                </div>
-                            </div>
-                            <button type="submit" id="btnApplyFilters" class="btn btn-primary btn-sm px-3">
-                                <i class="fa-solid fa-magnifying-glass me-1"></i>Load Records
-                            </button>
+                    <div class="col-md-2 col-sm-6">
+                        <label class="form-label" for="fltGender">Gender</label>
+                        <select id="fltGender" name="Gender" class="form-select ims-control">
+                            <option value="">All</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 col-sm-6">
+                        <label class="form-label" for="fltStatus">Status</label>
+                        <select id="fltStatus" name="StatusFilter" class="form-select ims-control">
+                            <option value="Active" selected>Active</option>
+                            <option value="Inactive">Inactive</option>
+                            <option value="All">All</option>
+                        </select>
+                    </div>
+                    <div class="col-md-5 col-sm-8">
+                        <label class="form-label" for="fltSearch">Search</label>
+                        <div class="ims-search" id="fltSearchWrap" style="max-width:none; width:100%;">
+                            <span class="ims-search-icon">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                            </span>
+                            <input type="text" id="fltSearch" name="Search" placeholder="Name or @(isStaff ? "employee code" : "admission no")" autocomplete="off" />
+                            <button type="button" class="ims-search-clear" id="fltSearchClear" title="Clear search" aria-label="Clear search">&times;</button>
                         </div>
-                    </form>
-                </div>
+                    </div>
+
+                    <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2">
+                        <div class="d-flex flex-wrap gap-3 align-items-center">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="fltPhotoMissing" name="OnlyPhotoMissing" value="true">
+                                <label class="form-check-label" for="fltPhotoMissing">Photo missing</label>
+                            </div>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="fltNeverPrinted" name="OnlyNeverPrinted" value="true">
+                                <label class="form-check-label" for="fltNeverPrinted">Never printed</label>
+                            </div>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="fltPrintedBefore" name="OnlyPrintedBefore" value="true">
+                                <label class="form-check-label" for="fltPrintedBefore">Printed before</label>
+                            </div>
+                        </div>
+                        <button type="submit" id="btnApplyFilters" class="ims-btn ims-btn-primary ims-btn-sm">Load records</button>
+                    </div>
+                </form>
             </div>
 
             <!-- Selection Grid -->
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="fw-semibold"><i class="fa-solid fa-list-check me-1 text-primary"></i>Selection Grid</span>
-                        <span class="badge bg-primary-subtle text-primary" id="lblLoadedCount">0 loaded</span>
-                        <span class="badge bg-success-subtle text-success" id="lblSelectedCount">0 selected</span>
+            <div class="ims-card">
+                <div class="ims-card-head">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="ims-card-title">Selection grid</span>
+                        <span class="ims-pill ims-pill-neutral" id="lblLoadedCount">0 loaded</span>
+                        <span class="ims-pill ims-pill-ok" id="lblSelectedCount">0 selected</span>
                     </div>
                     <div class="d-flex flex-wrap gap-1">
-                        <button type="button" id="btnSelectAll" class="btn btn-outline-secondary btn-sm">Select All</button>
-                        <button type="button" id="btnSelectPage" class="btn btn-outline-secondary btn-sm">Select Visible Page</button>
-                        <button type="button" id="btnClearSelection" class="btn btn-outline-secondary btn-sm">Clear</button>
+                        <button type="button" id="btnSelectAll" class="ims-btn ims-btn-sm">Select all</button>
+                        <button type="button" id="btnSelectPage" class="ims-btn ims-btn-sm">Select page</button>
+                        <button type="button" id="btnClearSelection" class="ims-btn ims-btn-sm ims-btn-ghost">Clear</button>
                     </div>
                 </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive" style="max-height: 540px; overflow-y: auto;">
-                        <table class="table table-hover align-middle mb-0 small" id="idCardPeopleTable">
-                            <thead class="table-light sticky-top">
-                                <tr>
-                                    <th style="width:36px;"><input type="checkbox" id="chkHeaderAll" class="form-check-input" /></th>
-                                    <th style="width:46px;">Photo</th>
-                                    <th>Name &amp; ID</th>
-                                    <th>@(isStaff ? "Department / Designation" : "Class / Section / Roll")</th>
-                                    <th>Details</th>
-                                    <th>Card Status</th>
-                                    <th style="width:65px;">Alerts</th>
-                                </tr>
-                            </thead>
-                            <tbody id="idCardGridBody">
-                                <tr>
-                                    <td colspan="7" class="text-center py-4 text-muted">Loading records...</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                <div class="ims-table-wrap" style="max-height: 540px; overflow-y: auto;">
+                    <table class="ims-table" id="idCardPeopleTable">
+                        <thead>
+                            <tr>
+                                <th style="width:36px;"><input type="checkbox" id="chkHeaderAll" class="form-check-input" /></th>
+                                <th style="width:52px;">Photo</th>
+                                <th>Name &amp; ID</th>
+                                <th>@(isStaff ? "Department / designation" : "Class / section / roll")</th>
+                                <th>Details</th>
+                                <th>Card status</th>
+                                <th class="text-center" style="width:70px;">Ready</th>
+                            </tr>
+                        </thead>
+                        <tbody id="idCardGridBody">
+                            <tr>
+                                <td colspan="7" class="ims-empty">Loading records...</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
-                <div class="card-footer bg-white py-2 d-flex justify-content-between align-items-center small text-muted">
-                    <span id="lblPageInfo">Page 1</span>
-                    <div class="btn-group btn-group-sm">
-                        <button type="button" id="btnPrevPage" class="btn btn-outline-secondary">Prev</button>
-                        <button type="button" id="btnNextPage" class="btn btn-outline-secondary">Next</button>
+                <div class="ims-foot">
+                    <span class="ims-foot-info" id="lblPageInfo">0 – 0 of 0</span>
+                    <div class="ims-pager" id="idCardPager">
+                        <button type="button" id="btnPrevPage" class="ims-page-btn is-nav" aria-label="Previous page">&lsaquo;</button>
+                        <span id="lblPagerNumbers" class="d-inline-flex align-items-center gap-1"></span>
+                        <button type="button" id="btnNextPage" class="ims-page-btn is-nav" aria-label="Next page">&rsaquo;</button>
                     </div>
                 </div>
             </div>
@@ -221,135 +208,117 @@
 
         <!-- RIGHT 4 COLS: Print Options & Actions -->
         <div class="col-lg-4">
-            <div class="card border-0 shadow-sm sticky-top" style="top: 14px;">
-                <div class="card-header bg-white py-2 fw-semibold">
-                    <i class="fa-solid fa-sliders me-1 text-primary"></i>Print &amp; Generation Options
-                </div>
-                <div class="card-body">
-                    <form id="idCardOptionsForm">
-                        @Html.AntiForgeryToken()
+            <div class="ims-card ims-card-pad sticky-top" style="top: 14px;">
+                <h2 class="ims-form-section-title">Print &amp; issue options</h2>
+                <form id="idCardOptionsForm">
+                    @Html.AntiForgeryToken()
 
-                        <div class="mb-2">
-                            <label class="form-label small fw-semibold mb-1">ID Card Template</label>
-                            <select id="optTemplateId" class="form-select form-select-sm">
-                                @if (!Model.Templates.Any())
+                    <div class="mb-3">
+                        <label class="form-label" for="optTemplateId">Template</label>
+                        <select id="optTemplateId" class="form-select ims-control">
+                            @if (!Model.Templates.Any())
+                            {
+                                <option value="">No active template available</option>
+                            }
+                            else
+                            {
+                                @foreach (var t in Model.Templates)
                                 {
-                                    <option value="">No active template available</option>
+                                    <option value="@t.ICT_Id" selected="@t.ICT_IsDefault">
+                                        @t.ICT_Name (@t.ICT_WidthMm x @t.ICT_HeightMm mm@(t.ICT_IsDefault ? " - Default" : ""))
+                                    </option>
                                 }
-                                else
-                                {
-                                    @foreach (var t in Model.Templates)
-                                    {
-                                        <option value="@t.ICT_Id" selected="@t.ICT_IsDefault">
-                                            @t.ICT_Name (@t.ICT_WidthMm x @t.ICT_HeightMm mm@(t.ICT_IsDefault ? " - Default" : ""))
-                                        </option>
-                                    }
-                                }
+                            }
+                        </select>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label" for="optSideMode">Card side</label>
+                            <select id="optSideMode" class="form-select ims-control">
+                                <option value="both" selected>Both sides</option>
+                                <option value="front">Front only</option>
+                                <option value="back">Back only</option>
                             </select>
                         </div>
+                        <div class="col-6">
+                            <label class="form-label" for="optPaperLayout">Paper layout</label>
+                            <select id="optPaperLayout" class="form-select ims-control">
+                                <option value="A4_10UP" selected>A4 (10 cards)</option>
+                                <option value="A4_8UP">A4 (8 cards)</option>
+                                <option value="SINGLE_CR80">Single CR80</option>
+                            </select>
+                        </div>
+                    </div>
 
-                        <div class="row g-2 mb-2">
-                            <div class="col-6">
-                                <label class="form-label small fw-semibold mb-1">Card Side</label>
-                                <select id="optSideMode" class="form-select form-select-sm">
-                                    <option value="both" selected>Both (Front &amp; Back)</option>
-                                    <option value="front">Front Side Only</option>
-                                    <option value="back">Back Side Only</option>
-                                </select>
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label small fw-semibold mb-1">Paper Layout</label>
-                                <select id="optPaperLayout" class="form-select form-select-sm">
-                                    <option value="A4_10UP" selected>A4 Sheet (10 Cards / 2x5)</option>
-                                    <option value="A4_8UP">A4 Sheet (8 Cards / 2x4)</option>
-                                    <option value="SINGLE_CR80">Single CR80 Printer (1/pg)</option>
-                                </select>
+                    <div class="row g-2 mb-3 align-items-end">
+                        <div class="col-7">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="optCropMarks" checked>
+                                <label class="form-check-label" for="optCropMarks">Crop marks</label>
                             </div>
                         </div>
-
-                        <div class="row g-2 mb-2 align-items-center">
-                            <div class="col-7">
-                                <div class="form-check mt-2">
-                                    <input class="form-check-input" type="checkbox" id="optCropMarks" checked>
-                                    <label class="form-check-label small" for="optCropMarks">Crop / Cut Marks (Duplex aligned)</label>
-                                </div>
-                            </div>
-                            <div class="col-5">
-                                <label class="form-label small fw-semibold mb-1">Bleed (mm)</label>
-                                <input type="number" id="optBleedMm" class="form-control form-control-sm" value="2" min="0" max="5" step="0.5" />
-                            </div>
+                        <div class="col-5">
+                            <label class="form-label" for="optBleedMm">Bleed (mm)</label>
+                            <input type="number" id="optBleedMm" class="form-control ims-control" value="2" min="0" max="5" step="0.5" />
                         </div>
+                    </div>
 
-                        <hr class="my-2" />
+                    <hr style="border-color: var(--ims-line);" class="my-3" />
 
-                        <div class="row g-2 mb-2">
-                            <div class="col-6">
-                                <label class="form-label small fw-semibold mb-1">Print Reason</label>
-                                <select id="optReason" class="form-select form-select-sm">
-                                    <option value="new" selected>New Issue</option>
-                                    <option value="lost">Reprint - Lost</option>
-                                    <option value="damaged">Reprint - Damaged</option>
-                                    <option value="correction">Reprint - Correction</option>
-                                </select>
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label small fw-semibold mb-1">Issue Date</label>
-                                <input type="date" id="optIssueDate" class="form-control form-control-sm" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
-                            </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label" for="optReason">Reason</label>
+                            <select id="optReason" class="form-select ims-control">
+                                <option value="new" selected>New issue</option>
+                                <option value="lost">Reprint - lost</option>
+                                <option value="damaged">Reprint - damaged</option>
+                                <option value="correction">Reprint - correction</option>
+                            </select>
                         </div>
-
-                        <div class="mb-2">
-                            <label class="form-label small fw-semibold mb-1">Validity Override <span class="text-muted fw-normal">(blank = session end)</span></label>
-                            <input type="date" id="optValidUntil" class="form-control form-control-sm" />
+                        <div class="col-6">
+                            <label class="form-label" for="optIssueDate">Issue date</label>
+                            <input type="date" id="optIssueDate" class="form-control ims-control" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
                         </div>
+                    </div>
 
-                        <div class="mb-2">
-                            <label class="form-label small fw-semibold mb-1">Remarks <span class="text-muted fw-normal">(for reprints)</span></label>
-                            <input type="text" id="optReasonRemarks" class="form-control form-control-sm" placeholder="Optional reason details..." />
+                    <div class="mb-3">
+                        <label class="form-label" for="optValidUntil">Validity override</label>
+                        <input type="date" id="optValidUntil" class="form-control ims-control" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="optReasonRemarks">Remarks</label>
+                        <input type="text" id="optReasonRemarks" class="form-control ims-control" />
+                    </div>
+
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="optApplyReprintFee" checked>
+                        <label class="form-check-label" for="optApplyReprintFee">Apply reprint fee if configured</label>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="button" id="btnPreviewSelected" class="ims-btn">Preview selected</button>
+                        <button type="button" id="btnGeneratePdf" class="ims-btn ims-btn-primary">Generate &amp; issue cards</button>
+                        <button type="button" id="btnDirectPrint" class="ims-btn">Generate &amp; print now</button>
+                    </div>
+                </form>
+
+                <!-- Result / Background Queue Status Panel -->
+                <div id="batchResultBox" class="mt-3 d-none">
+                    <div class="p-3 rounded-3" style="background:var(--ims-head); border:1px solid var(--ims-line);">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="ims-card-title" id="batchResultTitle">Batch processing</span>
+                            <span class="ims-pill ims-pill-warn" id="batchStatusBadge">Pending</span>
                         </div>
-
-                        <div class="form-check mb-3">
-                            <input class="form-check-input" type="checkbox" id="optApplyReprintFee" checked>
-                            <label class="form-check-label small" for="optApplyReprintFee">
-                                Post reprint fee (if configured in Fee Master)
-                            </label>
+                        <div class="progress mb-2 d-none" id="batchProgressWrap" style="height: 8px;">
+                            <div id="batchProgressBar" class="progress-bar" style="width: 0%; background: var(--ims-brand);"></div>
                         </div>
-
-                        <div class="d-grid gap-2">
-                            <button type="button" id="btnPreviewSelected" class="btn btn-outline-primary btn-sm">
-                                <i class="fa-solid fa-eye me-1"></i>Preview Selected Cards (PDF)
-                            </button>
-                            <button type="button" id="btnGeneratePdf" class="btn btn-primary">
-                                <i class="fa-solid fa-file-pdf me-1"></i>Generate &amp; Issue Cards
-                            </button>
-                            <button type="button" id="btnDirectPrint" class="btn btn-success btn-sm">
-                                <i class="fa-solid fa-print me-1"></i>Generate &amp; Print Now
-                            </button>
-                        </div>
-                    </form>
-
-                    <!-- Result / Background Queue Status Panel -->
-                    <div id="batchResultBox" class="mt-3 d-none">
-                        <div class="border rounded-3 p-3 bg-light">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <strong class="small" id="batchResultTitle">Batch Processing</strong>
-                                <span class="badge bg-primary" id="batchStatusBadge">Pending</span>
-                            </div>
-                            <div class="progress mb-2 d-none" id="batchProgressWrap" style="height: 8px;">
-                                <div id="batchProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%"></div>
-                            </div>
-                            <div class="small text-muted mb-2" id="batchProgressText"></div>
-                            <div class="d-flex flex-wrap gap-2">
-                                <a id="btnDownloadBatch" href="#" class="btn btn-sm btn-primary d-none" target="_blank">
-                                    <i class="fa-solid fa-download me-1"></i>Download PDF / ZIP
-                                </a>
-                                <button type="button" id="btnMarkPrinted" class="btn btn-sm btn-outline-success d-none">
-                                    <i class="fa-solid fa-check-double me-1"></i>Mark as Printed
-                                </button>
-                                <a id="btnViewBatchCards" href="#" class="btn btn-sm btn-outline-secondary d-none">
-                                    Details
-                                </a>
-                            </div>
+                        <div class="ims-cell-sub mb-2" id="batchProgressText"></div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a id="btnDownloadBatch" href="#" class="ims-btn ims-btn-primary ims-btn-sm d-none" target="_blank">Download file</a>
+                            <button type="button" id="btnMarkPrinted" class="ims-btn ims-btn-sm d-none">Mark as printed</button>
+                            <a id="btnViewBatchCards" href="#" class="ims-btn ims-btn-sm d-none">Details</a>
                         </div>
                     </div>
                 </div>
@@ -361,16 +330,16 @@
 <!-- Missing Photo Decision Modal -->
 <div class="modal fade" id="missingPhotoModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-warning-subtle">
-                <h6 class="modal-title fw-bold text-dark"><i class="fa-solid fa-triangle-exclamation text-warning me-2"></i>Missing Photos Detected</h6>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Missing photos detected</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <div class="modal-body small" id="missingPhotoModalBody"></div>
+            <div class="modal-body" id="missingPhotoModalBody"></div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" id="btnContinuePlaceholder" class="btn btn-outline-secondary btn-sm">Continue with Placeholder</button>
-                <button type="button" id="btnSkipMissingPhotos" class="btn btn-warning btn-sm fw-semibold">Skip Missing Photos</button>
+                <button type="button" class="ims-btn" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="btnContinuePlaceholder" class="ims-btn">Continue with placeholder</button>
+                <button type="button" id="btnSkipMissingPhotos" class="ims-btn ims-btn-primary">Skip missing photos</button>
             </div>
         </div>
     </div>
@@ -379,29 +348,29 @@
 <!-- Reprint Confirmation Modal -->
 <div class="modal fade" id="reprintConfirmModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-warning-subtle">
-                <h6 class="modal-title fw-bold text-dark"><i class="fa-solid fa-rotate text-warning me-2"></i>Reprint Reason Required</h6>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Reprint confirmation</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <div class="modal-body small">
-                <p id="reprintModalText" class="mb-2"></p>
-                <div class="mb-2">
-                    <label class="form-label fw-semibold">Select Reprint Reason</label>
-                    <select id="modalReprintReason" class="form-select form-select-sm">
-                        <option value="lost">Lost Card</option>
-                        <option value="damaged">Damaged Card</option>
-                        <option value="correction">Data Correction</option>
+            <div class="modal-body">
+                <p id="reprintModalText" class="mb-3"></p>
+                <div class="mb-3">
+                    <label class="form-label" for="modalReprintReason">Reprint reason</label>
+                    <select id="modalReprintReason" class="form-select">
+                        <option value="lost">Lost card</option>
+                        <option value="damaged">Damaged card</option>
+                        <option value="correction">Data correction</option>
                     </select>
                 </div>
                 <div>
-                    <label class="form-label fw-semibold">Remarks (Optional)</label>
-                    <input type="text" id="modalReprintRemarks" class="form-control form-control-sm" placeholder="Additional audit notes..." />
+                    <label class="form-label" for="modalReprintRemarks">Remarks</label>
+                    <input type="text" id="modalReprintRemarks" class="form-control" />
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" id="btnConfirmReprintProceed" class="btn btn-primary btn-sm">Confirm &amp; Reprint</button>
+                <button type="button" class="ims-btn" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="btnConfirmReprintProceed" class="ims-btn ims-btn-primary">Confirm &amp; reprint</button>
             </div>
         </div>
     </div>
@@ -429,9 +398,21 @@
                 return $('<div/>').text(v == null ? "" : String(v)).html();
             }
 
+            function syncSearchClear() {
+                var q = ($("#fltSearch").val() || "").trim();
+                $("#fltSearchWrap").toggleClass("has-value", q.length > 0);
+            }
+
+            $("#fltSearch").on("input", syncSearchClear);
+            $("#fltSearchClear").on("click", function () {
+                $("#fltSearch").val("");
+                syncSearchClear();
+                loadPeople();
+            });
+
             function loadPeople() {
                 var qs = $("#idCardFilterForm").serialize();
-                $("#idCardGridBody").html('<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading...</td></tr>');
+                $("#idCardGridBody").html('<tr><td colspan="7" class="ims-empty">Loading records...</td></tr>');
                 $.get("/IdCard/SearchPeople?" + qs)
                     .done(function (res) {
                         if (!res || !res.success) {
@@ -444,7 +425,7 @@
                     })
                     .fail(function (xhr) {
                         var msg = (xhr.responseJSON && xhr.responseJSON.message) || "Unable to load records.";
-                        $("#idCardGridBody").html('<tr><td colspan="7" class="text-center py-4 text-danger">' + esc(msg) + '</td></tr>');
+                        $("#idCardGridBody").html('<tr><td colspan="7" class="ims-empty" style="color:var(--ims-danger);">' + esc(msg) + '</td></tr>');
                     });
             }
 
@@ -453,21 +434,51 @@
                 return allRows.slice(start, start + pageSize);
             }
 
+            function renderPager(totalPages) {
+                var $nums = $("#lblPagerNumbers").empty();
+                for (var p = 1; p <= totalPages; p++) {
+                    if (totalPages > 7 && p !== 1 && p !== totalPages && Math.abs(p - currentPage) > 1) {
+                        if (p === 2 || p === totalPages - 1) {
+                            $nums.append('<span class="ims-page-ellipsis">&hellip;</span>');
+                        }
+                        continue;
+                    }
+                    var $b = $('<button type="button" class="ims-page-btn"></button>').text(p);
+                    if (p === currentPage) $b.addClass("active");
+                    (function (targetPage) {
+                        $b.on("click", function () {
+                            currentPage = targetPage;
+                            renderTable();
+                        });
+                    })(p);
+                    $nums.append($b);
+                }
+            }
+
             function updateCounts() {
                 $("#lblLoadedCount").text(allRows.length + " loaded");
                 var cnt = Object.keys(selectedIds).length;
                 $("#lblSelectedCount").text(cnt + " selected");
-                var totalPages = Math.max(1, Math.ceil(allRows.length / pageSize));
-                $("#lblPageInfo").text("Page " + currentPage + " of " + totalPages);
+
+                var total = allRows.length;
+                var totalPages = Math.max(1, Math.ceil(total / pageSize));
+                var start = total === 0 ? 0 : ((currentPage - 1) * pageSize) + 1;
+                var end = Math.min(total, currentPage * pageSize);
+                $("#lblPageInfo").text(start + " \u2013 " + end + " of " + total);
                 $("#btnPrevPage").prop("disabled", currentPage <= 1);
                 $("#btnNextPage").prop("disabled", currentPage >= totalPages);
+                renderPager(totalPages);
+
+                var slice = visibleSlice();
+                var allVisibleChecked = slice.length > 0 && slice.every(function (r) { return !!selectedIds[r.personId]; });
+                $("#chkHeaderAll").prop("checked", allVisibleChecked);
             }
 
             function renderTable() {
                 var $tb = $("#idCardGridBody").empty();
                 var slice = visibleSlice();
                 if (!slice.length) {
-                    $tb.html('<tr><td colspan="7" class="text-center py-4 text-muted">No matching records found for the current filters.</td></tr>');
+                    $tb.html('<tr><td colspan="7" class="ims-empty">No matching records found.</td></tr>');
                     updateCounts();
                     return;
                 }
@@ -477,21 +488,21 @@
                     var checked = !!selectedIds[r.personId];
                     var photoHtml = r.photoUrl
                         ? '<img src="' + esc(r.photoUrl) + '" alt="" class="rounded border object-fit-cover" style="width:36px;height:42px;">'
-                        : '<span class="badge bg-warning-subtle text-warning border border-warning-subtle"><i class="fa-solid fa-user-slash"></i></span>';
+                        : '<span class="ims-pill ims-pill-warn">No photo</span>';
 
                     var col3 = isStaff
-                        ? '<div class="fw-semibold">' + esc(r.departmentName || "-") + '</div><div class="text-muted">' + esc(r.designationName || "-") + '</div>'
-                        : '<div class="fw-semibold">' + esc(r.className || "-") + (r.sectionName ? " - " + esc(r.sectionName) : "") + '</div><div class="text-muted">' + (r.rollNumber ? "Roll " + esc(r.rollNumber) : "") + (r.streamName ? " • " + esc(r.streamName) : "") + '</div>';
+                        ? '<div class="ims-cell-main">' + esc(r.departmentName || "-") + '</div><div class="ims-cell-sub">' + esc(r.designationName || "-") + '</div>'
+                        : '<div class="ims-cell-main">' + esc(r.className || "-") + (r.sectionName ? " - " + esc(r.sectionName) : "") + '</div><div class="ims-cell-sub">' + (r.rollNumber ? "Roll " + esc(r.rollNumber) : "") + (r.streamName ? " &bull; " + esc(r.streamName) : "") + '</div>';
 
-                    var details = (r.bloodGroup ? "Blood: <strong class='text-danger'>" + esc(r.bloodGroup) + "</strong>" : "<span class='text-warning'>No Blood Grp</span>")
-                        + (r.phone ? "<br/>Ph: " + esc(r.phone) : "");
+                    var details = (r.bloodGroup ? 'Blood: ' + esc(r.bloodGroup) : '<span style="color:var(--ims-off);">No blood group</span>')
+                        + (r.phone ? '<div class="ims-cell-sub">' + esc(r.phone) + '</div>' : '');
 
                     var cardBadge = r.priorPrintCount > 0
-                        ? '<span class="badge bg-info-subtle text-info border border-info-subtle">Printed (' + r.priorPrintCount + 'x)</span><div class="text-muted" style="font-size:11px;">' + esc(r.lastCardNumber || "") + '</div>'
-                        : '<span class="badge bg-light text-muted border">Never Printed</span>';
+                        ? '<span class="ims-pill ims-pill-brand">Printed (' + r.priorPrintCount + 'x)</span><div class="ims-cell-sub">' + esc(r.lastCardNumber || "") + '</div>'
+                        : '<span class="ims-pill ims-pill-neutral">Never printed</span>';
 
                     if (r.isCardExpired) {
-                        cardBadge += '<div><span class="badge bg-danger-subtle text-danger">Expired</span></div>';
+                        cardBadge += '<div class="mt-1"><span class="ims-pill ims-pill-err">Expired</span></div>';
                     }
 
                     var warns = [];
@@ -499,13 +510,13 @@
                     if (r.hasMissingRequiredField) warns.push("Missing required field");
                     if (r.isCardExpired) warns.push("Card expired");
                     var warnHtml = warns.length
-                        ? '<span class="text-warning fs-6" title="' + esc(warns.join(", ")) + '"><i class="fa-solid fa-triangle-exclamation"></i></span>'
-                        : '<span class="text-success"><i class="fa-solid fa-circle-check"></i></span>';
+                        ? '<span class="ims-pill ims-pill-warn" title="' + esc(warns.join(", ")) + '">Check</span>'
+                        : '<span class="ims-pill ims-pill-ok">Ready</span>';
 
                     var rowHtml = '<tr data-id="' + esc(r.personId) + '">'
                         + '<td><input type="checkbox" class="form-check-input row-chk" value="' + esc(r.personId) + '"' + (checked ? ' checked' : '') + ' /></td>'
                         + '<td>' + photoHtml + '</td>'
-                        + '<td><div class="fw-bold text-dark">' + esc(r.fullName) + '</div><div class="text-muted">' + esc(r.primaryCode) + ' <span class="badge bg-light text-dark border">' + esc(r.status) + '</span></div></td>'
+                        + '<td><div class="ims-cell-main">' + esc(r.fullName) + '</div><div class="ims-cell-sub">' + esc(r.primaryCode) + ' &bull; ' + esc(r.status) + '</div></td>'
                         + '<td>' + col3 + '</td>'
                         + '<td>' + details + '</td>'
                         + '<td>' + cardBadge + '</td>'
@@ -557,6 +568,7 @@
             $("#btnResetFilters").on("click", function () {
                 $("#idCardFilterForm")[0].reset();
                 $("#fltStatus").val("Active");
+                syncSearchClear();
                 loadPeople();
             });
 
@@ -613,6 +625,10 @@
                     IMSAlert.warning("Please select at least one record.");
                     return;
                 }
+                if (!currentPayload.templateId) {
+                    IMSAlert.warning("Please select an active ID card template.");
+                    return;
+                }
 
                 $.ajax({
                     url: "/IdCard/GenerateBatch",
@@ -623,7 +639,7 @@
                 }).done(function (res) {
                     if (res && res.requiresConfirmation) {
                         if (res.missingPhotoCount > 0 && !currentPayload.confirmMissingPhoto) {
-                            $("#missingPhotoModalBody").text(res.message + " You can skip records without photos or print them with a placeholder avatar.");
+                            $("#missingPhotoModalBody").text(res.message + " You can skip records without photos or continue with a placeholder.");
                             missingModal.show();
                             return;
                         }
@@ -642,7 +658,7 @@
 
                         if (res.isQueued) {
                             IMSAlert.info(res.message);
-                            $("#batchStatusBadge").text("Processing").attr("class", "badge bg-info");
+                            $("#batchStatusBadge").text("Processing").attr("class", "ims-pill ims-pill-warn");
                             $("#batchProgressWrap").removeClass("d-none");
                             $("#btnDownloadBatch, #btnMarkPrinted").addClass("d-none");
                             pollBatchStatus(res.batchId);
@@ -659,7 +675,7 @@
             }
 
             function showCompletedBatch(downloadUrl) {
-                $("#batchStatusBadge").text("Completed").attr("class", "badge bg-success");
+                $("#batchStatusBadge").text("Completed").attr("class", "ims-pill ims-pill-ok");
                 $("#batchProgressWrap").addClass("d-none");
                 $("#batchProgressText").text("Ready to download or mark printed.");
                 $("#btnDownloadBatch").attr("href", downloadUrl).removeClass("d-none");
@@ -680,13 +696,13 @@
                     $("#batchProgressText").text(res.processedCount + " of " + res.requestedCount + " cards processed...");
 
                     if (res.status === "Completed" || res.status === "Printed") {
-                        IMSAlert.success("Background ID card batch " + res.batchCode + " completed!");
+                        IMSAlert.success("ID card batch " + res.batchCode + " completed.");
                         showCompletedBatch(res.downloadUrl);
                         loadPeople();
                     } else if (res.status === "Failed") {
-                        $("#batchStatusBadge").text("Failed").attr("class", "badge bg-danger");
+                        $("#batchStatusBadge").text("Failed").attr("class", "ims-pill ims-pill-err");
                         $("#batchProgressWrap").addClass("d-none");
-                        IMSAlert.error(res.errorMessage || "Background ID card batch failed.");
+                        IMSAlert.error(res.errorMessage || "ID card batch failed.");
                     } else {
                         setTimeout(function () { pollBatchStatus(batchId); }, 1000);
                     }
@@ -723,7 +739,7 @@
                 $.post("/IdCard/MarkPrinted", { batchId: lastBatchId, __RequestVerificationToken: antiForgery() })
                     .done(function (res) {
                         IMSAlert.success((res && res.message) || "Marked as printed.");
-                        $("#batchStatusBadge").text("Printed").attr("class", "badge bg-dark");
+                        $("#batchStatusBadge").text("Printed").attr("class", "ims-pill ims-pill-brand");
                     })
                     .fail(function (xhr) {
                         IMSAlert.error((xhr.responseJSON && xhr.responseJSON.message) || "Failed to update print status.");

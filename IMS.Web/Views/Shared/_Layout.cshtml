@@ -1,9 +1,21 @@
+@inject IMS.Services.Interfaces.ITenantWebsiteService WebsiteService
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    var layoutTenantRaw = User.FindFirst("tenant_id")?.Value;
+    var layoutTenantId = Guid.TryParse(layoutTenantRaw, out var ltid) && ltid != Guid.Empty
+        ? ltid
+        : (Guid.TryParse(Configuration["AppSettings:TenantId"], out var cfgLtid) && cfgLtid != Guid.Empty ? cfgLtid : IMS.Helpers.Constants.HardcodedMasterData.CurrentTenantId);
+    var layoutSite = await WebsiteService.GetByTenantIdAsync(layoutTenantId);
+    var layoutShortBrand = !string.IsNullOrWhiteSpace(layoutSite.TWS_ShortName)
+        ? layoutSite.TWS_ShortName.Trim()
+        : (!string.IsNullOrWhiteSpace(layoutSite.TWS_SchoolName) ? layoutSite.TWS_SchoolName.Trim() : "IMS");
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>@ViewData["Title"] - IMS</title>
+    <title>@ViewData["Title"] - @layoutShortBrand</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" />
