@@ -250,7 +250,7 @@
 
                 if (errors.length > 0) {
                     $('#marksErrorAlert').text(errors[0]).removeClass('d-none');
-                    toastr.error(errors[0]);
+                    IMSAlert.error(errors[0]);
                     return null;
                 }
                 return entries;
@@ -272,11 +272,11 @@
                     success: function (res) {
                         if (!res.success) {
                             $('#marksErrorAlert').text(res.message).removeClass('d-none');
-                            toastr.error(res.message);
+                            IMSAlert.error(res.message);
                             return;
                         }
                         if (!submitAfter) {
-                            toastr.success(res.message || 'Draft saved.');
+                            IMSAlert.success(res.message || 'Draft saved.');
                             setTimeout(() => location.reload(), 600);
                             return;
                         }
@@ -286,11 +286,11 @@
                             headers: { 'RequestVerificationToken': token },
                             success: function (subRes) {
                                 if (subRes.success) {
-                                    toastr.success(subRes.message || 'Marks submitted for verification.');
+                                    IMSAlert.success(subRes.message || 'Marks submitted for verification.');
                                     setTimeout(() => location.reload(), 600);
                                 } else {
                                     $('#marksErrorAlert').text(subRes.message).removeClass('d-none');
-                                    toastr.error(subRes.message);
+                                    IMSAlert.error(subRes.message);
                                 }
                             }
                         });
@@ -298,15 +298,22 @@
                     error: function (xhr) {
                         var msg = xhr.responseJSON?.message || 'Failed to save marks.';
                         $('#marksErrorAlert').text(msg).removeClass('d-none');
-                        toastr.error(msg);
+                        IMSAlert.error(msg);
                     }
                 });
             }
 
             $('#btnSaveMarksDraft').on('click', function () { saveMarks(false); });
             $('#btnSubmitVerification').on('click', function () {
-                if (!confirm('Final submit marks for verification? You will no longer be able to edit until unlocked.')) return;
-                saveMarks(true);
+                IMSAlert.confirm('Final submit marks for verification? You will no longer be able to edit until unlocked.', {
+                    title: 'Submit marks for verification?',
+                    confirmText: 'Submit',
+                    type: 'warning',
+                    onConfirm: function (done) {
+                        saveMarks(true);
+                        done();
+                    }
+                });
             });
         });
     </script>

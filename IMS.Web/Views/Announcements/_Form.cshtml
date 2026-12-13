@@ -12,9 +12,9 @@
         <div class="text-danger small field-error" data-for="Title"></div>
     </div>
     <div class="col-md-6">
-        @Html.LabelFor(m => m.BranchId, "Branch (leave blank for all branches)", new { @class = "form-label" })
+        @Html.LabelFor(m => m.BranchId, "Branch", new { @class = "form-label" })
         <select id="BranchId" name="BranchId" class="form-select" data-selected-value="@(Model.BranchId?.ToString() ?? "")">
-            <option value="">All Branches (tenant-wide)</option>
+            <option value="">All Branches</option>
         </select>
         <div class="text-danger small field-error" data-for="BranchId"></div>
     </div>
@@ -26,38 +26,32 @@
     </div>
 
     <div class="col-md-4">
-        @Html.LabelFor(m => m.PublishedAt, "Publish At (leave blank to save as Draft)", new { @class = "form-label" })
+        @Html.LabelFor(m => m.PublishedAt, "Publish At", new { @class = "form-label" })
         <input type="text" id="PublishedAt" name="PublishedAt" class="form-control ims-datepicker-input"
-               placeholder="DD/MM/YYYY HH:mm"
                value="@(Model.PublishedAt?.ToString("yyyy-MM-ddTHH:mm") ?? "")"
                data-format="dd/MM/yyyy HH:mm"
                data-value-format="yyyy-MM-ddTHH:mm"
-               data-placeholder="DD/MM/YYYY HH:mm"
                data-show-time="true" />
         <div class="text-danger small field-error" data-for="PublishedAt"></div>
     </div>
     <div class="col-md-4">
-        @Html.LabelFor(m => m.ExpiresAt, "Expires At (leave blank to never expire)", new { @class = "form-label" })
+        @Html.LabelFor(m => m.ExpiresAt, "Expires At", new { @class = "form-label" })
         <input type="text" id="ExpiresAt" name="ExpiresAt" class="form-control ims-datepicker-input"
-               placeholder="DD/MM/YYYY HH:mm"
                value="@(Model.ExpiresAt?.ToString("yyyy-MM-ddTHH:mm") ?? "")"
                data-format="dd/MM/yyyy HH:mm"
                data-value-format="yyyy-MM-ddTHH:mm"
-               data-placeholder="DD/MM/YYYY HH:mm"
                data-show-time="true" />
         <div class="text-danger small field-error" data-for="ExpiresAt"></div>
     </div>
     <div class="col-md-4 d-flex align-items-center">
         <div class="form-check form-switch mt-4">
-            @Html.CheckBoxFor(m => m.IsActive, new { @class = "form-check-input" })
+            @Html.CheckBoxFor(m => m.IsActive, new { @class = "form-check-input", role = "switch" })
             @Html.LabelFor(m => m.IsActive, "Active", new { @class = "form-check-label" })
         </div>
     </div>
 </div>
 
-<div class="d-flex justify-content-end gap-2 mt-4">
-    <a asp-controller="Announcements" asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
-    <button type="submit" class="btn btn-primary">
-        <i class="bi bi-check-lg me-1"></i> Save Announcement
-    </button>
+<div class="ims-form-actions">
+    <a asp-controller="Announcements" asp-action="Index" class="ims-btn">Cancel</a>
+    <button type="submit" class="ims-btn ims-btn-primary">Save Announcement</button>
 </div>

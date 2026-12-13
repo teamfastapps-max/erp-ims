@@ -2,23 +2,8 @@
 (function () {
     "use strict";
 
-    if (window.toastr) {
-        toastr.options = { closeButton: true, progressBar: true, positionClass: "toast-top-right", timeOut: 3500, preventDuplicates: true };
-    }
-
-    function ensureFallbackToastContainer() {
-        if ($("#imsToastContainer").length) return;
-        $("body").append('<div id="imsToastContainer" class="ims-toast-container"></div>');
-    }
-    function showFallbackToast(type, message) {
-        ensureFallbackToastContainer();
-        const $toast = $(`<div class="ims-toast ims-toast-${type}">${message}</div>`);
-        $("#imsToastContainer").append($toast);
-        requestAnimationFrame(() => $toast.addClass("show"));
-        setTimeout(() => { $toast.removeClass("show"); setTimeout(() => $toast.remove(), 250); }, 3500);
-    }
-    function showSuccess(msg) { window.toastr ? toastr.success(msg) : showFallbackToast("success", msg); }
-    function showError(msg) { window.toastr ? toastr.error(msg) : showFallbackToast("error", msg); }
+    function showSuccess(msg) { if (window.IMSAlert) IMSAlert.success(msg); }
+    function showError(msg) { if (window.IMSAlert) IMSAlert.error(msg); }
 
     function reviewLeave(leaveId, status, rejectionReason, $triggerBtn) {
         const original = $triggerBtn ? $triggerBtn.html() : null;

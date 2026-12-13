@@ -20,13 +20,13 @@
 
     <div class="col-md-12">
         <label for="MT_Title" class="form-label">Test Title <span class="text-danger">*</span></label>
-        @Html.TextBoxFor(m => m.MT_Title, new { @class = "form-control", placeholder = "e.g. Physics Mid-Term Mock Test", id = "MT_Title" })
+        @Html.TextBoxFor(m => m.MT_Title, new { @class = "form-control", id = "MT_Title" })
         <div class="text-danger small field-error" data-for="MT_Title"></div>
     </div>
 
     <div class="col-md-12">
-        <label for="MT_Description" class="form-label">Description / Topics Covered</label>
-        @Html.TextAreaFor(m => m.MT_Description, 3, 0, new { @class = "form-control", placeholder = "Describe the topics covered in this mock test...", id = "MT_Description" })
+        <label for="MT_Description" class="form-label">Description</label>
+        @Html.TextAreaFor(m => m.MT_Description, 3, 0, new { @class = "form-control", id = "MT_Description" })
         <div class="text-danger small field-error" data-for="MT_Description"></div>
     </div>
 
@@ -62,9 +62,7 @@
     </div>
 </div>
 
-<div class="d-flex justify-content-end gap-2 mt-4">
-    <a asp-controller="MockTests" asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
-    <button type="submit" class="btn btn-primary" id="btnSubmitMockTest">
-        <i class="bi bi-check-lg me-1"></i> @(Model.MT_Id.HasValue ? "Update Mock Test" : "Save Mock Test")
-    </button>
+<div class="ims-form-actions">
+    <a asp-controller="MockTests" asp-action="Index" class="ims-btn">Cancel</a>
+    <button type="submit" class="ims-btn ims-btn-primary" id="btnSubmitMockTest">@(Model.MT_Id.HasValue ? "Update Mock Test" : "Save Mock Test")</button>
 </div>

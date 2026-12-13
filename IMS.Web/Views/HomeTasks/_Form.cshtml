@@ -20,13 +20,13 @@
 
     <div class="col-md-12">
         <label for="HT_Title" class="form-label">Task Title <span class="text-danger">*</span></label>
-        @Html.TextBoxFor(m => m.HT_Title, new { @class = "form-control", placeholder = "e.g. Chapter 4 Trigonometry Problem Set", id = "HT_Title" })
+        @Html.TextBoxFor(m => m.HT_Title, new { @class = "form-control", id = "HT_Title" })
         <div class="text-danger small field-error" data-for="HT_Title"></div>
     </div>
 
     <div class="col-md-12">
-        <label for="HT_Description" class="form-label">Description / Instructions <span class="text-danger">*</span></label>
-        @Html.TextAreaFor(m => m.HT_Description, 4, 0, new { @class = "form-control", placeholder = "Provide instructions or questions for the students...", id = "HT_Description" })
+        <label for="HT_Description" class="form-label">Description <span class="text-danger">*</span></label>
+        @Html.TextAreaFor(m => m.HT_Description, 4, 0, new { @class = "form-control", id = "HT_Description" })
         <div class="text-danger small field-error" data-for="HT_Description"></div>
     </div>
 
@@ -44,24 +44,24 @@
 
     <div class="col-md-3">
         <label for="HT_MaxMarks" class="form-label">Max Marks</label>
-        @Html.TextBoxFor(m => m.HT_MaxMarks, new { @class = "form-control", type = "number", step = "0.5", min = "0", placeholder = "e.g. 50", id = "HT_MaxMarks" })
+        @Html.TextBoxFor(m => m.HT_MaxMarks, new { @class = "form-control", type = "number", step = "0.5", min = "0", id = "HT_MaxMarks" })
         <div class="text-danger small field-error" data-for="HT_MaxMarks"></div>
     </div>
 
     <div class="col-md-3">
         <label for="HT_TeacherId" class="form-label">Assigned Teacher</label>
-        @Html.DropDownListFor(m => m.HT_TeacherId, Model.TeacherOptions, "Select Teacher (Optional)", new { @class = "form-select", id = "HT_TeacherId" })
+        @Html.DropDownListFor(m => m.HT_TeacherId, Model.TeacherOptions, "Select Teacher", new { @class = "form-select", id = "HT_TeacherId" })
         <div class="text-danger small field-error" data-for="HT_TeacherId"></div>
     </div>
 
     <div class="col-md-6">
-        <label for="AttachmentFile" class="form-label">Upload Reference File (PDF/DOCX/Image/ZIP, max 15 MB)</label>
+        <label for="AttachmentFile" class="form-label">Reference File</label>
         <input type="file" class="form-control" name="AttachmentFile" id="AttachmentFile" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.png,.jpg,.jpeg,.webp,.zip" />
     </div>
 
     <div class="col-md-6">
-        <label for="HT_AttachmentUrl" class="form-label">Or External Resource URL</label>
-        @Html.TextBoxFor(m => m.HT_AttachmentUrl, new { @class = "form-control", placeholder = "https://... or /uploads/...", id = "HT_AttachmentUrl" })
+        <label for="HT_AttachmentUrl" class="form-label">External Resource URL</label>
+        @Html.TextBoxFor(m => m.HT_AttachmentUrl, new { @class = "form-control", id = "HT_AttachmentUrl" })
         <div class="text-danger small field-error" data-for="HT_AttachmentUrl"></div>
     </div>
 
@@ -73,22 +73,20 @@
 
     <div class="col-md-4 d-flex align-items-end pb-1">
         <div class="form-check form-switch">
-            @Html.CheckBoxFor(m => m.HT_IsLateAllowed, new { @class = "form-check-input", id = "HT_IsLateAllowed" })
+            @Html.CheckBoxFor(m => m.HT_IsLateAllowed, new { @class = "form-check-input", id = "HT_IsLateAllowed", role = "switch" })
             <label class="form-check-label" for="HT_IsLateAllowed">Allow Late Submissions</label>
         </div>
     </div>
 
     <div class="col-md-4 d-flex align-items-end pb-1">
         <div class="form-check form-switch">
-            @Html.CheckBoxFor(m => m.HT_AllowResubmit, new { @class = "form-check-input", id = "HT_AllowResubmit" })
-            <label class="form-check-label" for="HT_AllowResubmit">Allow Resubmission Before Grading</label>
+            @Html.CheckBoxFor(m => m.HT_AllowResubmit, new { @class = "form-check-input", id = "HT_AllowResubmit", role = "switch" })
+            <label class="form-check-label" for="HT_AllowResubmit">Allow Resubmission</label>
         </div>
     </div>
 </div>
 
-<div class="d-flex justify-content-end gap-2 mt-4">
-    <a asp-controller="HomeTasks" asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
-    <button type="submit" class="btn btn-primary" id="btnSubmitHomeTask">
-        <i class="bi bi-check-lg me-1"></i> @(Model.HT_Id.HasValue ? "Update Home Task" : "Save Home Task")
-    </button>
+<div class="ims-form-actions">
+    <a asp-controller="HomeTasks" asp-action="Index" class="ims-btn">Cancel</a>
+    <button type="submit" class="ims-btn ims-btn-primary" id="btnSubmitHomeTask">@(Model.HT_Id.HasValue ? "Update Home Task" : "Save Home Task")</button>
 </div>

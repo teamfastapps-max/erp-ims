@@ -111,10 +111,11 @@
                         remarks: remarks
                     },
                     success: function (res) {
-                        alert(res.message || 'Saved.');
+                        if (res && res.success === false) IMSAlert.error(res.message || 'Error saving decision.');
+                        else IMSAlert.success((res && res.message) || 'Saved.');
                     },
-                    error: function () {
-                        alert('Error saving decision.');
+                    error: function (xhr) {
+                        IMSAlert.handleAjaxError(xhr);
                     }
                 });
             });
@@ -122,21 +123,33 @@
             $('#btnConfirmAllPromotion').on('click', function () {
                 var targetBatch = $('#globalTargetBatch').val();
                 if (!targetBatch) {
-                    alert('Please select a Target Promotion Batch first.');
+                    IMSAlert.warning('Please select a Target Promotion Batch first.');
                     return;
                 }
-                if (!confirm('Are you sure you want to finalize promotion for this batch? This will allocate promoted students to the chosen batch.')) return;
-
-                $.ajax({
-                    url: '/Exam/ConfirmPromotion?id=@Model.ExamId',
-                    type: 'POST',
-                    headers: { 'RequestVerificationToken': token },
-                    success: function (res) {
-                        alert(res.message || 'Promotion confirmed.');
-                        location.reload();
-                    },
-                    error: function () {
-                        alert('Failed to confirm promotion.');
+                IMSAlert.confirm('Are you sure you want to finalize promotion for this batch? This will allocate promoted students to the chosen batch.', {
+                    title: 'Finalize promotion?',
+                    confirmText: 'Confirm',
+                    type: 'warning',
+                    onConfirm: function (done) {
+                        $.ajax({
+                            url: '/Exam/ConfirmPromotion?id=@Model.ExamId',
+                            type: 'POST',
+                            headers: { 'RequestVerificationToken': token },
+                            success: function (res) {
+                                if (res && res.success === false) {
+                                    IMSAlert.error(res.message || 'Failed to confirm promotion.');
+                                } else {
+                                    IMSAlert.success((res && res.message) || 'Promotion confirmed.');
+                                    setTimeout(function () { location.reload(); }, 600);
+                                }
+                            },
+                            error: function (xhr) {
+                                IMSAlert.handleAjaxError(xhr);
+                            },
+                            complete: function () {
+                                done();
+                            }
+                        });
                     }
                 });
             });

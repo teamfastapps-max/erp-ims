@@ -84,17 +84,13 @@
     </div>
 
     <div class="col-md-6">
-        <label for="TT_Remarks" class="form-label fw-semibold">Remarks / Notes</label>
-        @Html.TextBoxFor(m => m.TT_Remarks, new { @class = "form-control", id = "TT_Remarks", placeholder = "Optional lab / practical instructions" })
+        <label for="TT_Remarks" class="form-label">Remarks</label>
+        @Html.TextBoxFor(m => m.TT_Remarks, new { @class = "form-control", id = "TT_Remarks" })
         <div class="text-danger small mt-1 field-error" data-for="TT_Remarks"></div>
     </div>
 </div>
 
-<div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
-    <a asp-controller="Timetable" asp-action="Index" class="btn btn-outline-secondary">
-        <i class="fa-solid fa-xmark me-1"></i> Cancel
-    </a>
-    <button type="submit" class="btn btn-primary px-4" id="btnSaveTimetable">
-        <i class="fa-solid fa-check me-1"></i> Save Timetable Entry
-    </button>
+<div class="ims-form-actions">
+    <a asp-controller="Timetable" asp-action="Index" class="ims-btn">Cancel</a>
+    <button type="submit" class="ims-btn ims-btn-primary" id="btnSaveTimetable">Save Timetable</button>
 </div>

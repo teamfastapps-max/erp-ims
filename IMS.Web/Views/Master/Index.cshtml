@@ -1,291 +1,226 @@
 @* IMS.Web/Views/Master/Index.cshtml *@
 @model IMS.Models.Common.Master.MasterConfig
 @{
+    var shortTitle = Model.DisplayName.EndsWith(" Master", StringComparison.OrdinalIgnoreCase)
+        ? Model.DisplayName.Substring(0, Model.DisplayName.Length - " Master".Length)
+        : Model.DisplayName;
     ViewData["Title"] = Model.DisplayName;
     var formFields = Model.Fields.Where(f => f.ShowInForm).ToList();
     var gridFields = Model.Fields.Where(f => f.ShowInGrid).ToList();
     var hasActiveColumn = !string.IsNullOrEmpty(Model.IsActiveColumn);
+    var hasCodeField = gridFields.Any(f =>
+        f.ColumnName.EndsWith("_Code", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(f.PropertyName, "Code", StringComparison.OrdinalIgnoreCase));
+    var searchPlaceholder = hasCodeField ? "Search by name or code" : $"Search {shortTitle.ToLower()}";
 }
 <link href="~/css/master.css" rel="stylesheet" asp-append-version="true" />
+
 <div class="master-page">
+    @Html.AntiForgeryToken()
+
     <div class="master-header">
         <div>
-            <h4 class="mb-0 fw-bold"><i class="fa-solid @(string.IsNullOrEmpty(Model.Icon) ? "fa-database" : Model.Icon) text-primary me-2"></i>@Model.DisplayName</h4>
-            <p class="text-muted small mb-0">Manage and configure master entries for @Model.DisplayName.</p>
+            <h1 class="master-title">@shortTitle</h1>
         </div>
 
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-            @if (hasActiveColumn)
-            {
-                <div class="btn-group btn-group-sm" role="group" aria-label="Filter by status">
-                    <button type="button" class="btn btn-outline-secondary active status-filter-btn" data-status="all">All</button>
-                    <button type="button" class="btn btn-outline-secondary status-filter-btn" data-status="active">Active</button>
-                    <button type="button" class="btn btn-outline-secondary status-filter-btn" data-status="inactive">Inactive</button>
+        <button type="button" class="master-btn-primary" id="btnAddNew">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Add @shortTitle</span>
+        </button>
+    </div>
+
+    <div class="master-card">
+        <div class="master-toolbar">
+            <div class="master-toolbar-left">
+                <div class="master-search-box">
+                    <svg class="master-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text"
+                           id="masterSearchInput"
+                           class="master-search-input"
+                           placeholder="@searchPlaceholder"
+                           aria-label="@searchPlaceholder" />
+                    <button type="button" class="ims-search-clear" title="Clear search" aria-label="Clear search">×</button>
                 </div>
-            }
-            @Html.AntiForgeryToken()
-            <button type="button" class="btn btn-primary btn-master-add shadow-sm" id="btnAddNew">
-                <i class="fa fa-plus me-1"></i>
-                <span>Add @Model.DisplayName</span>
-            </button>
-        </div>
-    </div>
 
-    <div class="master-card p-3">
-        <table id="masterGrid" class="table master-table table-bordered w-100">
-            <thead>
-                <tr>
-                    <th>Sr No.</th>
-
-                    @foreach (var field in gridFields)
-                    {
-                        <th data-column="@field.ColumnName">
-                            @field.DisplayName
-                        </th>
-                    }
-
-                    @if (hasActiveColumn)
-                    {
-                        <th>Status</th>
-                    }
-
-                    <th>Action</th>
-                </tr>
-            </thead>
-
-            <tbody></tbody>
-        </table>
-    </div>
-</div>
-
-
-<!-- Create / Edit Modal -->
-@* <div class="modal fade" id="masterFormModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="masterFormTitle">Add @Model.DisplayName</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                @if (hasActiveColumn)
+                {
+                    <div class="master-filter-group" role="group" aria-label="Filter by status">
+                        <button type="button" class="master-filter-btn is-active status-filter-btn" data-status="all">All</button>
+                        <button type="button" class="master-filter-btn status-filter-btn" data-status="active">Active</button>
+                        <button type="button" class="master-filter-btn status-filter-btn" data-status="inactive">Inactive</button>
+                    </div>
+                }
             </div>
-            <div class="modal-body">
-                <form id="masterForm">
-                    <input type="hidden" id="recordId" value="" />
-                    @foreach (var field in formFields)
-                    {
-                        <div class="mb-3">
-                            <label class="form-label" for="field_@field.ColumnName">
-                                @field.DisplayName
-                                @if (field.IsRequired)
-                                {
-                                    <span class="text-danger">*</span>
-                                }
-                            </label>
 
-                            @if (field.FieldType == IMS.Models.Common.Master.MasterFieldType.Boolean)
-                            {
-                                <div class="form-check form-switch">
-                                    <input type="checkbox" class="form-check-input master-field"
-                                           id="field_@field.ColumnName" data-column="@field.ColumnName" checked />
-                                </div>
-                            }
-                            else if (field.FieldType == IMS.Models.Common.Master.MasterFieldType.Dropdown)
-                            {
-                                <select class="form-select master-field"
-                                        id="field_@field.ColumnName" data-column="@field.ColumnName"
-                                        data-lookup-entity="@field.LookupEntityType">
-                                    <option value="">-- Select @field.DisplayName --</option>
-                                </select>
-                            }
-                            else if (field.FieldType == IMS.Models.Common.Master.MasterFieldType.Date)
-                            {
-                                <input type="text" class="ims-datepicker-input master-field"
-                                       id="field_@field.ColumnName" data-column="@field.ColumnName"
-                                       data-format="dd/MM/yyyy"
-                                       data-value-format="yyyy-MM-dd"
-                                       data-placeholder="DD/MM/YYYY"
-                                       data-allow-future="@(field.AllowFutureDates ? "true" : "false")"
-                                       data-allow-past="@(field.AllowPastDates ? "true" : "false")"
-                                       @(field.MinDate.HasValue ? $"data-min-date={field.MinDate.Value:yyyy-MM-dd}" : "")
-                                       @(field.MaxDate.HasValue ? $"data-max-date={field.MaxDate.Value:yyyy-MM-dd}" : "")
-                                       data-required="@(field.IsRequired ? "true" : "false")"
-                                       autocomplete="off" />
-                            }
-                            else
-                            {
-                                <input type="text" class="form-control master-field"
-                                       id="field_@field.ColumnName" data-column="@field.ColumnName"
-                                       maxlength="@field.MaxLength" />
-                            }
-
-                            @if (field.FieldType == IMS.Models.Common.Master.MasterFieldType.Number)
-                            {
-                                <div class="field-error text-danger small mt-1" id="error_@field.ColumnName"></div>
-                            }
-                        </div>
-                    }
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-master-add" id="btnSaveMaster">Save</button>
+            <div class="master-toolbar-right">
+                <label class="master-rows-label" for="masterPageLength">Rows</label>
+                <select id="masterPageLength" class="master-rows-select" aria-label="Rows per page">
+                    <option value="10" selected>10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                </select>
             </div>
         </div>
-    </div>
-</div> *@
 
-<!-- Create / Edit Modal -->
-<div class="modal fade" id="masterFormModal" aria-hidden="true">
-    <div class="modal-dialog @(formFields.Count > 3 ? "modal-lg" : "modal-sm")">
-        <div class="modal-content">
-
-            <div class="modal-header">
-                <h5 class="modal-title" id="masterFormTitle">
-                    Add @Model.DisplayName
-                </h5>
-
-                <button type="button"
-                        class="btn-close"
-                        data-bs-dismiss="modal"
-                        aria-label="Close">
-                </button>
-            </div>
-
-            <div class="modal-body">
-                <form id="masterForm">
-
-                    <input type="hidden" id="recordId" value="" />
-
-                    <div class="row @(formFields.Count > 3 ? "g-3" : "")">
-
-                        @foreach (var field in formFields)
+        <div class="master-table-scroll">
+            <table id="masterGrid" class="master-table">
+                <thead>
+                    <tr>
+                        @foreach (var field in gridFields)
                         {
-                            <div class="@(formFields.Count > 3 ? "col-md-6" : "col-12")">
-
-                                <div class="mb-2">
-
-                                    <label class="form-label"
-                                           for="field_@field.ColumnName">
-
-                                        @field.DisplayName
-
-                                        @if (field.IsRequired)
-                                        {
-                                            <span class="text-danger">*</span>
-                                        }
-
-                                    </label>
-
-                                    @if (field.FieldType == IMS.Models.Common.Master.MasterFieldType.Boolean)
-                                    {
-                                        <div class="form-check form-switch mt-2">
-
-                                            <input type="checkbox"
-                                                   class="form-check-input master-field"
-                                                   id="field_@field.ColumnName"
-                                                   data-column="@field.ColumnName"
-                                                   checked />
-
-                                        </div>
-                                    }
-                                    else if (field.FieldType == IMS.Models.Common.Master.MasterFieldType.Dropdown)
-                                    {
-                                        <select class="form-select master-field"
-                                                id="field_@field.ColumnName"
-                                                data-column="@field.ColumnName"
-                                                data-lookup-entity="@field.LookupEntityType">
-
-                                            <option value="">
-                                                -- Select @field.DisplayName --
-                                            </option>
-                                            @if (field.DropdownOptions != null && field.DropdownOptions.Count > 0)
-                                            {
-                                                @foreach (var opt in field.DropdownOptions)
-                                                {
-                                                    <option value="@opt.Key">@opt.Value</option>
-                                                }
-                                            }
-                                        </select>
-                                    }
-                                    else if (field.FieldType == IMS.Models.Common.Master.MasterFieldType.Date)
-                                    {
-                                        <input type="text"
-                                               class="ims-datepicker-input master-field"
-                                               id="field_@field.ColumnName"
-                                               data-column="@field.ColumnName"
-                                               data-format="dd/MM/yyyy"
-                                               data-value-format="yyyy-MM-dd"
-                                               data-placeholder="DD/MM/YYYY"
-                                               data-allow-future="@(field.AllowFutureDates ? "true" : "false")"
-                                               data-allow-past="@(field.AllowPastDates ? "true" : "false")"
-                                               @(field.MinDate.HasValue ? $"data-min-date={field.MinDate.Value:yyyy-MM-dd}" : "")
-                                               @(field.MaxDate.HasValue ? $"data-max-date={field.MaxDate.Value:yyyy-MM-dd}" : "")
-                                               data-required="@(field.IsRequired ? "true" : "false")"
-                                               autocomplete="off" />
-                                    }
-                                    else if (field.FieldType == IMS.Models.Common.Master.MasterFieldType.TextArea)
-                                    {
-                                        <textarea class="form-control master-field"
-                                                  id="field_@field.ColumnName"
-                                                  data-column="@field.ColumnName"
-                                                  rows="3"
-                                                  maxlength="@field.MaxLength"></textarea>
-                                    }
-                                    else
-                                    {
-                                        <input type="text"
-                                               class="form-control master-field"
-                                               id="field_@field.ColumnName"
-                                               data-column="@field.ColumnName"
-                                               maxlength="@field.MaxLength" />
-                                    }
-
-                                    <div class="field-error text-danger small mt-1"
-                                         id="error_@field.ColumnName"
-                                         data-for="@field.ColumnName">
-                                    </div>
-
-                                </div>
-
-                            </div>
+                            <th data-column="@field.ColumnName">@field.DisplayName</th>
                         }
 
-                    </div>
+                        @if (hasActiveColumn)
+                        {
+                            <th>Status</th>
+                        }
 
-                </form>
-            </div>
+                        <th class="master-col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
 
-            <div class="modal-footer">
-
-                <button type="button"
-                        class="btn btn-secondary"
-                        data-bs-dismiss="modal">
-                    Cancel
-                </button>
-
-                <button type="button"
-                        class="btn btn-master-add"
-                        id="btnSaveMaster">
-                    Save
-                </button>
-
-            </div>
-
+        <div class="master-footer">
+            <div class="master-footer-info" id="masterPagerInfo">0 of 0</div>
+            <div class="master-pager" id="masterPager" aria-label="Pagination"></div>
         </div>
     </div>
 </div>
 
+<!-- Create / Edit Modal -->
+<div class="modal fade" id="masterFormModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered @(formFields.Count > 3 ? "modal-lg" : "")">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="masterFormTitle">Add @shortTitle</h5>
+                <button type="button" class="master-modal-close" data-bs-dismiss="modal" aria-label="Close">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <form id="masterForm">
+                    <input type="hidden" id="recordId" value="" />
+
+                    <div class="row g-3">
+                        @foreach (var field in formFields)
+                        {
+                            var colClass = formFields.Count > 3 && field.FieldType != IMS.Models.Common.Master.MasterFieldType.TextArea
+                                ? "col-md-6"
+                                : "col-12";
+
+                            <div class="@colClass">
+                                <label class="form-label" for="field_@field.ColumnName">
+                                    @field.DisplayName
+                                    @if (field.IsRequired)
+                                    {
+                                        <span class="master-required">*</span>
+                                    }
+                                </label>
+
+                                @if (field.FieldType == IMS.Models.Common.Master.MasterFieldType.Boolean)
+                                {
+                                    <div class="form-check form-switch mt-1">
+                                        <input type="checkbox"
+                                               class="form-check-input master-field"
+                                               id="field_@field.ColumnName"
+                                               data-column="@field.ColumnName"
+                                               checked />
+                                    </div>
+                                }
+                                else if (field.FieldType == IMS.Models.Common.Master.MasterFieldType.Dropdown)
+                                {
+                                    <select class="form-select master-field"
+                                            id="field_@field.ColumnName"
+                                            data-column="@field.ColumnName"
+                                            data-lookup-entity="@field.LookupEntityType">
+                                        <option value="">-- Select @field.DisplayName --</option>
+                                        @if (field.DropdownOptions != null && field.DropdownOptions.Count > 0)
+                                        {
+                                            @foreach (var opt in field.DropdownOptions)
+                                            {
+                                                <option value="@opt.Key">@opt.Value</option>
+                                            }
+                                        }
+                                    </select>
+                                }
+                                else if (field.FieldType == IMS.Models.Common.Master.MasterFieldType.Date)
+                                {
+                                    <input type="text"
+                                           class="ims-datepicker-input master-field"
+                                           id="field_@field.ColumnName"
+                                           data-column="@field.ColumnName"
+                                           data-format="dd/MM/yyyy"
+                                           data-value-format="yyyy-MM-dd"
+                                           data-placeholder="DD/MM/YYYY"
+                                           data-allow-future="@(field.AllowFutureDates ? "true" : "false")"
+                                           data-allow-past="@(field.AllowPastDates ? "true" : "false")"
+                                           @(field.MinDate.HasValue ? $"data-min-date={field.MinDate.Value:yyyy-MM-dd}" : "")
+                                           @(field.MaxDate.HasValue ? $"data-max-date={field.MaxDate.Value:yyyy-MM-dd}" : "")
+                                           data-required="@(field.IsRequired ? "true" : "false")"
+                                           autocomplete="off" />
+                                }
+                                else if (field.FieldType == IMS.Models.Common.Master.MasterFieldType.TextArea)
+                                {
+                                    <textarea class="form-control master-field"
+                                              id="field_@field.ColumnName"
+                                              data-column="@field.ColumnName"
+                                              rows="3"
+                                              maxlength="@field.MaxLength"></textarea>
+                                }
+                                else
+                                {
+                                    <input type="text"
+                                           class="form-control master-field"
+                                           id="field_@field.ColumnName"
+                                           data-column="@field.ColumnName"
+                                           maxlength="@field.MaxLength" />
+                                }
+
+                                <div class="field-error"
+                                     id="error_@field.ColumnName"
+                                     data-for="@field.ColumnName"></div>
+                            </div>
+                        }
+                    </div>
+                </form>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="master-btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="master-btn-primary" id="btnSaveMaster">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 @section Scripts {
     <script>
         const entityType = "@Model.EntityType";
+        const shortTitle = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(shortTitle));
+        const displayName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DisplayName));
         const baseUrl = "/Master/" + entityType;
         const keyColumn = "@Model.KeyColumn";
         const activeColumn = "@Model.IsActiveColumn";
-        // const gridColumns = @Html.Raw(Json.Serialize(gridFields.Select(f => f.ColumnName)));
+
         const gridColumns = @Html.Raw(Json.Serialize(
             gridFields.Select(f => new
             {
                 column = f.ColumnName,
+                propertyName = f.PropertyName,
+                displayName = f.DisplayName,
                 gridColumn = string.IsNullOrWhiteSpace(f.GridColumnName)
                                 ? f.ColumnName
                                 : f.GridColumnName,
@@ -294,6 +229,7 @@
                 lookupTextField = f.LookupTextField
             })
         ));
+
         const formColumns = @Html.Raw(Json.Serialize(formFields.Select(f => new {
             column = f.ColumnName,
             displayName = f.DisplayName,
@@ -310,6 +246,7 @@
             dateRangeEndField = f.DateRangeEndField
         })));
 
+        const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
         let masterTable;
 
         $(document).ready(function () {
@@ -319,33 +256,109 @@
 
             $("#btnAddNew").on("click", function () {
                 resetForm();
-                $("#masterFormTitle").text("Add @Model.DisplayName");
+                $("#masterFormTitle").text("Add " + shortTitle);
                 $("#masterFormModal").modal("show");
             });
 
             $("#btnSaveMaster").on("click", saveRecord);
         });
 
-        function initGrid() {
-            const columns = [
-                {
-                    data: null,
-                    orderable: false,
-                    render: function (data, type, row, meta) {
-                        return meta.row + 1;
-                    }
-                }
-            ];
+        function formatDisplayDate(rawVal) {
+            if (!rawVal) return "";
+            var dt = parseDateValue(rawVal);
+            if (!dt) return String(rawVal);
+            var day = String(dt.getDate()).padStart(2, "0");
+            var month = MONTH_NAMES[dt.getMonth()];
+            var year = dt.getFullYear();
+            return day + " " + month + " " + year;
+        }
 
-            gridColumns.forEach(c => {
+        function formatSortDate(rawVal) {
+            if (!rawVal) return "";
+            var dt = parseDateValue(rawVal);
+            if (!dt) return String(rawVal);
+            var m = String(dt.getMonth() + 1).padStart(2, "0");
+            var d = String(dt.getDate()).padStart(2, "0");
+            return dt.getFullYear() + "-" + m + "-" + d;
+        }
+
+        function parseDateValue(rawVal) {
+            if (rawVal instanceof Date) return isNaN(rawVal.getTime()) ? null : rawVal;
+            var str = String(rawVal).trim();
+            if (!str) return null;
+            var isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
+            if (isoMatch) {
+                return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+            }
+            var parsed = new Date(str);
+            return isNaN(parsed.getTime()) ? null : parsed;
+        }
+
+        function isTruthy(val) {
+            return val === true || val === 1 || String(val).toLowerCase() === "true";
+        }
+
+        function getBooleanLabel(colConfig) {
+            var prop = (colConfig.propertyName || "").toLowerCase();
+            var col = (colConfig.column || "").toLowerCase();
+            if (prop === "iscurrent" || col.endsWith("_iscurrent")) return "Current";
+            if (prop === "isdefault" || col.endsWith("_isdefault")) return "Default";
+            if (prop === "isrequired" || col.endsWith("_isrequired")) return "Required";
+            if (prop === "isrefundable" || col.endsWith("_isrefundable")) return "Refundable";
+            if (prop === "isbreak" || col.endsWith("_isbreak")) return "Break";
+            return "Yes";
+        }
+
+        function isCodeColumn(colConfig) {
+            var prop = (colConfig.propertyName || "").toLowerCase();
+            var col = (colConfig.column || "").toLowerCase();
+            return prop === "code" || prop === "eventkey" || col.endsWith("_code") || col.endsWith("_eventkey");
+        }
+
+        function isEllipsisColumn(colConfig) {
+            if (colConfig.type === "TextArea") return true;
+            var prop = (colConfig.propertyName || "").toLowerCase();
+            var col = (colConfig.column || "").toLowerCase();
+            return prop.includes("description") || prop.includes("address") || prop.includes("location") ||
+                   prop.includes("subject") || prop.includes("template") ||
+                   col.includes("description") || col.includes("address");
+        }
+
+        function initGrid() {
+            const columns = [];
+
+            gridColumns.forEach((c, idx) => {
+                var colClass = idx === 0
+                    ? "master-col-primary"
+                    : (isCodeColumn(c) ? "master-col-muted" : "");
+                var shouldEllipsis = isEllipsisColumn(c);
+
                 columns.push({
                     data: null,
                     defaultContent: "",
+                    className: colClass,
                     render: function (data, type, row) {
                         var val = getPropValue(row, c.gridColumn);
+
+                        if (c.type === "Boolean") {
+                            var boolVal = isTruthy(val);
+                            if (type !== "display") return boolVal ? getBooleanLabel(c) : "";
+                            return boolVal
+                                ? '<span class="master-badge-soft">' + escapeHtml(getBooleanLabel(c)) + '</span>'
+                                : '<span class="master-muted-dash">&mdash;</span>';
+                        }
+
+                        if (c.type === "Date" || c.type === "DateTime") {
+                            if (type === "sort" || type === "type") return formatSortDate(val);
+                            var formatted = formatDisplayDate(val);
+                            if (type === "display") {
+                                return formatted ? escapeHtml(formatted) : '<span class="master-muted-dash">&mdash;</span>';
+                            }
+                            return formatted;
+                        }
+
                         var resolved = "";
 
-                        // If value is not set or is a raw GUID, attempt name resolution
                         if (val === undefined || val === null || val === "" || isGuid(val)) {
                             if (c.lookupTextField) {
                                 var tfVal = getPropValue(row, c.lookupTextField);
@@ -379,7 +392,17 @@
                             }
                         }
 
-                        return type === "display" ? escapeHtml(resolved) : resolved;
+                        if (type === "display") {
+                            if (resolved === "" || resolved === null || resolved === undefined) {
+                                return '<span class="master-muted-dash">&mdash;</span>';
+                            }
+                            var safeText = escapeHtml(resolved);
+                            if (shouldEllipsis || String(resolved).length > 45) {
+                                return '<span class="master-ellipsis-text" title="' + safeText + '">' + safeText + '</span>';
+                            }
+                            return safeText;
+                        }
+                        return resolved;
                     }
                 });
             });
@@ -387,17 +410,17 @@
             if (activeColumn && activeColumn !== "") {
                 columns.push({
                     data: activeColumn,
-                    orderable: false,
+                    orderable: true,
                     render: function (isActive, type, row) {
-                        var active = isActive === true || isActive === 1 || String(isActive).toLowerCase() === "true";
+                        var active = isTruthy(isActive);
                         if (type !== "display") return active ? "Active" : "Inactive";
                         var id = getPropValue(row, keyColumn);
-                        return '<button type="button" class="btn btn-link p-0 border-0 text-decoration-none btn-toggle-status" ' +
+                        return '<button type="button" class="master-status-toggle btn-toggle-status" ' +
                                'data-id="' + escapeHtml(id) + '" data-active="' + (active ? "true" : "false") + '" ' +
                                'title="Click to toggle status">' +
                                (active
-                                   ? '<span class="badge-active">Active</span>'
-                                   : '<span class="badge-inactive">Inactive</span>') +
+                                   ? '<span class="master-pill-active">Active</span>'
+                                   : '<span class="master-pill-inactive">Inactive</span>') +
                                '</button>';
                     }
                 });
@@ -406,10 +429,22 @@
             columns.push({
                 data: null,
                 orderable: false,
+                className: "master-col-actions",
                 render: function (data) {
                     const id = escapeHtml(getPropValue(data, keyColumn));
-                    return `<button type="button" class="action-btn btn-edit" title="Edit" data-id="${id}"><i class="fa fa-pen"></i></button>
-                            <button type="button" class="action-btn btn-delete" title="Delete" data-id="${id}"><i class="fa fa-trash"></i></button>`;
+                    return '<div class="master-actions-group">' +
+                        '<button type="button" class="master-icon-btn btn-edit" title="Edit" aria-label="Edit" data-id="' + id + '">' +
+                            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                                '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>' +
+                            '</svg>' +
+                        '</button>' +
+                        '<button type="button" class="master-icon-btn btn-delete" title="Delete" aria-label="Delete" data-id="' + id + '">' +
+                            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                                '<polyline points="3 6 5 6 21 6"></polyline>' +
+                                '<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>' +
+                            '</svg>' +
+                        '</button>' +
+                    '</div>';
                 }
             });
 
@@ -420,9 +455,14 @@
                     var rowData = masterTable ? masterTable.row(dataIndex).data() : null;
                     if (!rowData) return true;
                     var raw = getPropValue(rowData, activeColumn);
-                    var active = raw === true || raw === 1 || String(raw).toLowerCase() === "true";
+                    var active = isTruthy(raw);
                     return statusFilter === "active" ? active : !active;
                 });
+            }
+
+            if (window.IMSLoader) {
+                var colCount = $("#masterGrid thead th").length || 4;
+                IMSLoader.tableSkeleton("#masterGrid tbody", colCount, 5);
             }
 
             masterTable = $("#masterGrid").DataTable({
@@ -430,24 +470,39 @@
                     url: baseUrl + "/List",
                     dataSrc: "data",
                     error: function (xhr) {
+                        if (window.IMSLoader) IMSLoader.clearTableSkeleton("#masterGrid tbody");
                         IMSAlert.handleAjaxError(xhr);
                     }
                 },
                 columns: columns,
+                order: [],
                 pageLength: 10,
-                lengthMenu: [10, 25, 50],
+                layout: {
+                    topStart: null,
+                    topEnd: null,
+                    bottomStart: null,
+                    bottomEnd: null
+                },
                 language: {
-                    search: "",
-                    searchPlaceholder: "Search...",
-                    emptyTable: "No @Model.DisplayName records found.",
-                    zeroRecords: "No matching records found.",
-                    paginate: { previous: "‹", next: "›" }
+                    emptyTable: "No " + shortTitle.toLowerCase() + " records found.",
+                    zeroRecords: "No matching records found."
+                },
+                drawCallback: function () {
+                    renderPagination(this.api());
                 }
             });
 
+            $("#masterSearchInput").on("input", function () {
+                masterTable.search(this.value).draw();
+            });
+
+            $("#masterPageLength").on("change", function () {
+                masterTable.page.len(parseInt(this.value, 10) || 10).draw();
+            });
+
             $(".status-filter-btn").on("click", function () {
-                $(".status-filter-btn").removeClass("active");
-                $(this).addClass("active");
+                $(".status-filter-btn").removeClass("is-active");
+                $(this).addClass("is-active");
                 statusFilter = $(this).data("status") || "all";
                 masterTable.draw();
             });
@@ -465,6 +520,71 @@
             $("#masterGrid tbody").on("click", ".btn-delete", function () {
                 deleteRecord($(this).data("id"));
             });
+        }
+
+        function renderPagination(api) {
+            var info = api.page.info();
+            var total = info.recordsDisplay;
+            var start = total === 0 ? 0 : info.start + 1;
+            var end = info.end;
+
+            $("#masterPagerInfo").text(
+                total === 0 ? "0 of 0" : start + " - " + end + " of " + total
+            );
+
+            var $pager = $("#masterPager").empty();
+            var pages = info.pages;
+            var current = info.page;
+
+            if (total === 0) return;
+
+            var prevBtn = $('<button type="button" class="master-page-btn is-nav" aria-label="Previous page">&#8249;</button>');
+            if (current <= 0) prevBtn.prop("disabled", true);
+            prevBtn.on("click", function () {
+                if (current > 0) api.page(current - 1).draw("page");
+            });
+            $pager.append(prevBtn);
+
+            var pageList = buildPageSequence(current, pages);
+            pageList.forEach(function (item) {
+                if (item === "...") {
+                    $pager.append('<span class="master-page-ellipsis">&hellip;</span>');
+                } else {
+                    var btn = $('<button type="button" class="master-page-btn"></button>')
+                        .text(item + 1)
+                        .attr("aria-label", "Page " + (item + 1));
+                    if (item === current) {
+                        btn.addClass("is-active").attr("aria-current", "page");
+                    }
+                    btn.on("click", function () {
+                        if (item !== current) api.page(item).draw("page");
+                    });
+                    $pager.append(btn);
+                }
+            });
+
+            var nextBtn = $('<button type="button" class="master-page-btn is-nav" aria-label="Next page">&#8250;</button>');
+            if (current >= pages - 1) nextBtn.prop("disabled", true);
+            nextBtn.on("click", function () {
+                if (current < pages - 1) api.page(current + 1).draw("page");
+            });
+            $pager.append(nextBtn);
+        }
+
+        function buildPageSequence(current, totalPages) {
+            if (totalPages <= 7) {
+                var all = [];
+                for (var i = 0; i < totalPages; i++) all.push(i);
+                return all;
+            }
+            var seq = [0];
+            var left = Math.max(1, current - 1);
+            var right = Math.min(totalPages - 2, current + 1);
+            if (left > 1) seq.push("...");
+            for (var j = left; j <= right; j++) seq.push(j);
+            if (right < totalPages - 2) seq.push("...");
+            seq.push(totalPages - 1);
+            return seq;
         }
 
         function escapeHtml(value) {
@@ -508,7 +628,6 @@
                         includeDefault: true
                     });
                 } else if ($field.length > 0) {
-                    // For static dropdowns rendered in HTML
                     var modalParent = $field.closest('.modal');
                     var defaultOpts = {
                         theme: "bootstrap-5",
@@ -579,7 +698,7 @@
                     var rawVal = getPropValue(res.data, col);
 
                     if ($el.attr("type") === "checkbox") {
-                        $el.prop("checked", !!rawVal);
+                        $el.prop("checked", isTruthy(rawVal));
                     } else if (fieldConfig && fieldConfig.type === "Date") {
                         if (rawVal) {
                             var parsed = IMSDatePicker.parseDate(rawVal);
@@ -615,7 +734,7 @@
                         $el.val(rawVal !== undefined && rawVal !== null ? rawVal : "");
                     }
                 });
-                $("#masterFormTitle").text("Edit @Model.DisplayName");
+                $("#masterFormTitle").text("Edit " + shortTitle);
                 $("#masterFormModal").modal("show");
             });
         }
@@ -625,14 +744,13 @@
             var isEdit = id !== "";
             var values = {};
 
-            // Client-side date validation
             var dateValid = true;
             formColumns.filter(f => f.type === "Date").forEach(function (f) {
                 var val = IMSDatePicker.getValue('#field_' + f.column);
                 IMSDatePicker.clearError('#field_' + f.column);
 
                 if (f.isRequired && !val) {
-                    IMSDatePicker.showError('#field_' + f.column, f.column.replace(/_/g, ' ').replace(/\b\w/g, function(l) { return l.toUpperCase(); }) + ' is required.');
+                    IMSDatePicker.showError('#field_' + f.column, f.displayName + ' is required.');
                     dateValid = false;
                 } else if (val) {
                     var parsed = IMSDatePicker.parseDate(val);
@@ -654,7 +772,6 @@
                 }
             });
 
-            // Date range validation
             formColumns.filter(f => f.type === "Date" && f.dateRangeStartField && f.dateRangeEndField).forEach(function (f) {
                 var startVal = IMSDatePicker.getValue('#field_' + f.dateRangeStartField);
                 var endVal = IMSDatePicker.getValue('#field_' + f.dateRangeEndField);
@@ -674,7 +791,6 @@
                 return;
             }
 
-            // Collect values
             $(".master-field").each(function () {
                 var $el = $(this);
                 var col = $el.data("column");
@@ -696,9 +812,9 @@
                 }
             });
 
-            var $saveBtn = $("#masterFormModal .btn-primary").first();
-            var origBtnHtml = $saveBtn.html();
-            $saveBtn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-1"></span> Saving...');
+            var $saveBtn = $("#btnSaveMaster");
+            var origBtnText = $saveBtn.text();
+            $saveBtn.prop("disabled", true).text("Saving...");
 
             $.ajax({
                 url: isEdit ? baseUrl + "/" + id : baseUrl,
@@ -709,7 +825,7 @@
                 },
                 data: JSON.stringify({ Values: values }),
                 success: function (res) {
-                    if (IMSAlert.handleResponse(res, isEdit ? IMSAlert.messages.updated("@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DisplayName).Trim('"'))") : IMSAlert.messages.created("@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DisplayName).Trim('"'))"), "#masterForm")) {
+                    if (IMSAlert.handleResponse(res, isEdit ? IMSAlert.messages.updated(displayName) : IMSAlert.messages.created(displayName), "#masterForm")) {
                         $("#masterFormModal").modal("hide");
                         masterTable.ajax.reload(null, false);
                     }
@@ -718,7 +834,7 @@
                     IMSAlert.handleAjaxError(xhr, "#masterForm");
                 },
                 complete: function () {
-                    $saveBtn.prop("disabled", false).html(origBtnHtml);
+                    $saveBtn.prop("disabled", false).text(origBtnText);
                 }
             });
         }
@@ -771,7 +887,7 @@
                             "RequestVerificationToken": getAntiForgeryToken()
                         },
                         success: function (res) {
-                            if (IMSAlert.handleResponse(res, IMSAlert.messages.deleted("@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DisplayName).Trim('"'))"))) {
+                            if (IMSAlert.handleResponse(res, IMSAlert.messages.deleted(displayName))) {
                                 masterTable.ajax.reload(null, false);
                             }
                         },

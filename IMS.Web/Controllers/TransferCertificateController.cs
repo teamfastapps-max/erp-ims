@@ -55,7 +55,7 @@ namespace IMS.Web.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permission(Permissions.ViewTransferCertificate)]
+        [Permission(Permissions.ManageTransferCertificate)]
         public async Task<IActionResult> Review(Guid tcId, bool libraryClearance, bool feeClearance, bool labClearance, string status, string? remarks)
         {
             var tenantId = CurrentTenantId;
@@ -67,7 +67,7 @@ namespace IMS.Web.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permission(Permissions.ViewTransferCertificate)]
+        [Permission(Permissions.ManageTransferCertificate)]
         public async Task<IActionResult> Delete(Guid tcId)
         {
             var tenantId = CurrentTenantId;
