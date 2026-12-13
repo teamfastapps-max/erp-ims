@@ -38,7 +38,7 @@ namespace IMS.Web.Controllers
         //[Authorize(Roles = AppRoles.TenantAdmin)]
         [Authorize]
         [Permission(Permissions.ViewDashboard)]
-        public async Task<IActionResult> Dashboard([FromServices] IExamService examService)
+        public async Task<IActionResult> Dashboard([FromServices] IExamService examService, [FromServices] IAdmissionWindowService? windowService = null)
         {
             var tenantRaw = User.FindFirst("tenant_id")?.Value;
             var tenantId = Guid.TryParse(tenantRaw, out var tid) && tid != Guid.Empty ? tid : HardcodedMasterData.CurrentTenantId;
@@ -47,6 +47,8 @@ namespace IMS.Web.Controllers
             bool isAdmin = User.IsInRole(AppRoles.TenantAdmin) || User.IsInRole("SYSTEM_ADMIN");
 
             ViewBag.ExamDashboard = await examService.GetDashboardSummaryAsync(tenantId, isAdmin ? null : userId);
+            if (windowService != null)
+                ViewBag.AdmissionWindowDashboard = await windowService.GetDashboardSummaryAsync(tenantId, notifyClosingSoon: isAdmin);
             return View();
         }
 
@@ -84,10 +86,41 @@ namespace IMS.Web.Controllers
 
         [AllowAnonymous]
         [HttpGet]
-        public IActionResult Admission()
+        public async Task<IActionResult> Admission(
+            [FromServices] IAdmissionWindowService? windowService = null,
+            Guid? academicYearId = null,
+            string? admissionType = null)
         {
-            var vm = new IMS.Models.ViewModels.AdmissionApplicationFormViewModel();
+            var tenantId = HardcodedMasterData.CurrentTenantId;
+            var vm = new IMS.Models.ViewModels.AdmissionApplicationFormViewModel
+            {
+                AA_AdmissionType = string.IsNullOrWhiteSpace(admissionType) ? "New Admission" : admissionType,
+                AA_AcademicYearId = academicYearId
+            };
+            if (windowService != null)
+            {
+                var targetSession = academicYearId ?? await windowService.ResolveDefaultAcademicYearIdAsync(tenantId);
+                vm.AA_AcademicYearId = targetSession;
+                var newCheck = await windowService.CheckAsync(tenantId, targetSession, "NEW", null);
+                var reCheck = await windowService.CheckAsync(tenantId, targetSession, "READMISSION", null);
+                ViewBag.NewWindowStatus = newCheck;
+                ViewBag.ReadmissionWindowStatus = reCheck;
+                vm.WindowStatus = vm.AA_AdmissionType.Contains("Re", StringComparison.OrdinalIgnoreCase) ? reCheck : newCheck;
+            }
             return View(vm);
+        }
+
+        [AllowAnonymous]
+        [HttpGet]
+        public async Task<IActionResult> GetPublicWindowStatus(
+            Guid? academicYearId, string? admissionType,
+            [FromServices] IAdmissionWindowService? windowService = null)
+        {
+            if (windowService == null)
+                return this.JsonAlertSuccess("Open", null, new { allowed = true });
+
+            var check = await windowService.CheckAsync(HardcodedMasterData.CurrentTenantId, academicYearId, admissionType ?? "NEW", null);
+            return this.JsonAlertSuccess("Window status loaded.", check.Window?.AW_Id, check);
         }
 
         [AllowAnonymous]
@@ -98,7 +131,8 @@ namespace IMS.Web.Controllers
             [FromServices] IAdmissionApplicationService admissionService,
             [FromServices] INotificationService notificationService,
             [FromServices] IMasterService masterService,
-            [FromServices] ILogger<HomeController> logger)
+            [FromServices] ILogger<HomeController> logger,
+            [FromServices] IAdmissionWindowService? windowService = null)
         {
             var isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest" || 
                          Request.ContentType?.Contains("application/json") == true ||
@@ -110,24 +144,6 @@ namespace IMS.Web.Controllers
                 {
                     model.AA_BranchId = HardcodedMasterData.Branches[0].Id;
                     ModelState.Remove("AA_BranchId");
-                }
-
-                if (!model.AA_AcademicYearId.HasValue || model.AA_AcademicYearId == Guid.Empty)
-                {
-                    model.AA_AcademicYearId = new Guid("33333333-3333-3333-3333-333333333303");
-                    ModelState.Remove("AA_AcademicYearId");
-                }
-
-                if (!ModelState.IsValid && !model.SaveAsDraft)
-                {
-                    var errors = ModelState
-                        .Where(x => x.Value?.Errors.Count > 0)
-                        .ToDictionary(
-                            k => k.Key,
-                            v => v.Value!.Errors.Select(e => e.ErrorMessage).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)) ?? "Invalid value."
-                        );
-                    if (isAjax) return this.JsonAlertValidation(errors);
-                    return View("Admission", model);
                 }
 
                 var tenantId = HardcodedMasterData.CurrentTenantId;
@@ -147,9 +163,35 @@ namespace IMS.Web.Controllers
                     catch { }
                 }
 
+                if ((!model.AA_AcademicYearId.HasValue || model.AA_AcademicYearId == Guid.Empty) && windowService != null)
+                {
+                    var defaultYearId = await windowService.ResolveDefaultAcademicYearIdAsync(tenantId);
+                    if (defaultYearId.HasValue)
+                    {
+                        model.AA_AcademicYearId = defaultYearId.Value;
+                        ModelState.Remove("AA_AcademicYearId");
+                    }
+                }
+
+                // Public/anonymous portal never permits override flags
+                model.WindowOverrideRequested = false;
+                model.WindowOverrideReason = null;
+
+                if (!ModelState.IsValid && !model.SaveAsDraft)
+                {
+                    var errors = ModelState
+                        .Where(x => x.Value?.Errors.Count > 0)
+                        .ToDictionary(
+                            k => k.Key,
+                            v => v.Value!.Errors.Select(e => e.ErrorMessage).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)) ?? "Invalid value."
+                        );
+                    if (isAjax) return this.JsonAlertValidation(errors);
+                    return View("Admission", model);
+                }
+
                 var result = model.SaveAsDraft
-                    ? await admissionService.SaveDraftAsync(model, tenantId)
-                    : await admissionService.CreateAsync(model, tenantId);
+                    ? await admissionService.SaveDraftAsync(model, tenantId, Guid.Empty, new IMS.Models.Academic.AdmissionWindowUserContext())
+                    : await admissionService.CreateAsync(model, tenantId, Guid.Empty, new IMS.Models.Academic.AdmissionWindowUserContext());
 
                 if (result.Success)
                 {
@@ -193,7 +235,18 @@ namespace IMS.Web.Controllers
                     return RedirectToAction(nameof(Admission));
                 }
 
-                if (isAjax) return this.JsonAlertWarning(result.Message ?? "Failed to save application.", 422);
+                if (isAjax)
+                {
+                    int status = 422;
+                    if (result.Data != null)
+                    {
+                        var prop = result.Data.GetType().GetProperty("httpStatusCode");
+                        if (prop?.GetValue(result.Data) is int code && code >= 400) status = code;
+                    }
+                    return status == 403
+                        ? this.JsonAlertError(result.Message ?? "Admission window is closed.", 403)
+                        : this.JsonAlertWarning(result.Message ?? "Failed to save application.", status);
+                }
                 ModelState.AddModelError(string.Empty, result.Message ?? "Failed to submit application. Please try again.");
                 return View("Admission", model);
             }
@@ -211,16 +264,31 @@ namespace IMS.Web.Controllers
         public async Task<IActionResult> SavePublicDraft(
             IMS.Models.ViewModels.AdmissionApplicationFormViewModel model,
             [FromServices] IAdmissionApplicationService admissionService,
-            [FromServices] ILogger<HomeController> logger)
+            [FromServices] ILogger<HomeController> logger,
+            [FromServices] IAdmissionWindowService? windowService = null)
         {
             try
             {
                 model.SaveAsDraft = true;
+                model.WindowOverrideRequested = false;
+                model.WindowOverrideReason = null;
                 var tenantId = HardcodedMasterData.CurrentTenantId;
-                var result = await admissionService.SaveDraftAsync(model, tenantId);
-                return result.Success
-                    ? this.JsonAlertSuccess(result.Message ?? "Draft saved.", result.Id, result.Data)
-                    : this.JsonAlertWarning(result.Message ?? "Unable to save draft.", 422);
+                if ((!model.AA_AcademicYearId.HasValue || model.AA_AcademicYearId == Guid.Empty) && windowService != null)
+                    model.AA_AcademicYearId = await windowService.ResolveDefaultAcademicYearIdAsync(tenantId);
+
+                var result = await admissionService.SaveDraftAsync(model, tenantId, Guid.Empty, new IMS.Models.Academic.AdmissionWindowUserContext());
+                if (result.Success)
+                    return this.JsonAlertSuccess(result.Message ?? "Draft saved.", result.Id, result.Data);
+
+                int status = 422;
+                if (result.Data != null)
+                {
+                    var prop = result.Data.GetType().GetProperty("httpStatusCode");
+                    if (prop?.GetValue(result.Data) is int code && code >= 400) status = code;
+                }
+                return status == 403
+                    ? this.JsonAlertError(result.Message ?? "Admission window is closed.", 403)
+                    : this.JsonAlertWarning(result.Message ?? "Unable to save draft.", status);
             }
             catch (Exception ex)
             {

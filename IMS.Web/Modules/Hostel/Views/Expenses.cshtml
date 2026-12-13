@@ -1,0 +1,65 @@
+@model HostelPageViewModel
+@{
+    ViewData["Title"] = "Hostel Student Expenses";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-utensils text-primary me-2"></i>Student Hostel Expenses</h4>
+            <p class="text-muted small mb-0">Log student Mess, Laundry, Electricity, Damage &amp; Fine charges rolled automatically into monthly invoices.</p>
+        </div>
+        <button type="button" id="btnAddExp" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i>Add Student Expense</button>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-2 row g-2 align-items-end small">
+            <div class="col-md-3"><select id="fltBilled" class="form-select form-select-sm"><option value="">All Expenses</option><option value="false">Unbilled (Pending Rollup)</option><option value="true">Billed on Invoice</option></select></div>
+            <div class="col-md-4"><input id="fltExpQ" class="form-control form-control-sm" placeholder="Resident name, category, desc..." /></div>
+            <div class="col-md-2"><button id="btnGoExp" class="btn btn-primary btn-sm w-100">Filter</button></div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light"><tr><th>Date</th><th>Resident</th><th>Category</th><th>Description</th><th class="text-end">Amount</th><th>Billing Status</th></tr></thead>
+                <tbody id="tblExpBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalAddExp" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Record Student Expense</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body small row g-2">
+        <div class="col-12"><label class="form-label fw-semibold">Resident *</label><select id="expStudent" class="form-select form-select-sm"></select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Category</label><select id="expCat" class="form-select form-select-sm"><option>MESS</option><option>LAUNDRY</option><option>ELECTRICITY</option><option>DAMAGE</option><option>FINE</option><option>OTHER</option></select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Amount *</label><input type="number" step="0.01" id="expAmt" class="form-control form-control-sm" /></div>
+        <div class="col-12"><label class="form-label fw-semibold">Date</label><input type="date" id="expDate" class="form-control form-control-sm" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" /></div>
+        <div class="col-12"><label class="form-label fw-semibold">Description *</label><textarea id="expDesc" class="form-control form-control-sm" rows="2"></textarea></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnSaveExp" class="btn btn-sm btn-primary">Save Expense</button></div>
+</div></div></div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const modal = new bootstrap.Modal(document.getElementById('modalAddExp'));
+            $.get('/api/hostel/students?status=ACTIVE&pageSize=200').done(r => {
+                const $s = $('#expStudent').empty();
+                (r.data.items || []).forEach(st => $s.append(`<option value="${st.id}">${st.studentCode} — ${st.fullName}</option>`));
+            });
+
+            function load() {
+                const q = $.param({ billed: $('#fltBilled').val(), search: $('#fltExpQ').val(), pageSize: 50 });
+                $.get('/api/hostel/expenses?' + q).done(res => {
+                    const $tb = $('#tblExpBody').empty();
+                    (res.data.items || []).forEach(e => $tb.append(`<tr><td>${e.expenseDate.substring(0, 10)}</td><td>${e.studentName} (${e.studentCode})</td><td><span class="badge bg-info text-dark">${e.category}</span></td><td>${e.description}</td><td class="text-end fw-bold">₹${Number(e.amount).toFixed(2)}</td><td>${e.billed ? '<span class="badge bg-success">' + (e.invoiceNo || 'Billed') + '</span>' : '<span class="badge bg-warning text-dark">Unbilled</span>'}</td></tr>`));
+                });
+            }
+
+            $('#btnGoExp').on('click', load);
+            $('#btnAddExp').on('click', () => modal.show());
+            $('#btnSaveExp').on('click', () => $.ajax({ url: '/api/hostel/expenses', type: 'POST', contentType: 'application/json', data: JSON.stringify({ StudentId: $('#expStudent').val(), Category: $('#expCat').val(), Amount: parseFloat($('#expAmt').val() || 0), ExpenseDate: $('#expDate').val(), Description: $('#expDesc').val() }) }).done(r => { IMSAlert.success(r.message); modal.hide(); load(); }));
+            load();
+        })();
+    </script>
+}

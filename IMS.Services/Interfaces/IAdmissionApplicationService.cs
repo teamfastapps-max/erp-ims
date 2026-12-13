@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using IMS.DAL.Interfaces;
+using IMS.Models.Academic;
 using IMS.Models.ViewModels;
 using Microsoft.AspNetCore.Http;
 
@@ -15,12 +16,12 @@ namespace IMS.Services.Interfaces
         Task<AdmissionApplicationDetailsViewModel?> GetDetailsAsync(Guid id, Guid tenantId);
         Task<AdmissionApplicationDetailsViewModel?> GetDetailsByNumberAsync(string applicationNumber, string? phone = null);
         Task<AdmissionApplicationFormViewModel?> GetForEditAsync(Guid id, Guid tenantId);
-        Task<ServiceResult> CreateAsync(AdmissionApplicationFormViewModel model, Guid tenantId, Guid currentUserId = default);
-        Task<ServiceResult> SaveDraftAsync(AdmissionApplicationFormViewModel model, Guid tenantId, Guid currentUserId = default);
-        Task<ServiceResult> UpdateAsync(AdmissionApplicationFormViewModel model, Guid tenantId, Guid currentUserId = default);
+        Task<ServiceResult> CreateAsync(AdmissionApplicationFormViewModel model, Guid tenantId, Guid currentUserId = default, AdmissionWindowUserContext? windowUser = null);
+        Task<ServiceResult> SaveDraftAsync(AdmissionApplicationFormViewModel model, Guid tenantId, Guid currentUserId = default, AdmissionWindowUserContext? windowUser = null);
+        Task<ServiceResult> UpdateAsync(AdmissionApplicationFormViewModel model, Guid tenantId, Guid currentUserId = default, AdmissionWindowUserContext? windowUser = null);
         Task<ServiceResult> DeleteAsync(Guid id, Guid tenantId);
-        Task<ServiceResult> ReviewAsync(AdmissionReviewViewModel model, Guid tenantId, Guid reviewedBy);
-        Task<ServiceResult> EnrollStudentAsync(AdmissionEnrollViewModel model, Guid tenantId, Guid currentUserId);
+        Task<ServiceResult> ReviewAsync(AdmissionReviewViewModel model, Guid tenantId, Guid reviewedBy, AdmissionWindowUserContext? windowUser = null);
+        Task<ServiceResult> EnrollStudentAsync(AdmissionEnrollViewModel model, Guid tenantId, Guid currentUserId, AdmissionWindowUserContext? windowUser = null);
         Task<ServiceResult> WithdrawAdmissionAsync(Guid id, string reason, bool issueRefund, Guid? refundMethodId, Guid tenantId, Guid currentUserId);
 
         Task<ServiceResult> UploadAttachmentAsync(Guid id, string docType, IFormFile file, Guid tenantId);
@@ -41,7 +42,7 @@ namespace IMS.Services.Interfaces
         Task<List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>> GetActiveDiscountOptionsAsync(Guid tenantId);
         Task<List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>> GetActivePaymentMethodOptionsAsync(Guid tenantId);
 
-        Task<ServiceResult> CreateGatewayCheckoutAsync(PaymentGatewayCheckoutRequest request, Guid tenantId);
+        Task<ServiceResult> CreateGatewayCheckoutAsync(PaymentGatewayCheckoutRequest request, Guid tenantId, AdmissionWindowUserContext? windowUser = null);
         Task<ServiceResult> ProcessGatewayCallbackAsync(PaymentGatewayCallbackModel callback, Guid tenantId, Guid currentUserId, bool bypassSignatureCheck = false);
         string ComputeGatewaySignature(string orderNumber, decimal amount, string status, Guid tenantId);
 

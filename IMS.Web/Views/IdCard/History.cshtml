@@ -1,0 +1,117 @@
+@model List<IMS.Models.IdCard.IdCardPrintLog>
+@{
+    ViewData["Title"] = "ID Card Print History";
+    var filter = ViewBag.Filter as IMS.Models.IdCard.IdCardHistoryFilter ?? new();
+    var sessions = ViewBag.Sessions as List<(Guid Id, string Name, DateTime EndDate, bool IsCurrent)> ?? new();
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>ID Card Print History</h4>
+            <p class="text-muted small mb-0">Audit log of all generated batches, re-download archived PDFs/ZIPs, and manage issued cards.</p>
+        </div>
+        <a asp-action="Index" class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-plus me-1"></i>New Bulk Print
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold mb-1">Card Type</label>
+                    <select name="CardType" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        <option value="STUDENT" selected="@(filter.CardType == "STUDENT")">STUDENT</option>
+                        <option value="STAFF" selected="@(filter.CardType == "STAFF")">STAFF</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Session</label>
+                    <select name="AcademicYearId" class="form-select form-select-sm">
+                        <option value="">All Sessions</option>
+                        @foreach (var s in sessions)
+                        {
+                            <option value="@s.Id" selected="@(filter.AcademicYearId == s.Id)">@s.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold mb-1">Status</label>
+                    <select name="Status" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        <option value="Completed" selected="@(filter.Status == "Completed")">Completed</option>
+                        <option value="Printed" selected="@(filter.Status == "Printed")">Printed</option>
+                        <option value="Processing" selected="@(filter.Status == "Processing")">Processing</option>
+                        <option value="Failed" selected="@(filter.Status == "Failed")">Failed</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Search</label>
+                    <input type="text" name="Search" value="@filter.Search" class="form-control form-control-sm" placeholder="Batch code, template, user..." />
+                </div>
+                <div class="col-md-2 d-grid">
+                    <button type="submit" class="btn btn-outline-primary btn-sm">Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Batch Code</th>
+                        <th>Type</th>
+                        <th>Template</th>
+                        <th>Session</th>
+                        <th>Count</th>
+                        <th>Printed By</th>
+                        <th>Date (UTC)</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr><td colspan="9" class="text-center py-4 text-muted">No print batches found.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var log in Model)
+                        {
+                            <tr>
+                                <td class="fw-bold">@log.ICPL_BatchCode</td>
+                                <td><span class="badge @(log.ICPL_CardType == "STAFF" ? "bg-success-subtle text-success" : "bg-primary-subtle text-primary")">@log.ICPL_CardType</span></td>
+                                <td>@(log.TemplateName ?? "-")</td>
+                                <td>@(log.AcademicYearName ?? "-")</td>
+                                <td>
+                                    <strong>@log.ICPL_ProcessedCount</strong> / @log.ICPL_RequestedCount
+                                    @if (log.ICPL_SkippedCount > 0)
+                                    {
+                                        <span class="text-warning">(@log.ICPL_SkippedCount skipped)</span>
+                                    }
+                                </td>
+                                <td>@(log.ICPL_PrintedByName ?? "-")</td>
+                                <td>@log.ICPL_PrintedAt.ToString("dd MMM yyyy HH:mm")</td>
+                                <td>
+                                    <span class="badge @(log.ICPL_Status == "Printed" ? "bg-dark" : log.ICPL_Status == "Completed" ? "bg-success" : log.ICPL_Status == "Failed" ? "bg-danger" : "bg-info")">
+                                        @log.ICPL_Status
+                                    </span>
+                                </td>
+                                <td>
+                                    <a asp-action="BatchDetails" asp-route-batchId="@log.ICPL_Id" class="btn btn-outline-primary btn-sm">
+                                        <i class="fa-solid fa-list me-1"></i>Cards &amp; Download
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

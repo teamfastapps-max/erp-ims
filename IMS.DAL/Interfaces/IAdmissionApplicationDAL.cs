@@ -75,6 +75,7 @@ namespace IMS.DAL.Interfaces
         public Guid? PaymentId { get; set; }
         public string? ReceiptNumber { get; set; }
         public decimal AdvanceCredited { get; set; }
+        public string? GeneratedPortalPassword { get; set; }
     }
 
     public class PaymentGatewayOrderRecord

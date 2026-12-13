@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using IMS.Models.Academic;
 using IMS.Models.ViewModels;
 
 namespace IMS.Services.Interfaces
@@ -12,7 +13,7 @@ namespace IMS.Services.Interfaces
             Guid? branchId = null, Guid? classId = null, Guid? sectionId = null);
         Task<EnrollmentDetailsViewModel?> GetDetailsAsync(Guid id, Guid tenantId);
         Task<EnrollmentFormViewModel?> GetForEditAsync(Guid id, Guid tenantId);
-        Task<ServiceResult> CreateAsync(EnrollmentFormViewModel model, Guid tenantId);
+        Task<ServiceResult> CreateAsync(EnrollmentFormViewModel model, Guid tenantId, AdmissionWindowUserContext? windowUser = null);
         Task<ServiceResult> UpdateAsync(EnrollmentFormViewModel model, Guid tenantId);
         Task<ServiceResult> DeleteAsync(Guid id, Guid tenantId);
         Task<ServiceResult> WithdrawAsync(Guid id, string reason, Guid tenantId, Guid performedBy);

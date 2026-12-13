@@ -3,6 +3,10 @@
 @if (Model.AA_Id.HasValue) { @Html.HiddenFor(m => m.AA_Id) }
 @Html.HiddenFor(m => m.AA_ExistingStudentId)
 
+<div id="windowBannerContainer">
+    @await Html.PartialAsync("_AdmissionWindowBanner", Model.WindowStatus)
+</div>
+
 @if (Model.AA_AdmissionType == "Readmission")
 {
     <div class="ims-form-card d-flex align-items-center justify-content-between flex-wrap gap-3" style="border-left: 3px solid var(--ims-brand) !important;">
@@ -144,8 +148,8 @@
                     <span asp-validation-for="AA_LastName" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label">Date of Birth</label>
-                    @Html.TextBoxFor(m => m.AA_DateOfBirth, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", @id = "AA_DateOfBirth" })
+                    <label class="form-label" for="AA_DateOfBirth">Date of Birth</label>
+                    @Html.TextBoxFor(m => m.AA_DateOfBirth, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", @id = "AA_DateOfBirth", autocomplete = "off" })
                     <span asp-validation-for="AA_DateOfBirth" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-md-4">
@@ -345,21 +349,25 @@
             <label class="form-label">Previous School</label>
             @Html.TextBoxFor(m => m.AA_PreviousSchool, new { @class = "form-control" })
         </div>
-        <div class="col-md-2">
+        <div class="col-md-4">
             <label class="form-label">Board / University</label>
             @Html.TextBoxFor(m => m.AA_PreviousBoard, new { @class = "form-control" })
         </div>
-        <div class="col-md-2">
+        <div class="col-md-4">
             <label class="form-label">Last Class Passed</label>
             @Html.TextBoxFor(m => m.AA_PreviousGrade, new { @class = "form-control" })
         </div>
-        <div class="col-md-2">
+        <div class="col-md-4">
             <label class="form-label">Marks / CGPA</label>
             @Html.TextBoxFor(m => m.AA_PreviousMarks, new { @class = "form-control" })
         </div>
-        <div class="col-md-2">
+        <div class="col-md-4">
             <label class="form-label">TC / Migration No.</label>
             @Html.TextBoxFor(m => m.AA_TransferCertificateNumber, new { @class = "form-control" })
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="AA_TransferCertificateDate">TC Issue Date</label>
+            @Html.TextBoxFor(m => m.AA_TransferCertificateDate, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", @id = "AA_TransferCertificateDate", autocomplete = "off" })
         </div>
     </div>
 

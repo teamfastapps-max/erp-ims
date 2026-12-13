@@ -1,0 +1,454 @@
+@model AdmissionDetailPageViewModel
+@{
+    var app = Model.Application;
+    var u = Model.User;
+    ViewData["Title"] = $"Admission {app.ApplicationNo} — {app.FullName}";
+    int docsUploaded = app.Documents.Count(d => d.Status != DocumentReviewStatus.NOT_UPLOADED);
+    int docsVerified = app.Documents.Count(d => d.Status == DocumentReviewStatus.VERIFIED);
+    bool isReviewedOrBeyond = app.Status is ApplicationStatus.APPROVED or ApplicationStatus.ENROLLED or ApplicationStatus.WAITLISTED or ApplicationStatus.REJECTED;
+    bool hasInvoice = app.FeeInvoiceId.HasValue;
+    bool isPaidOrFree = app.PaidAmount > 0m || (hasInvoice && app.NetPayableAmount == 0m);
+    bool isConverted = app.Status == ApplicationStatus.ENROLLED && app.EnrolledStudentId.HasValue;
+
+    string badge = app.Status switch
+    {
+        ApplicationStatus.ENROLLED => "bg-success",
+        ApplicationStatus.APPROVED => "bg-info text-dark",
+        ApplicationStatus.DOCUMENTS_PENDING => "bg-warning text-dark",
+        ApplicationStatus.WAITLISTED => "bg-secondary",
+        ApplicationStatus.REJECTED => "bg-danger",
+        ApplicationStatus.UNDER_REVIEW => "bg-primary",
+        _ => "bg-dark"
+    };
+}
+
+<div class="container-fluid py-3">
+    @Html.AntiForgeryToken()
+
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <a href="/Admissions" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Admissions</a>
+            <h4 class="mb-0 fw-bold">@app.ApplicationNo &mdash; @app.FullName</h4>
+            <span class="badge @badge fs-6">@app.Status</span>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/Admissions/DownloadAdmissionLetter/@app.Id" target="_blank" class="btn btn-outline-dark btn-sm"><i class="bi bi-file-earmark-pdf me-1"></i>Receipt / Letter PDF</a>
+            <a href="/Admissions/Apply?applicationId=@app.Id" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit Step 1 Form</a>
+        </div>
+    </div>
+
+    <!-- SIMPLE 6-STEP PROGRESS BAR -->
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2 px-3">
+            <div class="row g-2 text-center small">
+                <div class="col-6 col-md-2">
+                    <button type="button" class="btn btn-sm w-100 btn-success step-jump" data-tab="#tabStep1">
+                        <strong>1. Application</strong><div class="opacity-75">@app.Status</div>
+                    </button>
+                </div>
+                <div class="col-6 col-md-2">
+                    <button type="button" class="btn btn-sm w-100 @(docsVerified > 0 ? "btn-success" : "btn-outline-primary") step-jump" data-tab="#tabStep2">
+                        <strong>2. Documents</strong><div class="opacity-75">@docsUploaded Uploaded · @docsVerified Verified</div>
+                    </button>
+                </div>
+                <div class="col-6 col-md-2">
+                    <button type="button" class="btn btn-sm w-100 @(app.Status == ApplicationStatus.APPROVED || isConverted ? "btn-success" : (app.Status == ApplicationStatus.UNDER_REVIEW ? "btn-primary" : "btn-outline-primary")) step-jump" data-tab="#tabStep3">
+                        <strong>3. Review</strong><div class="opacity-75">@(app.IsWaitingList ? "Waiting List" : app.Status.ToString())</div>
+                    </button>
+                </div>
+                <div class="col-6 col-md-2">
+                    <button type="button" class="btn btn-sm w-100 @(isPaidOrFree ? "btn-success" : (app.Status == ApplicationStatus.APPROVED ? "btn-info text-dark" : "btn-outline-secondary")) step-jump" data-tab="#tabStep4">
+                        <strong>4. Admission Fee</strong><div class="opacity-75">@(hasInvoice ? $"Paid INR {app.PaidAmount:N0}" : "Generate Invoice")</div>
+                    </button>
+                </div>
+                <div class="col-6 col-md-2">
+                    <button type="button" class="btn btn-sm w-100 @(isConverted ? "btn-success" : (app.Status == ApplicationStatus.APPROVED ? "btn-warning text-dark" : "btn-outline-secondary")) step-jump" data-tab="#tabStep5">
+                        <strong>5. Convert Student</strong><div class="opacity-75">@(isConverted ? app.EnrolledStudentAdmissionNo : "Pending")</div>
+                    </button>
+                </div>
+                <div class="col-6 col-md-2">
+                    @if (isConverted)
+                    {
+                        <a href="/Students/Details/@app.EnrolledStudentId" class="btn btn-sm w-100 btn-dark">
+                            <strong>6. Student Profile</strong><div>Open Record &rarr;</div>
+                        </a>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-sm w-100 btn-outline-secondary" disabled>
+                            <strong>6. Student Mgmt</strong><div>Unlocks on Step 5</div>
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <!-- LEFT SUMMARY + QUICK NEXT ACTION -->
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <h6 class="fw-bold text-primary mb-2">Applicant Summary</h6>
+                    <div class="small mb-3">
+                        <div class="d-flex justify-content-between py-1 border-bottom"><span class="text-muted">Academic Year:</span><strong>@(app.SessionName ?? "-")</strong></div>
+                        <div class="d-flex justify-content-between py-1 border-bottom"><span class="text-muted">Class Applied:</span><strong>@(app.ClassName ?? "-")</strong></div>
+                        <div class="d-flex justify-content-between py-1 border-bottom"><span class="text-muted">Section / Batch:</span><strong>@(app.SectionName ?? "Unassigned")</strong></div>
+                        <div class="d-flex justify-content-between py-1 border-bottom"><span class="text-muted">Phone:</span><strong>@(app.Phone ?? "-")</strong></div>
+                        <div class="d-flex justify-content-between py-1 border-bottom"><span class="text-muted">Finance Invoice:</span><strong>@(app.FeeInvoiceNumber ?? "Not Generated")</strong></div>
+                        @if (Model.SectionSeats != null)
+                        {
+                            <div class="d-flex justify-content-between py-1 border-bottom">
+                                <span class="text-muted">Seats Available:</span>
+                                <strong class="@(Model.SectionSeats.IsFull ? "text-danger" : "text-success")">@Model.SectionSeats.Occupied / @Model.SectionSeats.Capacity</strong>
+                            </div>
+                        }
+                    </div>
+
+                    <h6 class="small text-uppercase text-muted fw-bold mb-2">Workflow Controls (Step 3 &rarr; Step 5)</h6>
+                    <div class="d-grid gap-2">
+                        @if ((app.Status == ApplicationStatus.SUBMITTED || app.Status == ApplicationStatus.DOCUMENTS_PENDING) && (u.IsAdminOrPrincipal || u.CanReview))
+                        {
+                            <button type="button" class="btn btn-primary fw-semibold" id="btnPrimaryMoveToReview">Start Review (Step 3)</button>
+                        }
+                        @if ((app.Status == ApplicationStatus.UNDER_REVIEW || app.Status == ApplicationStatus.WAITLISTED) && (u.IsAdminOrPrincipal || u.CanApprove))
+                        {
+                            <button type="button" class="btn btn-success fw-semibold" data-bs-toggle="modal" data-bs-target="#approveModal">Approve &amp; Generate Fee Invoice</button>
+                        }
+                        @if (app.Status == ApplicationStatus.APPROVED && (u.IsAdminOrPrincipal || u.CanEnroll))
+                        {
+                            <button type="button" class="btn btn-success fw-semibold" data-bs-toggle="modal" data-bs-target="#enrollModal">Step 5: Convert to Permanent Student</button>
+                        }
+                        @if (app.Status == ApplicationStatus.UNDER_REVIEW && (u.IsAdminOrPrincipal || u.CanReview))
+                        {
+                            <button type="button" class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#requestDocsModal">Request Missing Documents</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnWaitlist">Move to Waiting List</button>
+                        }
+                        @if (Model.AllowedNextStatuses.Contains(ApplicationStatus.REJECTED) && (u.IsAdminOrPrincipal || u.CanApprove))
+                        {
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">Reject Application</button>
+                        }
+                        @if (app.Status == ApplicationStatus.REJECTED && u.IsAdminOrPrincipal)
+                        {
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#reopenModal">Reopen Application (Admin)</button>
+                        }
+                        @if (isConverted)
+                        {
+                            <a href="/Students/Details/@app.EnrolledStudentId" class="btn btn-dark fw-semibold">Step 6: Open Student Profile (@app.EnrolledStudentAdmissionNo)</a>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT SIMPLE STEP TABS -->
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white pb-0">
+                    <ul class="nav nav-tabs card-header-tabs" id="detailTabs" role="tablist">
+                        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabStep1" type="button">1. Application</button></li>
+                        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabStep2" type="button">2. Documents (@docsUploaded/6)</button></li>
+                        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabStep3" type="button">3. Review &amp; History</button></li>
+                        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabStep4" type="button">4. Admission Fee</button></li>
+                        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabStep5" type="button">5. Student Conversion</button></li>
+                    </ul>
+                </div>
+
+                <div class="card-body tab-content p-4">
+                    <!-- STEP 1: APPLICATION -->
+                    <div class="tab-pane fade show active" id="tabStep1">
+                        <div class="row g-3 small">
+                            <div class="col-md-6">
+                                <h6 class="fw-bold text-primary border-bottom pb-1">Personal Information</h6>
+                                <p class="mb-1"><strong>Full Name:</strong> @app.FullName</p>
+                                <p class="mb-1"><strong>DOB / Gender:</strong> @(app.DateOfBirth?.ToString("dd MMM yyyy") ?? "-") / @(app.Gender ?? "-")</p>
+                                <p class="mb-1"><strong>Phone / Alt:</strong> @app.Phone / @(app.AlternatePhone ?? "-")</p>
+                                <p class="mb-1"><strong>Email / Blood:</strong> @(app.Email ?? "-") / @(app.BloodGroup ?? "-")</p>
+                                <p class="mb-1"><strong>Aadhaar / Category:</strong> @(app.AadhaarNumber ?? "-") / @(app.Category ?? "General")</p>
+                                <p class="mb-0"><strong>Address:</strong> @app.AddressLine1, @app.City, @app.District, @app.State @app.PostalCode</p>
+                            </div>
+                            <div class="col-md-6">
+                                <h6 class="fw-bold text-primary border-bottom pb-1">Guardian &amp; Academic</h6>
+                                <p class="mb-1"><strong>Father:</strong> @(app.FatherName ?? "-") (@(app.FatherPhone ?? "-"))</p>
+                                <p class="mb-1"><strong>Mother:</strong> @(app.MotherName ?? "-") (@(app.MotherPhone ?? "-"))</p>
+                                <p class="mb-1"><strong>Guardian / Emergency:</strong> @(app.GuardianName ?? app.EmergencyContactName ?? "-")</p>
+                                <p class="mb-1"><strong>Previous School:</strong> @(app.PreviousSchool ?? "-") (@(app.PreviousBoard ?? "-"))</p>
+                                <p class="mb-1"><strong>Marks / TC No:</strong> @(app.PreviousMarks?.ToString("N2") ?? "-") / @(app.TransferCertificateNo ?? "-")</p>
+                                <p class="mb-0"><strong>Facilities:</strong> @(app.RequiresTransport ? "Transport " : "") @(app.RequiresHostel ? "Hostel" : "")</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- STEP 2: DOCUMENTS -->
+                    <div class="tab-pane fade" id="tabStep2">
+                        <div class="list-group mb-3">
+                            @foreach (var d in app.Documents)
+                            {
+                                string dBadge = d.Status == DocumentReviewStatus.VERIFIED ? "bg-success" : (d.Status == DocumentReviewStatus.REJECTED ? "bg-danger" : (d.Status == DocumentReviewStatus.PENDING ? "bg-primary" : "bg-secondary"));
+                                <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <div>
+                                        <strong>@d.Label</strong> <span class="badge @dBadge ms-1">@d.Status</span>
+                                        @if (!string.IsNullOrEmpty(d.FileName)) { <small class="text-muted d-block">@d.FileName</small> }
+                                        @if (!string.IsNullOrEmpty(d.Remarks)) { <small class="text-danger d-block">Remark: @d.Remarks</small> }
+                                    </div>
+                                    <div class="d-flex gap-1">
+                                        @if (!string.IsNullOrEmpty(d.DownloadUrl))
+                                        {
+                                            <a href="@d.DownloadUrl" target="_blank" class="btn btn-outline-secondary btn-sm">Download</a>
+                                        }
+                                        @if (d.Status != DocumentReviewStatus.NOT_UPLOADED && (u.IsAdminOrPrincipal || u.CanReview))
+                                        {
+                                            <button type="button" class="btn btn-outline-success btn-sm btn-verify-doc" data-doc="@d.DocTypeCode" data-ok="true">Verify</button>
+                                            <button type="button" class="btn btn-outline-danger btn-sm btn-verify-doc" data-doc="@d.DocTypeCode" data-ok="false">Reject</button>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <form id="staffUploadDocForm" class="row g-2 bg-light p-3 rounded border">
+                            <div class="col-md-4">
+                                <select id="staffDocType" class="form-select form-select-sm">
+                                    <option value="Photo">Student Photograph</option>
+                                    <option value="BirthCertificate">Birth Certificate</option>
+                                    <option value="NationalId">Aadhaar Card</option>
+                                    <option value="Marksheet">Previous Marksheet</option>
+                                    <option value="TransferCertificate">Transfer Certificate</option>
+                                    <option value="CasteCertificate">Caste Certificate</option>
+                                </select>
+                            </div>
+                            <div class="col-md-5"><input type="file" id="staffDocFile" class="form-control form-control-sm" required accept=".pdf,.png,.jpg,.jpeg,.webp" /></div>
+                            <div class="col-md-3 d-grid"><button type="submit" class="btn btn-primary btn-sm">Upload Document</button></div>
+                        </form>
+                    </div>
+
+                    <!-- STEP 3: REVIEW & HISTORY -->
+                    <div class="tab-pane fade" id="tabStep3">
+                        <div class="input-group mb-3">
+                            <input id="noteInput" class="form-control form-control-sm" placeholder="Add review note..." />
+                            <button type="button" class="btn btn-primary btn-sm" id="btnAddNote">Add Note</button>
+                        </div>
+                        <h6 class="fw-bold small text-uppercase text-muted">Audit &amp; Review Timeline</h6>
+                        <ul class="list-group list-group-flush">
+                            @foreach (var h in app.History)
+                            {
+                                <li class="list-group-item px-0 d-flex justify-content-between small">
+                                    <div>
+                                        <span class="badge bg-primary me-1">@h.ToStatus</span>
+                                        <span>@h.Remarks</span>
+                                        <span class="text-muted ms-2">(@(h.ChangedByName ?? "Staff"))</span>
+                                    </div>
+                                    <span class="text-muted">@h.ChangedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+
+                    <!-- STEP 4: ADMISSION FEE (FINANCE INVOICE, DISCOUNT, PAYMENT & RECEIPT) -->
+                    <div class="tab-pane fade" id="tabStep4">
+                        <div class="row g-2 text-center mb-3">
+                            <div class="col-3"><div class="p-2 bg-light rounded border"><small class="text-muted d-block">Invoice No</small><strong>@(app.FeeInvoiceNumber ?? "-")</strong></div></div>
+                            <div class="col-3"><div class="p-2 bg-light rounded border"><small class="text-muted d-block">Gross / Disc</small><strong>@app.GrossAmount.ToString("N0") / -@app.DiscountAmount.ToString("N0")</strong></div></div>
+                            <div class="col-3"><div class="p-2 bg-light rounded border"><small class="text-muted d-block">Net Payable</small><strong class="text-primary">INR @app.NetPayableAmount.ToString("N2")</strong></div></div>
+                            <div class="col-3"><div class="p-2 bg-light rounded border"><small class="text-muted d-block">Paid / Bal</small><strong class="text-success">@app.PaidAmount.ToString("N0")</strong> / <strong class="text-danger">@app.BalanceAmount.ToString("N0")</strong></div></div>
+                        </div>
+
+                        @if (u.IsAdminOrPrincipal || u.CanCollectFee || u.CanApprove)
+                        {
+                            <div class="card bg-light border mb-3">
+                                <div class="card-body">
+                                    <h6 class="fw-bold mb-2">Step 4A — Generate Finance Invoice &amp; Apply Discount</h6>
+                                    <div class="row g-2">
+                                        <div class="col-md-5">
+                                            <select id="payFeeStructureId" class="form-select form-select-sm">
+                                                @foreach (var fs in Model.FeeStructureOptions) { <option value="@fs.Value" selected="@(app.FeeStructureId?.ToString() == fs.Value)">@fs.Text</option> }
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <select id="payDiscountId" class="form-select form-select-sm">
+                                                <option value="">No Discount</option>
+                                                @foreach (var d in Model.DiscountOptions) { <option value="@d.Value" selected="@(app.DiscountId?.ToString() == d.Value)">@d.Text</option> }
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3 d-grid">
+                                            <button type="button" class="btn btn-outline-primary btn-sm" id="btnGenInvoice">Generate Invoice</button>
+                                        </div>
+                                    </div>
+                                    <hr class="my-3" />
+                                    <h6 class="fw-bold mb-2">Step 4B — Record Payment &amp; Issue Receipt</h6>
+                                    <div class="row g-2">
+                                        <div class="col-md-3"><input type="number" step="0.01" id="payAmount" class="form-control form-control-sm" value="@(app.BalanceAmount > 0 ? app.BalanceAmount.ToString("F2") : app.NetPayableAmount.ToString("F2"))" placeholder="Amount" /></div>
+                                        <div class="col-md-3">
+                                            <select id="payMode" class="form-select form-select-sm">
+                                                <option value="Cash">Cash</option><option value="UPI">UPI</option><option value="Cheque">Cheque</option><option value="Card">Card</option><option value="Gateway">Gateway</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3"><input id="payRef" class="form-control form-control-sm" placeholder="Ref / Cheque No" /></div>
+                                        <div class="col-md-3 d-grid"><button type="button" class="btn btn-success btn-sm" id="btnRecordPayment">Record Payment</button></div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+
+                        <h6 class="fw-bold small text-uppercase text-muted">Payment Receipts</h6>
+                        <table class="table table-sm table-bordered mb-0">
+                            <thead class="table-light"><tr><th>Receipt No</th><th>Date</th><th>Mode</th><th>Ref</th><th>Amount</th></tr></thead>
+                            <tbody>
+                                @if (!Model.Payments.Any()) { <tr><td colspan="5" class="text-center text-muted py-3">No payments recorded yet.</td></tr> }
+                                else { @foreach (var p in Model.Payments) { <tr><td class="fw-bold">@p.ReceiptNo</td><td>@p.PaidAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td><td>@p.Mode</td><td>@(p.Reference ?? "-")</td><td class="fw-bold text-success">INR @p.Amount.ToString("N2")</td></tr> } }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- STEP 5 & 6: STUDENT CONVERSION -->
+                    <div class="tab-pane fade" id="tabStep5">
+                        @if (isConverted)
+                        {
+                            <div class="alert alert-success">
+                                <h5 class="fw-bold mb-1">Step 5 Complete &mdash; Converted to Permanent Student</h5>
+                                <p class="mb-2">Student Admission Number: <strong>@app.EnrolledStudentAdmissionNo</strong></p>
+                                <a href="/Students/Details/@app.EnrolledStudentId" class="btn btn-dark btn-sm">Proceed to Step 6: Student Management Profile &rarr;</a>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="p-3 bg-light rounded border">
+                                <h6 class="fw-bold mb-2">Step 5 — Convert Application to Permanent Student (`Students_S`)</h6>
+                                <p class="small text-muted">Copies verified Personal Info, Guardians, Addresses, All 6 Document URLs, assigns sequential `ADM-` number + Roll Number, links Academic Year / Class / Section / Batch, and transfers Finance invoices/payments.</p>
+                                <ul class="small mb-3">
+                                    <li>Review Status: <strong>@app.Status</strong> (Requires <code>APPROVED</code>)</li>
+                                    <li>Fee Verification: <strong>Paid INR @app.PaidAmount.ToString("N2") / Net INR @app.NetPayableAmount.ToString("N2")</strong></li>
+                                </ul>
+                                @if (app.Status == ApplicationStatus.APPROVED && (u.IsAdminOrPrincipal || u.CanEnroll))
+                                {
+                                    <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#enrollModal">Convert to Permanent Student Now</button>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Complete Step 3 Approval &amp; Step 4 Payment first.</span>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal fade" id="approveModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Approve Application</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+        <div class="mb-3"><label class="form-label fw-semibold">Assign Section / Batch</label><select id="appSecId" class="form-select">@foreach (var s in Model.SectionOptions) { <option value="@s.Value" selected="@(app.PreferredSectionId?.ToString() == s.Value)">@s.Text</option> }</select></div>
+        <div class="mb-3"><label class="form-label fw-semibold">Fee Structure (Finance)</label><select id="appFeeId" class="form-select">@foreach (var fs in Model.FeeStructureOptions) { <option value="@fs.Value" selected="@(app.FeeStructureId?.ToString() == fs.Value)">@fs.Text</option> }</select></div>
+        <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="appWaitlistIfFull" checked /><label class="form-check-label" for="appWaitlistIfFull">Move to Waiting List if Section Full</label></div>
+        <div class="mb-2"><label class="form-label small">Remarks</label><input id="appRemarks" class="form-control" value="Approved." /></div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="button" class="btn btn-success" id="btnConfirmApprove">Approve &amp; Create Invoice</button></div>
+</div></div></div>
+
+<div class="modal fade" id="enrollModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title fw-bold text-success">Step 5 — Student Conversion</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+        <div class="mb-2"><label class="form-label fw-semibold">Confirm Class Section / Batch *</label><select id="enrSecId" class="form-select">@foreach (var s in Model.SectionOptions) { <option value="@s.Value" selected="@(app.PreferredSectionId?.ToString() == s.Value)">@s.Text</option> }</select></div>
+        <div class="small text-muted mb-2">Paid in Finance: <strong>INR @app.PaidAmount.ToString("N2") / @app.NetPayableAmount.ToString("N2")</strong></div>
+        @if (u.IsAdminOrPrincipal || u.CanOverride)
+        {
+            <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="enrFeeOverride" /><label class="form-check-label small" for="enrFeeOverride">Allow conversion without full payment (Admin Override)</label></div>
+            <input id="enrFeeOverrideReason" class="form-control form-control-sm" placeholder="Mandatory override reason..." />
+        }
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-success" id="btnConfirmEnroll">Convert to Permanent Student</button></div>
+</div></div></div>
+
+<div class="modal fade" id="requestDocsModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Request Missing Documents</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><textarea id="reqDocsMsg" class="form-control" rows="3" placeholder="Specify missing documents..."></textarea></div>
+    <div class="modal-footer"><button type="button" class="btn btn-warning" id="btnConfirmReqDocs">Send Request</button></div>
+</div></div></div>
+
+<div class="modal fade" id="rejectModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title fw-bold text-danger">Reject Application</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><textarea id="rejectReason" class="form-control" rows="3" placeholder="Mandatory rejection reason..."></textarea></div>
+    <div class="modal-footer"><button type="button" class="btn btn-danger" id="btnConfirmReject">Confirm Reject</button></div>
+</div></div></div>
+
+<div class="modal fade" id="reopenModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Reopen Rejected Application</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><textarea id="reopenReason" class="form-control" rows="3" placeholder="Mandatory reason..."></textarea></div>
+    <div class="modal-footer"><button type="button" class="btn btn-primary" id="btnConfirmReopen">Reopen</button></div>
+</div></div></div>
+
+@section Scripts {
+<script>
+(() => {
+    const appId = '@app.Id';
+    const token = () => document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+    document.querySelectorAll('.step-jump').forEach(btn => btn.addEventListener('click', () => {
+        const trigger = document.querySelector(`#detailTabs button[data-bs-target="${btn.dataset.tab}"]`);
+        if (trigger) bootstrap.Tab.getOrCreateInstance(trigger).show();
+    }));
+
+    async function callApi(url, body) {
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token() }, body: JSON.stringify(body) });
+        const j = await res.json();
+        if (res.ok) { (j.status === 'warning' ? window.IMSAlert?.warning : window.IMSAlert?.success)(j.message); setTimeout(() => location.reload(), 900); }
+        else window.IMSAlert?.error(j?.message || 'Action failed.');
+    }
+
+    document.getElementById('btnPrimaryMoveToReview')?.addEventListener('click', () => callApi('/Admissions/MoveToReview', { ApplicationId: appId, Reason: 'Review started.' }));
+    document.getElementById('btnWaitlist')?.addEventListener('click', () => callApi('/Admissions/Waitlist', { ApplicationId: appId, Reason: 'Added to waiting list.' }));
+    document.getElementById('btnConfirmApprove')?.addEventListener('click', () => callApi('/Admissions/Approve', {
+        ApplicationId: appId, AllocatedSectionId: document.getElementById('appSecId').value || null,
+        FeeStructureId: document.getElementById('appFeeId').value || null,
+        WaitlistIfFull: document.getElementById('appWaitlistIfFull').checked, Remarks: document.getElementById('appRemarks').value
+    }));
+    document.getElementById('btnConfirmEnroll')?.addEventListener('click', () => callApi('/Admissions/Enroll', {
+        ApplicationId: appId, SectionId: document.getElementById('enrSecId').value || null,
+        AllowFeeMinimumOverride: document.getElementById('enrFeeOverride')?.checked || false,
+        FeeOverrideReason: document.getElementById('enrFeeOverrideReason')?.value || null
+    }));
+    document.getElementById('btnConfirmReqDocs')?.addEventListener('click', () => callApi('/Admissions/RequestDocuments', { ApplicationId: appId, Message: document.getElementById('reqDocsMsg').value }));
+    document.getElementById('btnConfirmReject')?.addEventListener('click', () => callApi('/Admissions/Reject', { ApplicationId: appId, Reason: document.getElementById('rejectReason').value }));
+    document.getElementById('btnConfirmReopen')?.addEventListener('click', () => callApi('/Admissions/Reopen', { ApplicationId: appId, Reason: document.getElementById('reopenReason').value }));
+
+    document.querySelectorAll('.btn-verify-doc').forEach(b => b.addEventListener('click', () => {
+        const ok = b.dataset.ok === 'true';
+        const rem = ok ? 'Verified' : (prompt('Enter rejection remark:') || '');
+        if (!ok && !rem) return;
+        callApi('/Admissions/VerifyDocument', { ApplicationId: appId, DocTypeCode: b.dataset.doc, Verified: ok, Remarks: rem });
+    }));
+
+    document.getElementById('btnGenInvoice')?.addEventListener('click', () => callApi('/Admissions/GenerateInvoice', {
+        ApplicationId: appId, FeeStructureId: document.getElementById('payFeeStructureId').value || null,
+        DiscountId: document.getElementById('payDiscountId').value || null, InstallmentPlan: 'Full'
+    }));
+
+    document.getElementById('btnRecordPayment')?.addEventListener('click', () => callApi('/Admissions/RecordPayment', {
+        ApplicationId: appId, FeeStructureId: document.getElementById('payFeeStructureId').value || null,
+        DiscountId: document.getElementById('payDiscountId').value || null,
+        Amount: parseFloat(document.getElementById('payAmount').value || '0'),
+        PaymentMode: document.getElementById('payMode').value, ReferenceNo: document.getElementById('payRef').value,
+        ChequeNumber: document.getElementById('payMode').value === 'Cheque' ? document.getElementById('payRef').value : null,
+        IdempotencyKey: `ADM-${appId}-${Date.now()}`
+    }));
+
+    document.getElementById('btnAddNote')?.addEventListener('click', () => callApi('/Admissions/AddNote', { ApplicationId: appId, Reason: document.getElementById('noteInput').value }));
+
+    document.getElementById('staffUploadDocForm')?.addEventListener('submit', async e => {
+        e.preventDefault();
+        const f = document.getElementById('staffDocFile');
+        if (!f.files.length) return;
+        const fd = new FormData();
+        fd.append('applicationId', appId); fd.append('docTypeCode', document.getElementById('staffDocType').value);
+        fd.append('file', f.files[0]); fd.append('__RequestVerificationToken', token());
+        const r = await fetch('/Admissions/UploadDocument', { method: 'POST', body: fd });
+        const j = await r.json();
+        if (r.ok) { window.IMSAlert?.success(j.message); setTimeout(() => location.reload(), 800); }
+        else window.IMSAlert?.error(j?.message || 'Upload failed.');
+    });
+})();
+</script>
+}

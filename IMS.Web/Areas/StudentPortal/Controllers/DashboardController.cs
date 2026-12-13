@@ -1,10 +1,5 @@
-using System;
-using System.IO;
-using System.Threading.Tasks;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using IMS.Services.Interfaces;
+using Microsoft.AspNetCore.Mvc;
 
 namespace IMS.Web.Areas.StudentPortal.Controllers
 {

@@ -1,0 +1,68 @@
+@model HostelPageViewModel
+@{
+    ViewData["Title"] = "Hostel Management Dashboard";
+    var d = Model.Dashboard;
+    var s = Model.Settings;
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-hotel text-primary me-2"></i>@s.HostelName — Dashboard</h4>
+            <p class="text-muted small mb-0">Live bed occupancy, pending hostel applications, monthly collections &amp; dues.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            @if (Model.User.CanManageOperations)
+            {
+                <a href="/hostel/applications" class="btn btn-primary btn-sm"><i class="fa-solid fa-file-signature me-1"></i>Applications (@d.PendingApplications)</a>
+                <a href="/hostel/rooms" class="btn btn-outline-primary btn-sm"><i class="fa-solid fa-bed me-1"></i>Rooms &amp; Beds</a>
+            }
+            <a href="/hostel/students" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-user-graduate me-1"></i>Residents</a>
+            @if (Model.User.CanManageFinance)
+            {
+                <a href="/hostel/invoices" class="btn btn-outline-success btn-sm"><i class="fa-solid fa-file-invoice me-1"></i>Invoices</a>
+                <a href="/hostel/expenses" class="btn btn-outline-warning btn-sm"><i class="fa-solid fa-utensils me-1"></i>Expenses</a>
+                <a href="/hostel/reports" class="btn btn-outline-dark btn-sm"><i class="fa-solid fa-chart-bar me-1"></i>Reports</a>
+            }
+            <a href="/hostel/apply" target="_blank" class="btn btn-outline-info btn-sm"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i>Public Apply Form</a>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-2 col-sm-6"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-muted fw-semibold">Total Beds</div><div class="fs-3 fw-bold text-dark mt-1">@d.TotalBeds</div><div class="small text-muted">Maint: @d.MaintenanceBeds</div></div></div></div>
+        <div class="col-md-2 col-sm-6"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-muted fw-semibold">Occupied</div><div class="fs-3 fw-bold text-primary mt-1">@d.OccupiedBeds</div><div class="small text-muted">Active Residents: @d.ActiveResidents</div></div></div></div>
+        <div class="col-md-2 col-sm-6"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-muted fw-semibold">Vacant Beds</div><div class="fs-3 fw-bold text-success mt-1">@d.VacantBeds</div><div class="small text-muted">Ready for allotment</div></div></div></div>
+        <div class="col-md-2 col-sm-6"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-muted fw-semibold">Pending Apps</div><div class="fs-3 fw-bold text-warning mt-1">@d.PendingApplications</div><div class="small text-muted"><a href="/hostel/applications" class="text-decoration-none">Review now</a></div></div></div></div>
+        <div class="col-md-2 col-sm-6"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-muted fw-semibold">Month Collection</div><div class="fs-4 fw-bold text-success mt-1">@s.CurrencySymbol @d.MonthlyCollection.ToString("N0")</div></div></div></div>
+        <div class="col-md-2 col-sm-6"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-muted fw-semibold">Outstanding Dues</div><div class="fs-4 fw-bold text-danger mt-1">@s.CurrencySymbol @d.OutstandingDues.ToString("N0")</div></div></div></div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-2 fw-semibold small text-uppercase text-muted">Block-wise Occupancy Overview</div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light"><tr><th>Block Name</th><th>Category</th><th>Address</th><th class="text-end">Rooms</th><th class="text-end">Total Beds</th><th class="text-end">Occupied</th><th class="text-end">Vacant</th><th style="width:180px">Utilization</th></tr></thead>
+                <tbody>
+                    @foreach (var b in d.Blocks)
+                    {
+                        var vacant = b.TotalBeds - b.OccupiedBeds;
+                        var pct = b.TotalBeds > 0 ? Math.Round((double)b.OccupiedBeds / b.TotalBeds * 100, 1) : 0;
+                        <tr>
+                            <td class="fw-semibold">@b.Name</td>
+                            <td><span class="badge bg-info text-dark">@b.GenderType</span></td>
+                            <td>@(b.Address ?? "-")</td>
+                            <td class="text-end">@b.RoomCount</td>
+                            <td class="text-end">@b.TotalBeds</td>
+                            <td class="text-end fw-semibold text-primary">@b.OccupiedBeds</td>
+                            <td class="text-end fw-semibold text-success">@vacant</td>
+                            <td>
+                                <div class="progress" style="height:8px"><div class="progress-bar bg-primary" style="width:@pct%"></div></div>
+                                <small class="text-muted">@pct%</small>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

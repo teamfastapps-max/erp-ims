@@ -659,6 +659,29 @@
             <div class="card-body p-3">
                 <form id="reviewForm">
                     <input type="hidden" name="AA_Id" value="@Model.AA_Id" />
+                    @if (Model.AA_WindowOverrideUsed)
+                    {
+                        <div class="alert alert-info py-2 small mb-3">
+                            <i class="fa-solid fa-shield-halved me-1"></i>
+                            <strong>Admin Window Override Logged:</strong> @Model.AA_WindowOverrideReason
+                        </div>
+                    }
+                    else if (Model.WindowStatus != null && !Model.WindowStatus.Allowed)
+                    {
+                        <div class="alert @(Model.WindowStatus.OverrideAvailable ? "alert-warning" : "alert-danger") py-2 small mb-3">
+                            <strong>@Model.WindowStatus.StatusBadgeText:</strong> @Model.WindowStatus.Message
+                            @if (Model.WindowStatus.OverrideAvailable)
+                            {
+                                <div class="mt-2 pt-2 border-top border-warning-subtle">
+                                    <div class="form-check form-switch mb-1">
+                                        <input class="form-check-input" type="checkbox" name="WindowOverrideRequested" value="true" id="reviewWindowOverride" />
+                                        <label class="form-check-label fw-bold" for="reviewWindowOverride">Approve outside window (Admin Override)</label>
+                                    </div>
+                                    <input type="text" name="WindowOverrideReason" class="form-control form-control-sm" placeholder="Mandatory override reason..." />
+                                </div>
+                            }
+                        </div>
+                    }
                     
                     <div class="mb-3">
                         <label class="form-label small fw-bold">Update Decision Status <span class="text-danger">*</span></label>
@@ -757,6 +780,29 @@
                     <input type="hidden" name="BranchId" value="@Model.AA_BranchId" />
                     <input type="hidden" name="AcademicYearId" value="@Model.AA_AcademicYearId" />
                     <input type="hidden" name="CourseId" value="@Model.AA_CourseId" />
+                    @if (Model.WindowStatus != null && !Model.WindowStatus.Allowed && !Model.AA_WindowOverrideUsed)
+                    {
+                        <div class="alert @(Model.WindowStatus.OverrideAvailable ? "alert-warning" : "alert-danger") py-2 px-3 small rounded-3 mb-3">
+                            <strong><i class="fa-solid fa-lock me-1"></i>@Model.WindowStatus.StatusBadgeText:</strong> @Model.WindowStatus.Message
+                            @if (Model.WindowStatus.OverrideAvailable)
+                            {
+                                <div class="mt-2 pt-2 border-top border-warning-subtle">
+                                    <div class="fw-bold mb-1">Admission window is closed. You are admitting as Admin override.</div>
+                                    <div class="row g-2 align-items-center">
+                                        <div class="col-md-5">
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input" type="checkbox" name="WindowOverrideRequested" value="true" id="enrollWindowOverride" />
+                                                <label class="form-check-label fw-bold" for="enrollWindowOverride">Enroll as Admin Override</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-7">
+                                            <input type="text" name="WindowOverrideReason" class="form-control form-control-sm" placeholder="Mandatory override reason..." />
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
                     
                     <div class="alert alert-info py-2 px-3 small rounded-3 mb-3">
                         <i class="fa-solid fa-info-circle me-1"></i> Applicant <strong>@Model.FullName</strong> will be admitted into the permanent student registry. Initial fee invoice &amp; payment will be recorded and login credentials will be emailed automatically.

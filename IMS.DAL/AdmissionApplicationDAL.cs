@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using IMS.DAL.Common;
 using IMS.DAL.Interfaces;
 using IMS.Helpers.Constants;
+using IMS.Helpers.Security;
 using IMS.Models.Entities;
 using IMS.Models.ViewModels;
 
@@ -36,13 +37,36 @@ namespace IMS.DAL.Repositories
             using var cmd = new SqlCommand(@"
 SELECT TOP 1
     a.*,
+    a.AA_CurrentAddress AS AA_AddressLine1,
+    a.AA_CurrentCity AS AA_City,
+    a.AA_CurrentState AS AA_State,
+    a.AA_CurrentPinCode AS AA_PostalCode,
+    a.AA_CurrentCountry AS AA_Country,
+    a.AA_PermanentAddress AS AA_PermAddressLine1,
+    a.AA_PermanentCity AS AA_PermCity,
+    a.AA_PermanentState AS AA_PermState,
+    a.AA_PermanentPinCode AS AA_PermPostalCode,
+    a.AA_PermanentCountry AS AA_PermCountry,
+    a.AA_PreviousSchoolName AS AA_PreviousSchool,
+    a.AA_PreviousClass AS AA_PreviousGrade,
+    a.AA_TransferCertificateNo AS AA_TransferCertificateNumber,
+    a.AA_PhotoPath AS AA_StudentPhotoUrl,
+    a.AA_PreviousSchoolMarksheetURL AS AA_MarksheetUrl,
+    a.AA_AadhaarCardURL AS AA_NationalIdDocUrl,
+    a.AA_TransportRequired AS AA_RequiresTransport,
+    a.AA_HostelRequired AS AA_RequiresHostel,
+    CASE WHEN ISNULL(a.AA_IsWaitingList, 0) = 1 THEN 1 ELSE NULL END AS AA_WaitingListPosition,
     c.C_Name AS CourseName,
     ay.AY_Name AS AcademicYearName,
     cr.CR_Name AS ClassName,
     b.B_Name AS BranchName,
     bt.BT_Name AS BatchName,
-    fs.FS_Name AS FeeStructureName,
-    dis.DIS_Name AS DiscountName,
+    fee.SFA_FeeStructureId AS AA_FeeStructureId,
+    fee.FS_Name AS FeeStructureName,
+    fee.SFA_AssignedAmount AS AA_GrossAmount,
+    fee.SFA_DiscountAmount AS AA_DiscountAmount,
+    fee.SFA_FinalAmount AS AA_NetPayableAmount,
+    fee.SFA_FinalAmount AS AA_AdmissionPayableAmount,
     s.S_StudentCode AS AdmittedStudentCode,
     s.S_AdmissionNumber AS AdmittedStudentAdmissionNumber,
     es.S_AdmissionNumber AS ExistingStudentAdmissionNumber,
@@ -53,11 +77,17 @@ LEFT JOIN dbo.AcademicYears_AY ay ON a.AA_AcademicYearId = ay.AY_Id
 LEFT JOIN dbo.Classrooms_CR cr ON a.AA_ClassId = cr.CR_Id
 LEFT JOIN dbo.Branches_B b ON a.AA_BranchId = b.B_Id
 LEFT JOIN dbo.Batches_BT bt ON a.AA_BatchId = bt.BT_Id
-LEFT JOIN dbo.FeeStructures_FS fs ON a.AA_FeeStructureId = fs.FS_Id
-LEFT JOIN dbo.Discounts_DIS dis ON a.AA_DiscountId = dis.DIS_Id
+OUTER APPLY (
+    SELECT TOP 1 sfa.SFA_FeeStructureId, fs.FS_Name, sfa.SFA_AssignedAmount, sfa.SFA_DiscountAmount, sfa.SFA_FinalAmount
+    FROM dbo.StudentFeeAssignments_SFA sfa
+    LEFT JOIN dbo.FeeStructures_FS fs ON fs.FS_Id = sfa.SFA_FeeStructureId
+    WHERE sfa.SFA_StudentId IN (a.AA_Id, ISNULL(a.AA_AdmittedStudentId, a.AA_Id))
+    ORDER BY sfa.SFA_CreatedAt DESC
+) fee
 LEFT JOIN dbo.Students_S s ON a.AA_AdmittedStudentId = s.S_Id
 LEFT JOIN dbo.Students_S es ON a.AA_ExistingStudentId = es.S_Id
-WHERE (a.AA_ApplicationNumber = @AppNum OR CAST(a.AA_Id AS NVARCHAR(50)) = @AppNum)
+WHERE ISNULL(a.AA_IsDeleted, 0) = 0
+  AND (a.AA_ApplicationNumber = @AppNum OR CAST(a.AA_Id AS NVARCHAR(50)) = @AppNum)
   AND (@Phone IS NULL OR a.AA_Phone = @Phone OR a.AA_FatherPhone = @Phone OR a.AA_MotherPhone = @Phone OR a.AA_GuardianPhone = @Phone);", conn);
             cmd.Parameters.Add("@AppNum", SqlDbType.NVarChar, 50).Value = applicationNumber.Trim();
             cmd.Parameters.Add("@Phone", SqlDbType.NVarChar, 30).Value = string.IsNullOrWhiteSpace(phone) ? DBNull.Value : (object)phone.Trim();
@@ -127,7 +157,7 @@ SELECT TOP 1 s.S_Id, s.S_FirstName, s.S_LastName, s.S_AdmissionNumber, aa.AA_Aad
 FROM dbo.Students_S s
 LEFT JOIN dbo.AdmissionApplications_AA aa ON aa.AA_AdmittedStudentId = s.S_Id
 WHERE s.S_TenantId = @TenantId
-  AND s.S_DeletedAt IS NULL
+  AND ISNULL(s.S_IsDeleted, 0) = 0
   AND (
       (@Aadhaar <> '' AND REPLACE(ISNULL(aa.AA_AadhaarNumber, ''), ' ', '') = @Aadhaar)
       OR (
@@ -166,6 +196,7 @@ WHERE s.S_TenantId = @TenantId
 SELECT TOP 1 AA_Id, AA_ApplicationNumber, AA_Status
 FROM dbo.AdmissionApplications_AA
 WHERE AA_TenantId = @TenantId
+  AND ISNULL(AA_IsDeleted, 0) = 0
   AND AA_AcademicYearId = @YearId
   AND (@ExcludeId IS NULL OR AA_Id <> @ExcludeId)
   AND UPPER(ISNULL(AA_Status, 'Submitted')) NOT IN ('REJECTED', 'CANCELLED')
@@ -282,7 +313,6 @@ WHERE AA_TenantId = @TenantId
             cmd.Parameters.Add("@AA_TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
             cmd.Parameters.Add("@AA_Status", SqlDbType.NVarChar, 30).Value = "Enrolled";
             cmd.Parameters.Add("@AA_AdmittedStudentId", SqlDbType.UniqueIdentifier).Value = studentId;
-            cmd.Parameters.Add("@AA_EnrollmentId", SqlDbType.UniqueIdentifier).Value = enrollmentId;
             cmd.Parameters.Add("@AA_ReviewedBy", SqlDbType.UniqueIdentifier).Value = currentUserId;
             await conn.OpenAsync();
             var res = await cmd.ExecuteScalarAsync();
@@ -292,29 +322,33 @@ WHERE AA_TenantId = @TenantId
         public async Task<bool> UpdateDocumentVerificationAsync(Guid id, Guid tenantId, string verificationJson)
         {
             using var conn = _dbHelper.GetConnection();
+            await conn.OpenAsync();
             using var cmd = new SqlCommand(@"
 UPDATE dbo.AdmissionApplications_AA
-SET AA_DocumentVerificationJson = @Json,
-    AA_UpdatedAt = SYSUTCDATETIME()
-WHERE AA_Id = @Id AND (AA_TenantId = @TenantId OR @TenantId = '11111111-1111-1111-1111-111111111111');
+SET AA_UpdatedAt = SYSUTCDATETIME()
+WHERE AA_Id = @Id AND ISNULL(AA_IsDeleted, 0) = 0 AND (AA_TenantId = @TenantId OR @TenantId = '11111111-1111-1111-1111-111111111111');
 SELECT @@ROWCOUNT;", conn);
             cmd.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = id;
             cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
-            cmd.Parameters.Add("@Json", SqlDbType.NVarChar, -1).Value = verificationJson;
-            await conn.OpenAsync();
             var res = await cmd.ExecuteScalarAsync();
-            return res != null && Convert.ToInt32(res) > 0;
+            if (res != null && Convert.ToInt32(res) > 0)
+            {
+                await InsertAuditLogInTranAsync(conn, null, tenantId, null, "DOCUMENT_VERIFICATION_UPDATED", "AdmissionApplication", id, null, verificationJson);
+                return true;
+            }
+            return false;
         }
 
         public async Task<bool> ClearDocumentAsync(Guid id, Guid tenantId, string docType)
         {
             string? col = (docType ?? "").ToLowerInvariant() switch
             {
-                "photo" => "AA_StudentPhotoUrl",
-                "birthcertificate" or "birth" => "AA_BirthCertificateUrl",
-                "transfercertificate" or "tc" => "AA_TransferCertificateUrl",
-                "marksheet" => "AA_MarksheetUrl",
-                "nationalid" or "aadhaar" => "AA_NationalIdDocUrl",
+                "photo" => "AA_PhotoPath",
+                "birthcertificate" or "birth" => "AA_BirthCertificateURL",
+                "transfercertificate" or "tc" => "AA_TransferCertificateURL",
+                "marksheet" or "previousmarksheet" => "AA_PreviousSchoolMarksheetURL",
+                "nationalid" or "aadhaar" => "AA_AadhaarCardURL",
+                "caste" or "castecertificate" => "AA_CasteCertificateURL",
                 _ => null
             };
             if (col == null) return false;
@@ -324,7 +358,7 @@ SELECT @@ROWCOUNT;", conn);
 UPDATE dbo.AdmissionApplications_AA
 SET {col} = NULL,
     AA_UpdatedAt = SYSUTCDATETIME()
-WHERE AA_Id = @Id AND (AA_TenantId = @TenantId OR @TenantId = '11111111-1111-1111-1111-111111111111');
+WHERE AA_Id = @Id AND ISNULL(AA_IsDeleted, 0) = 0 AND (AA_TenantId = @TenantId OR @TenantId = '11111111-1111-1111-1111-111111111111');
 SELECT @@ROWCOUNT;", conn);
             cmd.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = id;
             cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
@@ -359,11 +393,11 @@ WHERE bt.BT_Id = @BatchId AND (bt.BT_TenantId = @TenantId OR @TenantId = '111111
         {
             using var conn = _dbHelper.GetConnection();
             using var cmd = new SqlCommand(@"
-SELECT ISNULL(MAX(AA_WaitingListPosition), 0) + 1
+SELECT COUNT(1) + 1
 FROM dbo.AdmissionApplications_AA
-WHERE AA_TenantId = @TenantId AND AA_AcademicYearId = @YearId
+WHERE AA_TenantId = @TenantId AND AA_AcademicYearId = @YearId AND ISNULL(AA_IsDeleted, 0) = 0
   AND (@CourseId IS NULL OR AA_CourseId = @CourseId)
-  AND UPPER(ISNULL(AA_Status, '')) IN ('WAITLISTED', 'WAITLIST');", conn);
+  AND (ISNULL(AA_IsWaitingList, 0) = 1 OR UPPER(ISNULL(AA_Status, '')) IN ('WAITLISTED', 'WAITLIST'));", conn);
             cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
             cmd.Parameters.Add("@YearId", SqlDbType.UniqueIdentifier).Value = academicYearId;
             cmd.Parameters.Add("@CourseId", SqlDbType.UniqueIdentifier).Value = (object?)courseId ?? DBNull.Value;
@@ -383,24 +417,18 @@ SELECT TOP 25
     s.S_Id, s.S_StudentCode, s.S_AdmissionNumber,
     s.S_FirstName, s.S_MiddleName, s.S_LastName, s.S_DateOfBirth, s.S_Gender, s.S_BloodGroup,
     s.S_Phone, s.S_Email, s.S_Status, s.S_BranchId,
-    s.S_AddressLine1, s.S_City, s.S_State, s.S_PostalCode, s.S_Country,
-    le.E_CourseId, c.C_Name AS LastCourseName,
-    le.E_AcademicYearId AS LastAcademicYearId, ay.AY_Name AS LastAcademicYearName,
-    le.E_Status AS LastEnrollmentStatus,
+    s.S_CurrentAddress, s.S_CurrentCity, s.S_CurrentState, s.S_CurrentPinCode, s.S_CurrentCountry,
+    s.S_ClassId, c.C_Name AS LastCourseName,
+    s.S_AcademicYearId, ay.AY_Name AS LastAcademicYearName,
+    s.S_Status AS LastEnrollmentStatus,
     g.G_FirstName + ' ' + ISNULL(g.G_LastName, '') AS FatherOrGuardianName,
     g.G_Phone AS GuardianPhone,
     ISNULL(dues.PendingDues, 0) AS PendingDues,
     tc.TC_CertificateNumber AS TcNumber,
     tc.TC_IssuedDate AS TcDate
 FROM dbo.Students_S s
-OUTER APPLY (
-    SELECT TOP 1 e.E_CourseId, e.E_AcademicYearId, e.E_Status
-    FROM dbo.Enrollments_E e
-    WHERE e.E_StudentId = s.S_Id
-    ORDER BY e.E_EnrollmentDate DESC, e.E_CreatedAt DESC
-) le
-LEFT JOIN dbo.Courses_C c ON le.E_CourseId = c.C_Id
-LEFT JOIN dbo.AcademicYears_AY ay ON le.E_AcademicYearId = ay.AY_Id
+LEFT JOIN dbo.Courses_C c ON s.S_ClassId = c.C_Id
+LEFT JOIN dbo.AcademicYears_AY ay ON s.S_AcademicYearId = ay.AY_Id
 OUTER APPLY (
     SELECT TOP 1 gu.G_FirstName, gu.G_LastName, gu.G_Phone
     FROM dbo.Students_Guardians sg
@@ -420,7 +448,7 @@ OUTER APPLY (
     ORDER BY t.TC_CreatedAt DESC
 ) tc
 WHERE s.S_TenantId = @TenantId
-  AND s.S_DeletedAt IS NULL
+  AND ISNULL(s.S_IsDeleted, 0) = 0
   AND (
       s.S_AdmissionNumber LIKE '%' + @Term + '%'
       OR s.S_StudentCode LIKE '%' + @Term + '%'
@@ -539,15 +567,17 @@ WHERE bt.BT_Id = @BatchId;";
                 Guid studentId;
                 string studentCode;
                 string admissionNumber;
+                string? generatedPortalPassword = null;
                 var app = request.Application;
 
                 if (request.IsReadmission && request.ExistingStudentId.HasValue && request.ExistingStudentId.Value != Guid.Empty)
                 {
                     studentId = request.ExistingStudentId.Value;
+                    string? existingPwd = null;
                     using (var stuLookup = conn.CreateCommand())
                     {
                         stuLookup.Transaction = tran;
-                        stuLookup.CommandText = "SELECT S_StudentCode, S_AdmissionNumber FROM dbo.Students_S WHERE S_Id = @Id AND S_TenantId = @TenantId;";
+                        stuLookup.CommandText = "SELECT S_StudentCode, S_AdmissionNumber, S_Password FROM dbo.Students_S WHERE S_Id = @Id AND S_TenantId = @TenantId;";
                         stuLookup.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = studentId;
                         stuLookup.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = request.TenantId;
                         using var rs = await stuLookup.ExecuteReaderAsync();
@@ -555,6 +585,14 @@ WHERE bt.BT_Id = @BatchId;";
                             throw new InvalidOperationException("Existing student record for readmission could not be found.");
                         studentCode = rs.GetString(0);
                         admissionNumber = rs.IsDBNull(1) ? studentCode : rs.GetString(1);
+                        existingPwd = rs.IsDBNull(2) ? null : rs.GetString(2);
+                    }
+
+                    string? pwdHash = null;
+                    if (string.IsNullOrWhiteSpace(existingPwd))
+                    {
+                        generatedPortalPassword = PortalPasswordHelper.GenerateRandomPassword();
+                        pwdHash = PortalPasswordHelper.HashPassword(generatedPortalPassword);
                     }
 
                     using (var stuUpd = conn.CreateCommand())
@@ -565,17 +603,20 @@ UPDATE dbo.Students_S
 SET S_BranchId = @BranchId,
     S_ClassId = @ClassId,
     S_SectionId = @SectionId,
+    S_BatchId = COALESCE(@BatchId, S_BatchId),
+    S_AcademicYearId = COALESCE(@AcademicYearId, S_AcademicYearId),
     S_Phone = COALESCE(NULLIF(@Phone, ''), S_Phone),
     S_Email = COALESCE(NULLIF(@Email, ''), S_Email),
     S_BloodGroup = COALESCE(NULLIF(@BloodGroup, ''), S_BloodGroup),
-    S_AddressLine1 = COALESCE(NULLIF(@Addr1, ''), S_AddressLine1),
-    S_AddressLine2 = COALESCE(NULLIF(@Addr2, ''), S_AddressLine2),
-    S_City = COALESCE(NULLIF(@City, ''), S_City),
-    S_State = COALESCE(NULLIF(@State, ''), S_State),
-    S_PostalCode = COALESCE(NULLIF(@Postal, ''), S_PostalCode),
-    S_Country = COALESCE(NULLIF(@Country, ''), S_Country),
+    S_CurrentAddress = COALESCE(NULLIF(@Addr1, ''), S_CurrentAddress),
+    S_CurrentCity = COALESCE(NULLIF(@City, ''), S_CurrentCity),
+    S_CurrentState = COALESCE(NULLIF(@State, ''), S_CurrentState),
+    S_CurrentPinCode = COALESCE(NULLIF(@Postal, ''), S_CurrentPinCode),
+    S_CurrentCountry = COALESCE(NULLIF(@Country, ''), S_CurrentCountry),
+    S_Password = COALESCE(NULLIF(LTRIM(RTRIM(S_Password)), N''), @PwdHash),
     S_Status = 'Active',
     S_IsActive = 1,
+    S_IsDeleted = 0,
     S_UpdatedAt = SYSUTCDATETIME()
 WHERE S_Id = @Id AND S_TenantId = @TenantId;";
                         stuUpd.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = studentId;
@@ -583,15 +624,17 @@ WHERE S_Id = @Id AND S_TenantId = @TenantId;";
                         stuUpd.Parameters.Add("@BranchId", SqlDbType.UniqueIdentifier).Value = app.AA_BranchId;
                         stuUpd.Parameters.Add("@ClassId", SqlDbType.UniqueIdentifier).Value = (object?)request.ClassId ?? DBNull.Value;
                         stuUpd.Parameters.Add("@SectionId", SqlDbType.UniqueIdentifier).Value = (object?)request.SectionId ?? DBNull.Value;
+                        stuUpd.Parameters.Add("@BatchId", SqlDbType.UniqueIdentifier).Value = (object?)request.BatchId ?? DBNull.Value;
+                        stuUpd.Parameters.Add("@AcademicYearId", SqlDbType.UniqueIdentifier).Value = request.AcademicYearId;
                         stuUpd.Parameters.Add("@Phone", SqlDbType.NVarChar, 30).Value = (object?)app.AA_Phone ?? DBNull.Value;
                         stuUpd.Parameters.Add("@Email", SqlDbType.NVarChar, 255).Value = (object?)app.AA_Email ?? DBNull.Value;
                         stuUpd.Parameters.Add("@BloodGroup", SqlDbType.NVarChar, 10).Value = (object?)app.AA_BloodGroup ?? DBNull.Value;
                         stuUpd.Parameters.Add("@Addr1", SqlDbType.NVarChar, 255).Value = (object?)app.AA_AddressLine1 ?? DBNull.Value;
-                        stuUpd.Parameters.Add("@Addr2", SqlDbType.NVarChar, 255).Value = (object?)app.AA_AddressLine2 ?? DBNull.Value;
                         stuUpd.Parameters.Add("@City", SqlDbType.NVarChar, 100).Value = (object?)app.AA_City ?? DBNull.Value;
                         stuUpd.Parameters.Add("@State", SqlDbType.NVarChar, 100).Value = (object?)app.AA_State ?? DBNull.Value;
                         stuUpd.Parameters.Add("@Postal", SqlDbType.NVarChar, 20).Value = (object?)app.AA_PostalCode ?? DBNull.Value;
                         stuUpd.Parameters.Add("@Country", SqlDbType.NVarChar, 100).Value = (object?)app.AA_Country ?? DBNull.Value;
+                        stuUpd.Parameters.Add("@PwdHash", SqlDbType.NVarChar, -1).Value = (object?)pwdHash ?? DBNull.Value;
                         await stuUpd.ExecuteNonQueryAsync();
                     }
 
@@ -618,6 +661,8 @@ ELSE
                     studentCode = string.IsNullOrWhiteSpace(request.RequestedStudentCode)
                         ? await NextNumberInTranAsync(conn, tran, request.TenantId, "STU", 4, false)
                         : request.RequestedStudentCode.Trim();
+                    generatedPortalPassword = PortalPasswordHelper.GenerateRandomPassword();
+                    string pwdHash = PortalPasswordHelper.HashPassword(generatedPortalPassword);
 
                     using var stuCmd = _dbHelper.CreateCommand("SP_Students_Create", conn);
                     stuCmd.Transaction = tran;
@@ -647,6 +692,8 @@ ELSE
                     stuCmd.Parameters.Add("@S_PostalCode", SqlDbType.NVarChar, 20).Value = (object?)app.AA_PostalCode ?? DBNull.Value;
                     stuCmd.Parameters.Add("@S_Country", SqlDbType.NVarChar, 100).Value = (object?)app.AA_Country ?? DBNull.Value;
                     stuCmd.Parameters.Add("@S_BatchId", SqlDbType.UniqueIdentifier).Value = (object?)request.BatchId ?? DBNull.Value;
+                    stuCmd.Parameters.Add("@S_AcademicYearId", SqlDbType.UniqueIdentifier).Value = request.AcademicYearId;
+                    stuCmd.Parameters.Add("@S_Password", SqlDbType.NVarChar, -1).Value = pwdHash;
 
                     var admRes = await stuCmd.ExecuteScalarAsync();
                     admissionNumber = admRes?.ToString() ?? "";
@@ -700,59 +747,27 @@ WHERE G_TenantId = @TenantId AND G_IsActive = 1
                     await linkG.ExecuteNonQueryAsync();
                 }
 
-                // 5. Create Enrollment (atomic ENR-YYYY-NNNN + duplicate active-year check)
+                // 5. Duplicate active-year check & Enrollment identifier (Enrollments_E removed in script_qwer.sql)
                 using (var dupEnrCmd = conn.CreateCommand())
                 {
                     dupEnrCmd.Transaction = tran;
                     dupEnrCmd.CommandText = @"
-SELECT COUNT(1) FROM dbo.Enrollments_E
-WHERE E_TenantId = @TenantId AND E_StudentId = @StudentId AND E_AcademicYearId = @YearId
-  AND ISNULL(E_Status, 'Active') NOT IN ('Withdrawn', 'Transferred', 'Cancelled');";
+SELECT COUNT(1) FROM dbo.AdmissionApplications_AA
+WHERE AA_TenantId = @TenantId AND AA_AdmittedStudentId = @StudentId AND AA_AcademicYearId = @YearId
+  AND AA_Id <> @AppId AND ISNULL(AA_IsDeleted, 0) = 0
+  AND UPPER(ISNULL(AA_Status, '')) = 'ENROLLED';";
                     dupEnrCmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = request.TenantId;
                     dupEnrCmd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
                     dupEnrCmd.Parameters.Add("@YearId", SqlDbType.UniqueIdentifier).Value = request.AcademicYearId;
+                    dupEnrCmd.Parameters.Add("@AppId", SqlDbType.UniqueIdentifier).Value = request.ApplicationId;
                     if (Convert.ToInt32(await dupEnrCmd.ExecuteScalarAsync()) > 0)
-                        throw new InvalidOperationException("Student already has a non-withdrawn enrollment in this Academic Year.");
+                        throw new InvalidOperationException("Student already has an enrolled admission in this Academic Year.");
                 }
 
-                var enrollmentId = Guid.NewGuid();
+                var enrollmentId = request.ApplicationId;
                 var enrollmentNumber = string.IsNullOrWhiteSpace(request.RequestedEnrollmentNumber)
                     ? await NextNumberInTranAsync(conn, tran, request.TenantId, "ENR", 4, false)
                     : request.RequestedEnrollmentNumber.Trim();
-
-                using (var enrCmd = conn.CreateCommand())
-                {
-                    enrCmd.Transaction = tran;
-                    enrCmd.CommandText = @"
-INSERT INTO dbo.Enrollments_E (
-    E_Id, E_TenantId, E_BranchId, E_StudentId, E_AcademicYearId,
-    E_ClassId, E_SectionId, E_CourseId, E_BatchId,
-    E_EnrollmentNumber, E_RollNumber, E_EnrollmentDate, E_EnrollmentType,
-    E_Status, E_FeeStructureId, E_Remarks, E_CreatedAt, E_UpdatedAt
-)
-VALUES (
-    @E_Id, @E_TenantId, @E_BranchId, @E_StudentId, @E_AcademicYearId,
-    @E_ClassId, @E_SectionId, @E_CourseId, @E_BatchId,
-    @E_EnrollmentNumber, @E_RollNumber, @E_EnrollmentDate, @E_EnrollmentType,
-    'Active', @E_FeeStructureId, @E_Remarks, SYSUTCDATETIME(), SYSUTCDATETIME()
-);";
-                    enrCmd.Parameters.Add("@E_Id", SqlDbType.UniqueIdentifier).Value = enrollmentId;
-                    enrCmd.Parameters.Add("@E_TenantId", SqlDbType.UniqueIdentifier).Value = request.TenantId;
-                    enrCmd.Parameters.Add("@E_BranchId", SqlDbType.UniqueIdentifier).Value = app.AA_BranchId;
-                    enrCmd.Parameters.Add("@E_StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
-                    enrCmd.Parameters.Add("@E_AcademicYearId", SqlDbType.UniqueIdentifier).Value = request.AcademicYearId;
-                    enrCmd.Parameters.Add("@E_ClassId", SqlDbType.UniqueIdentifier).Value = (object?)request.ClassId ?? DBNull.Value;
-                    enrCmd.Parameters.Add("@E_SectionId", SqlDbType.UniqueIdentifier).Value = (object?)request.SectionId ?? DBNull.Value;
-                    enrCmd.Parameters.Add("@E_CourseId", SqlDbType.UniqueIdentifier).Value = (object?)request.CourseId ?? DBNull.Value;
-                    enrCmd.Parameters.Add("@E_BatchId", SqlDbType.UniqueIdentifier).Value = (object?)request.BatchId ?? DBNull.Value;
-                    enrCmd.Parameters.Add("@E_EnrollmentNumber", SqlDbType.NVarChar, 50).Value = enrollmentNumber;
-                    enrCmd.Parameters.Add("@E_RollNumber", SqlDbType.NVarChar, 50).Value = (object?)request.RollNumber ?? DBNull.Value;
-                    enrCmd.Parameters.Add("@E_EnrollmentDate", SqlDbType.Date).Value = request.AdmissionDate.Date;
-                    enrCmd.Parameters.Add("@E_EnrollmentType", SqlDbType.NVarChar, 50).Value = request.IsReadmission ? "Readmission" : "New Admission";
-                    enrCmd.Parameters.Add("@E_FeeStructureId", SqlDbType.UniqueIdentifier).Value = (object?)request.FeeStructureId ?? DBNull.Value;
-                    enrCmd.Parameters.Add("@E_Remarks", SqlDbType.NVarChar, -1).Value = (object?)request.Remarks ?? DBNull.Value;
-                    await enrCmd.ExecuteNonQueryAsync();
-                }
 
                 // 6. Immutable Fee Assignment + Invoice + Items + Payment inside same Transaction
                 Guid? invoiceId = null;
@@ -935,7 +950,7 @@ WHERE PGO_Id = @OrderId;";
                     await pgoCmd.ExecuteNonQueryAsync();
                 }
 
-                // 9. Update Admission Application as Enrolled + snapshot Fee amounts
+                // 9. Update Admission Application as Enrolled cleanly against script_qwer.sql
                 using (var appUpd = conn.CreateCommand())
                 {
                     appUpd.Transaction = tran;
@@ -944,43 +959,21 @@ UPDATE dbo.AdmissionApplications_AA
 SET AA_Status = 'Enrolled',
     AA_IsDraft = 0,
     AA_AdmittedStudentId = @StudentId,
-    AA_EnrollmentId = @EnrollmentId,
     AA_BatchId = @BatchId,
     AA_SectionId = @SectionId,
     AA_ClassId = @ClassId,
     AA_CourseId = @CourseId,
-    AA_FeeStructureId = @FeeStructureId,
-    AA_DiscountId = @DiscountId,
-    AA_GrossAmount = @Gross,
-    AA_DiscountAmount = @Discount,
-    AA_TaxAmount = @Tax,
-    AA_LateFeeAmount = @LateFee,
-    AA_NetPayableAmount = @NetTotal,
-    AA_AdmissionPayableAmount = @AdmPayable,
-    AA_InstallmentPlan = @Plan,
-    AA_FeeOverrideReason = @OverrideReason,
-    AA_WaitingListPosition = NULL,
+    AA_IsWaitingList = 0,
     AA_ReviewedBy = @PerformedBy,
     AA_ReviewedAt = SYSUTCDATETIME(),
     AA_UpdatedAt = SYSUTCDATETIME()
 WHERE AA_Id = @AppId;";
                     appUpd.Parameters.Add("@AppId", SqlDbType.UniqueIdentifier).Value = request.ApplicationId;
                     appUpd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
-                    appUpd.Parameters.Add("@EnrollmentId", SqlDbType.UniqueIdentifier).Value = enrollmentId;
                     appUpd.Parameters.Add("@BatchId", SqlDbType.UniqueIdentifier).Value = (object?)request.BatchId ?? DBNull.Value;
                     appUpd.Parameters.Add("@SectionId", SqlDbType.UniqueIdentifier).Value = (object?)request.SectionId ?? DBNull.Value;
                     appUpd.Parameters.Add("@ClassId", SqlDbType.UniqueIdentifier).Value = (object?)request.ClassId ?? DBNull.Value;
                     appUpd.Parameters.Add("@CourseId", SqlDbType.UniqueIdentifier).Value = (object?)request.CourseId ?? DBNull.Value;
-                    appUpd.Parameters.Add("@FeeStructureId", SqlDbType.UniqueIdentifier).Value = (object?)request.FeeStructureId ?? DBNull.Value;
-                    appUpd.Parameters.Add("@DiscountId", SqlDbType.UniqueIdentifier).Value = (object?)request.FeeBreakdown?.DiscountId ?? DBNull.Value;
-                    appUpd.Parameters.Add("@Gross", SqlDbType.Decimal).Value = (object?)request.FeeBreakdown?.GrossAmount ?? DBNull.Value;
-                    appUpd.Parameters.Add("@Discount", SqlDbType.Decimal).Value = (object?)request.FeeBreakdown?.DiscountAmount ?? DBNull.Value;
-                    appUpd.Parameters.Add("@Tax", SqlDbType.Decimal).Value = (object?)request.FeeBreakdown?.TaxAmount ?? DBNull.Value;
-                    appUpd.Parameters.Add("@LateFee", SqlDbType.Decimal).Value = (object?)request.FeeBreakdown?.LateFeeAmount ?? DBNull.Value;
-                    appUpd.Parameters.Add("@NetTotal", SqlDbType.Decimal).Value = (object?)request.FeeBreakdown?.NetTotalAmount ?? DBNull.Value;
-                    appUpd.Parameters.Add("@AdmPayable", SqlDbType.Decimal).Value = (object?)request.FeeBreakdown?.AdmissionTimePayable ?? DBNull.Value;
-                    appUpd.Parameters.Add("@Plan", SqlDbType.NVarChar, 30).Value = (object?)request.InstallmentPlan ?? DBNull.Value;
-                    appUpd.Parameters.Add("@OverrideReason", SqlDbType.NVarChar, 500).Value = (object?)request.FeeOverrideReason ?? DBNull.Value;
                     appUpd.Parameters.Add("@PerformedBy", SqlDbType.UniqueIdentifier).Value = request.PerformedBy;
                     await appUpd.ExecuteNonQueryAsync();
                 }
@@ -1016,7 +1009,8 @@ WHERE AA_Id = @AppId;";
                     InvoiceNumber = invoiceNumber,
                     PaymentId = paymentId,
                     ReceiptNumber = receiptNumber,
-                    AdvanceCredited = advanceCredited
+                    AdvanceCredited = advanceCredited,
+                    GeneratedPortalPassword = generatedPortalPassword
                 };
             }
             catch
@@ -1046,43 +1040,13 @@ WHERE AA_Id = @AppId;";
                 {
                     using var q = conn.CreateCommand();
                     q.Transaction = tran;
-                    q.CommandText = "SELECT AA_AdmittedStudentId, AA_EnrollmentId, AA_BatchId FROM dbo.AdmissionApplications_AA WHERE AA_Id = @Id AND AA_TenantId = @TenantId;";
+                    q.CommandText = "SELECT AA_AdmittedStudentId, AA_BatchId FROM dbo.AdmissionApplications_AA WHERE AA_Id = @Id AND AA_TenantId = @TenantId AND ISNULL(AA_IsDeleted, 0) = 0;";
                     q.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = resolvedAppId.Value;
                     q.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
                     using var r = await q.ExecuteReaderAsync();
                     if (!await r.ReadAsync()) return (false, "Application not found.");
                     studentId = r.IsDBNull(0) ? null : r.GetGuid(0);
-                    if (!resolvedEnrId.HasValue && !r.IsDBNull(1)) resolvedEnrId = r.GetGuid(1);
-                    if (!r.IsDBNull(2)) batchId = r.GetGuid(2);
-                }
-
-                if (resolvedEnrId.HasValue && resolvedEnrId.Value != Guid.Empty)
-                {
-                    using var q2 = conn.CreateCommand();
-                    q2.Transaction = tran;
-                    q2.CommandText = "SELECT E_StudentId, E_BatchId FROM dbo.Enrollments_E WHERE E_Id = @Id AND E_TenantId = @TenantId;";
-                    q2.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = resolvedEnrId.Value;
-                    q2.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
-                    using var r2 = await q2.ExecuteReaderAsync();
-                    if (await r2.ReadAsync())
-                    {
-                        studentId ??= r2.GetGuid(0);
-                        batchId ??= r2.IsDBNull(1) ? null : r2.GetGuid(1);
-                    }
-
-                    // Mark Enrollment Withdrawn
-                    using var upE = conn.CreateCommand();
-                    upE.Transaction = tran;
-                    upE.CommandText = @"
-UPDATE dbo.Enrollments_E
-SET E_Status = 'Withdrawn',
-    E_CompletionDate = CAST(SYSUTCDATETIME() AS DATE),
-    E_Remarks = ISNULL(E_Remarks + ' | ', '') + 'Withdrawn: ' + @Reason,
-    E_UpdatedAt = SYSUTCDATETIME()
-WHERE E_Id = @EnrId;";
-                    upE.Parameters.Add("@EnrId", SqlDbType.UniqueIdentifier).Value = resolvedEnrId.Value;
-                    upE.Parameters.Add("@Reason", SqlDbType.NVarChar, 500).Value = reason;
-                    await upE.ExecuteNonQueryAsync();
+                    if (!r.IsDBNull(1)) batchId = r.GetGuid(1);
                 }
 
                 // Release Seat Capacity
@@ -1190,7 +1154,7 @@ WHERE FI_TenantId = @TenantId AND FI_StudentId = @StudentId
 UPDATE dbo.AdmissionApplications_AA
 SET AA_Status = 'Cancelled',
     AA_IsDraft = 0,
-    AA_WaitingListPosition = NULL,
+    AA_IsWaitingList = 0,
     AA_Notes = ISNULL(AA_Notes + ' | ', '') + 'Cancelled: ' + @Reason,
     AA_UpdatedAt = SYSUTCDATETIME()
 WHERE AA_Id = @AppId;";
@@ -1537,25 +1501,25 @@ VALUES (
             AA_GuardianEmail = HasColumn(r, "AA_GuardianEmail") ? r["AA_GuardianEmail"] as string : null,
             AA_GuardianOccupation = HasColumn(r, "AA_GuardianOccupation") ? r["AA_GuardianOccupation"] as string : null,
 
-            AA_AddressLine1 = HasColumn(r, "AA_AddressLine1") ? r["AA_AddressLine1"] as string : null,
+            AA_AddressLine1 = HasColumn(r, "AA_AddressLine1") ? r["AA_AddressLine1"] as string : (HasColumn(r, "AA_CurrentAddress") ? r["AA_CurrentAddress"] as string : null),
             AA_AddressLine2 = HasColumn(r, "AA_AddressLine2") ? r["AA_AddressLine2"] as string : null,
-            AA_City = HasColumn(r, "AA_City") ? r["AA_City"] as string : null,
-            AA_State = HasColumn(r, "AA_State") ? r["AA_State"] as string : null,
-            AA_PostalCode = HasColumn(r, "AA_PostalCode") ? r["AA_PostalCode"] as string : null,
-            AA_Country = HasColumn(r, "AA_Country") ? r["AA_Country"] as string : null,
+            AA_City = HasColumn(r, "AA_City") ? r["AA_City"] as string : (HasColumn(r, "AA_CurrentCity") ? r["AA_CurrentCity"] as string : null),
+            AA_State = HasColumn(r, "AA_State") ? r["AA_State"] as string : (HasColumn(r, "AA_CurrentState") ? r["AA_CurrentState"] as string : null),
+            AA_PostalCode = HasColumn(r, "AA_PostalCode") ? r["AA_PostalCode"] as string : (HasColumn(r, "AA_CurrentPinCode") ? r["AA_CurrentPinCode"] as string : null),
+            AA_Country = HasColumn(r, "AA_Country") ? r["AA_Country"] as string : (HasColumn(r, "AA_CurrentCountry") ? r["AA_CurrentCountry"] as string : null),
             AA_SameAsCurrentAddress = !HasColumn(r, "AA_SameAsCurrentAddress") || r["AA_SameAsCurrentAddress"] == DBNull.Value || Convert.ToBoolean(r["AA_SameAsCurrentAddress"]),
-            AA_PermAddressLine1 = HasColumn(r, "AA_PermAddressLine1") ? r["AA_PermAddressLine1"] as string : null,
+            AA_PermAddressLine1 = HasColumn(r, "AA_PermAddressLine1") ? r["AA_PermAddressLine1"] as string : (HasColumn(r, "AA_PermanentAddress") ? r["AA_PermanentAddress"] as string : null),
             AA_PermAddressLine2 = HasColumn(r, "AA_PermAddressLine2") ? r["AA_PermAddressLine2"] as string : null,
-            AA_PermCity = HasColumn(r, "AA_PermCity") ? r["AA_PermCity"] as string : null,
-            AA_PermState = HasColumn(r, "AA_PermState") ? r["AA_PermState"] as string : null,
-            AA_PermPostalCode = HasColumn(r, "AA_PermPostalCode") ? r["AA_PermPostalCode"] as string : null,
-            AA_PermCountry = HasColumn(r, "AA_PermCountry") ? r["AA_PermCountry"] as string : null,
+            AA_PermCity = HasColumn(r, "AA_PermCity") ? r["AA_PermCity"] as string : (HasColumn(r, "AA_PermanentCity") ? r["AA_PermanentCity"] as string : null),
+            AA_PermState = HasColumn(r, "AA_PermState") ? r["AA_PermState"] as string : (HasColumn(r, "AA_PermanentState") ? r["AA_PermanentState"] as string : null),
+            AA_PermPostalCode = HasColumn(r, "AA_PermPostalCode") ? r["AA_PermPostalCode"] as string : (HasColumn(r, "AA_PermanentPinCode") ? r["AA_PermanentPinCode"] as string : null),
+            AA_PermCountry = HasColumn(r, "AA_PermCountry") ? r["AA_PermCountry"] as string : (HasColumn(r, "AA_PermanentCountry") ? r["AA_PermanentCountry"] as string : null),
 
-            AA_PreviousSchool = HasColumn(r, "AA_PreviousSchool") ? r["AA_PreviousSchool"] as string : null,
+            AA_PreviousSchool = HasColumn(r, "AA_PreviousSchool") ? r["AA_PreviousSchool"] as string : (HasColumn(r, "AA_PreviousSchoolName") ? r["AA_PreviousSchoolName"] as string : null),
             AA_PreviousBoard = HasColumn(r, "AA_PreviousBoard") ? r["AA_PreviousBoard"] as string : null,
-            AA_PreviousGrade = HasColumn(r, "AA_PreviousGrade") ? r["AA_PreviousGrade"] as string : null,
-            AA_PreviousMarks = HasColumn(r, "AA_PreviousMarks") ? r["AA_PreviousMarks"] as string : null,
-            AA_TransferCertificateNumber = HasColumn(r, "AA_TransferCertificateNumber") ? r["AA_TransferCertificateNumber"] as string : null,
+            AA_PreviousGrade = HasColumn(r, "AA_PreviousGrade") ? r["AA_PreviousGrade"] as string : (HasColumn(r, "AA_PreviousClass") ? r["AA_PreviousClass"] as string : null),
+            AA_PreviousMarks = HasColumn(r, "AA_PreviousMarks") && r["AA_PreviousMarks"] != DBNull.Value ? r["AA_PreviousMarks"].ToString() : null,
+            AA_TransferCertificateNumber = HasColumn(r, "AA_TransferCertificateNumber") ? r["AA_TransferCertificateNumber"] as string : (HasColumn(r, "AA_TransferCertificateNo") ? r["AA_TransferCertificateNo"] as string : null),
             AA_TransferCertificateDate = HasColumn(r, "AA_TransferCertificateDate") ? r["AA_TransferCertificateDate"] as DateTime? : null,
 
             AA_ClassId = HasColumn(r, "AA_ClassId") && r["AA_ClassId"] != DBNull.Value ? (Guid?)r["AA_ClassId"] : null,
@@ -1576,17 +1540,19 @@ VALUES (
             AA_ReviewedBy = r["AA_ReviewedBy"] as Guid?,
             AA_Notes = r["AA_Notes"] as string,
 
-            AA_StudentPhotoUrl = HasColumn(r, "AA_StudentPhotoUrl") ? r["AA_StudentPhotoUrl"] as string : null,
-            AA_BirthCertificateUrl = HasColumn(r, "AA_BirthCertificateUrl") ? r["AA_BirthCertificateUrl"] as string : null,
-            AA_TransferCertificateUrl = HasColumn(r, "AA_TransferCertificateUrl") ? r["AA_TransferCertificateUrl"] as string : null,
-            AA_MarksheetUrl = HasColumn(r, "AA_MarksheetUrl") ? r["AA_MarksheetUrl"] as string : null,
-            AA_NationalIdDocUrl = HasColumn(r, "AA_NationalIdDocUrl") ? r["AA_NationalIdDocUrl"] as string : null,
+            AA_StudentPhotoUrl = HasColumn(r, "AA_StudentPhotoUrl") ? r["AA_StudentPhotoUrl"] as string : (HasColumn(r, "AA_PhotoPath") ? r["AA_PhotoPath"] as string : null),
+            AA_BirthCertificateUrl = HasColumn(r, "AA_BirthCertificateUrl") ? r["AA_BirthCertificateUrl"] as string : (HasColumn(r, "AA_BirthCertificateURL") ? r["AA_BirthCertificateURL"] as string : null),
+            AA_TransferCertificateUrl = HasColumn(r, "AA_TransferCertificateUrl") ? r["AA_TransferCertificateUrl"] as string : (HasColumn(r, "AA_TransferCertificateURL") ? r["AA_TransferCertificateURL"] as string : null),
+            AA_MarksheetUrl = HasColumn(r, "AA_MarksheetUrl") ? r["AA_MarksheetUrl"] as string : (HasColumn(r, "AA_PreviousSchoolMarksheetURL") ? r["AA_PreviousSchoolMarksheetURL"] as string : null),
+            AA_NationalIdDocUrl = HasColumn(r, "AA_NationalIdDocUrl") ? r["AA_NationalIdDocUrl"] as string : (HasColumn(r, "AA_AadhaarCardURL") ? r["AA_AadhaarCardURL"] as string : null),
             AA_DocumentVerificationJson = HasColumn(r, "AA_DocumentVerificationJson") ? r["AA_DocumentVerificationJson"] as string : null,
 
             AA_MedicalConditions = HasColumn(r, "AA_MedicalConditions") ? r["AA_MedicalConditions"] as string : null,
-            AA_RequiresTransport = HasColumn(r, "AA_RequiresTransport") && r["AA_RequiresTransport"] != DBNull.Value && Convert.ToBoolean(r["AA_RequiresTransport"]),
+            AA_RequiresTransport = (HasColumn(r, "AA_RequiresTransport") && r["AA_RequiresTransport"] != DBNull.Value && Convert.ToBoolean(r["AA_RequiresTransport"]))
+                                   || (HasColumn(r, "AA_TransportRequired") && r["AA_TransportRequired"] != DBNull.Value && Convert.ToBoolean(r["AA_TransportRequired"])),
             AA_TransportPickupPoint = HasColumn(r, "AA_TransportPickupPoint") ? r["AA_TransportPickupPoint"] as string : null,
-            AA_RequiresHostel = HasColumn(r, "AA_RequiresHostel") && r["AA_RequiresHostel"] != DBNull.Value && Convert.ToBoolean(r["AA_RequiresHostel"]),
+            AA_RequiresHostel = (HasColumn(r, "AA_RequiresHostel") && r["AA_RequiresHostel"] != DBNull.Value && Convert.ToBoolean(r["AA_RequiresHostel"]))
+                                || (HasColumn(r, "AA_HostelRequired") && r["AA_HostelRequired"] != DBNull.Value && Convert.ToBoolean(r["AA_HostelRequired"])),
 
             AA_SecondLanguage = HasColumn(r, "AA_SecondLanguage") ? r["AA_SecondLanguage"] as string : null,
             AA_MotherTongue = HasColumn(r, "AA_MotherTongue") ? r["AA_MotherTongue"] as string : null,
@@ -1606,6 +1572,11 @@ VALUES (
             AA_WaitingListPosition = HasColumn(r, "AA_WaitingListPosition") && r["AA_WaitingListPosition"] != DBNull.Value ? Convert.ToInt32(r["AA_WaitingListPosition"]) : null,
             AA_AdmittedStudentId = HasColumn(r, "AA_AdmittedStudentId") && r["AA_AdmittedStudentId"] != DBNull.Value ? (Guid?)r["AA_AdmittedStudentId"] : null,
             AA_EnrollmentId = HasColumn(r, "AA_EnrollmentId") && r["AA_EnrollmentId"] != DBNull.Value ? (Guid?)r["AA_EnrollmentId"] : null,
+            AA_WindowId = HasColumn(r, "AA_AdmissionWindowId") && r["AA_AdmissionWindowId"] != DBNull.Value ? (Guid?)r["AA_AdmissionWindowId"] : (HasColumn(r, "AA_WindowId") && r["AA_WindowId"] != DBNull.Value ? (Guid?)r["AA_WindowId"] : null),
+            AA_WindowOverrideUsed = HasColumn(r, "AA_WindowOverrideUsed") && r["AA_WindowOverrideUsed"] != DBNull.Value && Convert.ToBoolean(r["AA_WindowOverrideUsed"]),
+            AA_WindowOverrideReason = HasColumn(r, "AA_AdmissionOverrideReason") ? r["AA_AdmissionOverrideReason"] as string : (HasColumn(r, "AA_WindowOverrideReason") ? r["AA_WindowOverrideReason"] as string : null),
+            AA_WindowOverrideBy = HasColumn(r, "AA_WindowOverrideBy") && r["AA_WindowOverrideBy"] != DBNull.Value ? (Guid?)r["AA_WindowOverrideBy"] : null,
+            AA_WindowOverrideAt = HasColumn(r, "AA_WindowOverrideAt") && r["AA_WindowOverrideAt"] != DBNull.Value ? (DateTime?)r["AA_WindowOverrideAt"] : null,
 
             AA_CreatedAt = r.GetDateTime(r.GetOrdinal("AA_CreatedAt")),
             AA_UpdatedAt = r.GetDateTime(r.GetOrdinal("AA_UpdatedAt")),

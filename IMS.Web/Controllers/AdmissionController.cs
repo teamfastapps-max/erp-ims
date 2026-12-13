@@ -13,7 +13,8 @@ namespace IMS.Web.Controllers
     {
         public AdmissionController(
             IAdmissionApplicationService service,
-            ILogger<AdmissionApplicationController> logger) : base(service, logger)
+            ILogger<AdmissionApplicationController> logger,
+            IAdmissionWindowService? windowService = null) : base(service, logger, windowService)
         {
         }
     }

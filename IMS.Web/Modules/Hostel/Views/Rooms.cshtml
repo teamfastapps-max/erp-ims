@@ -1,0 +1,99 @@
+@model HostelPageViewModel
+@{
+    ViewData["Title"] = "Hostel Blocks, Rooms & Beds";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-bed text-primary me-2"></i>Blocks, Rooms &amp; Bed Occupancy</h4>
+            <p class="text-muted small mb-0">Manage hostel blocks, create rooms with auto-generated beds, and inspect live bed occupancy.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" id="btnAddBlock" class="btn btn-outline-primary btn-sm"><i class="fa-solid fa-building me-1"></i>Add Block</button>
+            <button type="button" id="btnAddRoom" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i>Add Room &amp; Beds</button>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2 row g-2 align-items-end small">
+            <div class="col-md-3">
+                <label class="form-label mb-1">Block</label>
+                <select id="fltBlk" class="form-select form-select-sm"><option value="">All Blocks</option>@foreach (var b in Model.Blocks) { <option value="@b.Id">@b.Name (@b.GenderType)</option> }</select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label mb-1">Room Type</label>
+                <select id="fltType" class="form-select form-select-sm"><option value="">All</option><option>Single</option><option>Double</option><option>Triple</option><option>Dormitory</option></select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label mb-1">Room Status</label>
+                <select id="fltRStatus" class="form-select form-select-sm"><option value="">All</option><option>AVAILABLE</option><option>FULL</option><option>MAINTENANCE</option></select>
+            </div>
+            <div class="col-md-3"><label class="form-label mb-1">Search</label><input id="fltRQ" class="form-control form-control-sm" placeholder="Room #..." /></div>
+            <div class="col-md-2"><button id="btnGoRooms" class="btn btn-primary btn-sm w-100">Filter</button></div>
+        </div>
+    </div>
+
+    <div class="row g-3" id="roomsGrid"></div>
+</div>
+
+<!-- MODAL: BLOCK -->
+<div class="modal fade" id="modalBlock" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Hostel Block</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body small row g-2">
+        <div class="col-12"><label class="form-label fw-semibold">Block Name *</label><input id="blkName" class="form-control form-control-sm" /></div>
+        <div class="col-12"><label class="form-label fw-semibold">Type</label><select id="blkGender" class="form-select form-select-sm"><option value="BOYS">Boys</option><option value="GIRLS">Girls</option><option value="COED">Co-Ed</option></select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Address / Wing</label><input id="blkAddr" class="form-control form-control-sm" /></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnSaveBlock" class="btn btn-sm btn-primary">Save Block</button></div>
+</div></div></div>
+
+<!-- MODAL: ROOM -->
+<div class="modal fade" id="modalRoom" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Create Room (Auto-Creates Beds)</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body small row g-2">
+        <div class="col-12"><label class="form-label fw-semibold">Block *</label><select id="rmBlock" class="form-select form-select-sm">@foreach (var b in Model.Blocks) { <option value="@b.Id">@b.Name</option> }</select></div>
+        <div class="col-6"><label class="form-label fw-semibold">Room No *</label><input id="rmNo" class="form-control form-control-sm" /></div>
+        <div class="col-6"><label class="form-label fw-semibold">Floor</label><input type="number" id="rmFloor" class="form-control form-control-sm" value="1" /></div>
+        <div class="col-6"><label class="form-label fw-semibold">Type</label><select id="rmType" class="form-select form-select-sm"><option>Single</option><option selected>Double</option><option>Triple</option><option>Dormitory</option></select></div>
+        <div class="col-6"><label class="form-label fw-semibold">Capacity (Beds)</label><input type="number" id="rmCap" class="form-control form-control-sm" value="2" /></div>
+        <div class="col-12"><label class="form-label fw-semibold">Monthly Rent (₹)</label><input type="number" step="0.01" id="rmRent" class="form-control form-control-sm" value="4000" /></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnSaveRoom" class="btn btn-sm btn-primary">Save Room</button></div>
+</div></div></div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const blkModal = new bootstrap.Modal(document.getElementById('modalBlock'));
+            const rmModal = new bootstrap.Modal(document.getElementById('modalRoom'));
+
+            function loadRooms() {
+                const q = $.param({ blockId: $('#fltBlk').val(), type: $('#fltType').val(), status: $('#fltRStatus').val(), search: $('#fltRQ').val(), pageSize: 100 });
+                $.get('/api/hostel/rooms?' + q).done(res => {
+                    const $g = $('#roomsGrid').empty();
+                    (res.data.items || []).forEach(r => {
+                        let bedsHtml = '';
+                        (r.beds || []).forEach(b => {
+                            const cls = b.status === 'OCCUPIED' ? 'bg-primary text-white' : (b.status === 'MAINTENANCE' ? 'bg-warning text-dark' : 'bg-light border text-success');
+                            const toggle = b.status !== 'OCCUPIED' ? `<button class="btn btn-link p-0 ms-1 small text-decoration-none btn-toggle-bed" data-id="${b.id}" data-next="${b.status === 'AVAILABLE' ? 'MAINTENANCE' : 'AVAILABLE'}" title="Toggle Maintenance"><i class="fa-solid fa-wrench"></i></button>` : '';
+                            bedsHtml += `<div class="rounded p-2 mb-1 small d-flex justify-content-between align-items-center ${cls}"><span><i class="fa-solid fa-bed me-1"></i>Bed ${b.bedNo} ${b.occupantName ? '(' + b.occupantName + ')' : ''}</span><span>${b.status}${toggle}</span></div>`;
+                        });
+                        $g.append(`<div class="col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-header bg-white py-2 d-flex justify-content-between align-items-center"><div><strong>${r.blockName} — ${r.roomNo}</strong><div class="small text-muted">${r.type} | Floor ${r.floor} | ₹${r.monthlyRent}/mo</div></div><span class="badge bg-secondary">${r.status}</span></div><div class="card-body py-2">${bedsHtml}</div></div></div>`);
+                    });
+                });
+            }
+
+            $('#btnGoRooms').on('click', loadRooms);
+            $('#btnAddBlock').on('click', () => blkModal.show());
+            $('#btnSaveBlock').on('click', () => $.ajax({ url: '/api/hostel/blocks', type: 'POST', contentType: 'application/json', data: JSON.stringify({ Name: $('#blkName').val(), GenderType: $('#blkGender').val(), Address: $('#blkAddr').val(), IsActive: true }) }).done(r => { IMSAlert.success(r.message); location.reload(); }));
+            $('#btnAddRoom').on('click', () => rmModal.show());
+            $('#btnSaveRoom').on('click', () => $.ajax({ url: '/api/hostel/rooms', type: 'POST', contentType: 'application/json', data: JSON.stringify({ BlockId: $('#rmBlock').val(), RoomNo: $('#rmNo').val(), Floor: parseInt($('#rmFloor').val() || 1), Type: $('#rmType').val(), Capacity: parseInt($('#rmCap').val() || 2), MonthlyRent: parseFloat($('#rmRent').val() || 0), Status: 'AVAILABLE' }) }).done(r => { IMSAlert.success(r.message); rmModal.hide(); loadRooms(); }));
+            $(document).on('click', '.btn-toggle-bed', function () {
+                $.ajax({ url: `/api/hostel/beds/${$(this).data('id')}/status?status=${$(this).data('next')}`, type: 'PATCH' }).done(r => { IMSAlert.success(r.message); loadRooms(); });
+            });
+
+            loadRooms();
+        })();
+    </script>
+}

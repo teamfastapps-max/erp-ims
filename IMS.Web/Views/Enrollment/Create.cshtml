@@ -13,6 +13,7 @@
 <div>
         <form id="enrollmentCreateForm" asp-controller="Enrollment" asp-action="AddEnrollment" method="post" novalidate>
             @Html.AntiForgeryToken()
+            @await Html.PartialAsync("_AdmissionWindowBanner", Model.WindowStatus)
             <partial name="_Form" model="Model" />
         </form>
 </div>

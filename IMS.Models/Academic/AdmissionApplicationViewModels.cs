@@ -305,6 +305,9 @@ namespace IMS.Models.ViewModels
         public bool OverridePendingDues { get; set; }
         public string? DuesOverrideReason { get; set; }
         public decimal ExistingStudentPendingDues { get; set; }
+        public bool WindowOverrideRequested { get; set; }
+        public string? WindowOverrideReason { get; set; }
+        public IMS.Models.Academic.AdmissionWindowCheckResult? WindowStatus { get; set; }
 
         public List<SelectListItem> DiscountOptions { get; set; } = new();
         public List<SelectListItem> SectionOptions { get; set; } = new();
@@ -454,6 +457,10 @@ namespace IMS.Models.ViewModels
         public string? AA_InstallmentPlan { get; set; }
         public string? AA_FeeOverrideReason { get; set; }
         public int? AA_WaitingListPosition { get; set; }
+        public Guid? AA_WindowId { get; set; }
+        public bool AA_WindowOverrideUsed { get; set; }
+        public string? AA_WindowOverrideReason { get; set; }
+        public IMS.Models.Academic.AdmissionWindowCheckResult? WindowStatus { get; set; }
         public string? BatchName { get; set; }
         public int? BatchCapacity { get; set; }
         public int? BatchSeatsAvailable { get; set; }
@@ -591,6 +598,8 @@ namespace IMS.Models.ViewModels
         public Guid? FeeStructureId { get; set; }
         public Guid? DiscountId { get; set; }
         public bool AllowWaitlistOverride { get; set; }
+        public string? WindowOverrideReason { get; set; }
+        public bool WindowOverrideRequested { get; set; }
         public DateTime? ContactStartDate { get; set; } = DateTime.Today;
         public DateTime? ContactEndDate { get; set; } = DateTime.Today.AddDays(14);
         public string? ContactOfficeNotes { get; set; }
@@ -636,6 +645,8 @@ namespace IMS.Models.ViewModels
         public bool AllowFeeOverride { get; set; }
         public bool AllowCapacityOverride { get; set; }
         public bool AllowWaitlistOverride { get; set; }
+        public string? WindowOverrideReason { get; set; }
+        public bool WindowOverrideRequested { get; set; }
         public bool AllowPartialPayment { get; set; } = true;
         public bool SimulatePaymentFailure { get; set; }
         public bool FailPaymentSimulation { get => SimulatePaymentFailure; set => SimulatePaymentFailure = value; }
@@ -716,6 +727,9 @@ namespace IMS.Models.ViewModels
 
         public bool OverridePendingDues { get; set; }
         public string? DuesOverrideReason { get; set; }
+        public bool WindowOverrideRequested { get; set; }
+        public string? WindowOverrideReason { get; set; }
+        public IMS.Models.Academic.AdmissionWindowCheckResult? WindowStatus { get; set; }
 
         public bool RecordPayment { get; set; } = true;
         public decimal PaidAmount { get; set; }

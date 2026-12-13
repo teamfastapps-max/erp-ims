@@ -547,6 +547,28 @@
             </p>
         </div>
 
+        @{
+            ViewData["IsPublicAdmission"] = true;
+            var newWin = ViewBag.NewWindowStatus as IMS.Models.Academic.AdmissionWindowCheckResult;
+            var reWin = ViewBag.ReadmissionWindowStatus as IMS.Models.Academic.AdmissionWindowCheckResult;
+            var activeWin = Model.WindowStatus ?? newWin;
+            bool publicBlocked = activeWin != null && !activeWin.Allowed;
+        }
+        <div class="row g-2 mb-3">
+            @if (newWin != null)
+            {
+                <div class="col-md-6">
+                    @await Html.PartialAsync("_AdmissionWindowBanner", newWin)
+                </div>
+            }
+            @if (reWin != null)
+            {
+                <div class="col-md-6">
+                    @await Html.PartialAsync("_AdmissionWindowBanner", reWin)
+                </div>
+            }
+        </div>
+
         @if (TempData["AdmissionSuccess"] != null)
         {
             <div class="alert alert-success border-0 shadow-sm rounded-4 p-4 mb-4 text-center">
@@ -1063,7 +1085,7 @@
                                 <i class="bi bi-printer me-1"></i> Preview &amp; Print Slip
                             </button>
 
-                            <button type="submit" class="btn btn-success rounded-pill px-5 py-2 fw-bold shadow" id="btnDirectSubmit" style="display:none;">
+                            <button type="submit" class="btn btn-success rounded-pill px-5 py-2 fw-bold shadow" id="btnDirectSubmit" style="display:none;" @(publicBlocked ? "disabled" : "")>
                                 <i class="bi bi-send-fill me-2"></i> Submit Application
                             </button>
                         </div>

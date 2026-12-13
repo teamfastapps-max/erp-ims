@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using IMS.DAL.Interfaces;
+using IMS.Helpers.Security;
 using IMS.Models.Portal;
 using IMS.Services.Interfaces;
 
@@ -387,41 +388,9 @@ namespace IMS.Services
         }
 
         #region Password Hashing Helper
-        private static string HashPassword(string password)
-        {
-            byte[] salt = new byte[16];
-            using (var rng = RandomNumberGenerator.Create())
-            {
-                rng.GetBytes(salt);
-            }
+        private static string HashPassword(string password) => PortalPasswordHelper.HashPassword(password);
 
-            using var pbkdf2 = new Rfc2898DeriveBytes(password, salt, 10000, HashAlgorithmName.SHA256);
-            byte[] hash = pbkdf2.GetBytes(32);
-
-            return $"{Convert.ToBase64String(salt)}:{Convert.ToBase64String(hash)}";
-        }
-
-        private static bool VerifyPassword(string enteredPassword, string storedHash)
-        {
-            if (string.IsNullOrEmpty(storedHash)) return false;
-
-            // Plaintext fallback check (if legacy or admin-seeded plain text)
-            if (!storedHash.Contains(":"))
-            {
-                return enteredPassword == storedHash;
-            }
-
-            var parts = storedHash.Split(':');
-            if (parts.Length != 2) return false;
-
-            byte[] salt = Convert.FromBase64String(parts[0]);
-            byte[] storedSubkey = Convert.FromBase64String(parts[1]);
-
-            using var pbkdf2 = new Rfc2898DeriveBytes(enteredPassword, salt, 10000, HashAlgorithmName.SHA256);
-            byte[] generatedSubkey = pbkdf2.GetBytes(32);
-
-            return CryptographicOperations.FixedTimeEquals(storedSubkey, generatedSubkey);
-        }
+        private static bool VerifyPassword(string enteredPassword, string storedHash) => PortalPasswordHelper.VerifyPassword(enteredPassword, storedHash);
         #endregion
     }
 }

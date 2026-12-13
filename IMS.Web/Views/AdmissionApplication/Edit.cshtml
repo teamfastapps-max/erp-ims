@@ -17,16 +17,63 @@
 @section Scripts {
 <script>
 $(function () {
+    // Date Pickers (matching Staff / Students / Enrollment pages)
+    if (typeof IMSDatePicker !== 'undefined') {
+        IMSDatePicker.init({
+            input: '#AA_DateOfBirth',
+            format: 'dd/MM/yyyy',
+            valueFormat: 'yyyy-MM-dd',
+            placeholder: 'DD/MM/YYYY',
+            allowFutureDates: false
+        });
+        IMSDatePicker.init({
+            input: '#AA_TransferCertificateDate',
+            format: 'dd/MM/yyyy',
+            valueFormat: 'yyyy-MM-dd',
+            placeholder: 'DD/MM/YYYY',
+            allowFutureDates: false
+        });
+    }
+
+    // Load all Master & Lookup Dropdowns cleanly
     Dropdown.load({ element: '#AA_BranchId', entityType: 'Branch', defaultText: '-- Select Campus --', includeDefault: true, selectedValue: $('#AA_BranchId').data('selected-value') });
     Dropdown.load({ element: '#AA_AcademicYearId', entityType: 'AcademicYear', defaultText: '-- Select Year --', includeDefault: true, selectedValue: $('#AA_AcademicYearId').data('selected-value') });
-    Dropdown.load({ element: '#AA_ClassId', entityType: 'Class', defaultText: '-- Select Class --', includeDefault: true, selectedValue: $('#AA_ClassId').data('selected-value') });
-    Dropdown.load({ element: '#AA_SectionId', entityType: 'Section', defaultText: '-- Select Section --', includeDefault: true, selectedValue: $('#AA_SectionId').data('selected-value') });
-    Dropdown.load({ element: '#AA_CourseId', entityType: 'Course', defaultText: '-- Select Course/Grade --', includeDefault: true, selectedValue: $('#AA_CourseId').data('selected-value') });
-    Dropdown.load({ element: '#AA_BatchId', entityType: 'Batch', defaultText: '-- Select Batch (Optional) --', includeDefault: true, selectedValue: $('#AA_BatchId').data('selected-value') });
+    Dropdown.load({ element: '#AA_ClassId', entityType: 'Class', defaultText: '-- Select Class --', includeDefault: true, selectedValue: $('#AA_ClassId').data('selected-value'), success: refreshDependentFeeAndBatches });
+    Dropdown.load({ element: '#AA_SectionId', entityType: 'Section', parentId: $('#AA_ClassId').data('selected-value') || null, defaultText: '-- Select Section --', includeDefault: true, selectedValue: $('#AA_SectionId').data('selected-value') });
+    Dropdown.load({ element: '#AA_CourseId', entityType: 'Course', defaultText: '-- Select Course/Grade --', includeDefault: true, selectedValue: $('#AA_CourseId').data('selected-value'), success: refreshDependentFeeAndBatches });
+    Dropdown.load({ element: '#AA_BatchId', entityType: 'Batch', parentId: $('#AA_CourseId').data('selected-value') || $('#AA_ClassId').data('selected-value') || null, defaultText: '-- Select Batch (Optional) --', includeDefault: true, selectedValue: $('#AA_BatchId').data('selected-value') });
     Dropdown.load({ element: '#AA_FeeStructureId', entityType: 'FeeStructure', defaultText: '-- Select Fee Structure --', includeDefault: true, selectedValue: $('#AA_FeeStructureId').data('selected-value') });
+    Dropdown.load({ element: '#AA_Gender', entityType: 'Gender', defaultText: '-- Select Gender --', includeDefault: true, selectedValue: $('#AA_Gender').data('selected-value') });
     Dropdown.load({ element: '#AA_BloodGroup', entityType: 'BloodGroup', defaultText: '-- Select Blood Group --', includeDefault: true, selectedValue: $('#AA_BloodGroup').data('selected-value') });
+    Dropdown.load({ element: '#AA_Category', entityType: 'Category', defaultText: '-- Select Category --', includeDefault: true, selectedValue: $('#AA_Category').data('selected-value') });
+    Dropdown.load({ element: '#AA_Religion', entityType: 'Religion', defaultText: '-- Select Religion --', includeDefault: true, selectedValue: $('#AA_Religion').data('selected-value') });
     Dropdown.load({ element: '#AA_GuardianRelation', entityType: 'Relation', defaultText: '-- Select Relation --', includeDefault: true, selectedValue: $('#AA_GuardianRelation').data('selected-value') });
-    Dropdown.load({ element: '#AA_Status', entityType: 'AdmissionStatus', defaultText: '-- Select Status --', includeDefault: false, selectedValue: $('#AA_Status').data('selected-value') });
+    Dropdown.load({ element: '#AA_Status', entityType: 'AdmissionStatus', defaultText: '-- Select Status --', includeDefault: false, selectedValue: $('#AA_Status').data('selected-value') || 'Submitted' });
+
+    function refreshDependentFeeAndBatches() {
+        var ay = $('#AA_AcademicYearId').val() || '';
+        var courseId = $('#AA_CourseId').val() || $('#AA_ClassId').val() || '';
+        var admType = $('#AA_AdmissionType').val() || 'New Admission';
+        if (courseId) {
+            Dropdown.load({ element: '#AA_SectionId', entityType: 'Section', parentId: courseId, defaultText: '-- Select Section --', includeDefault: true, selectedValue: $('#AA_SectionId').val() || $('#AA_SectionId').data('selected-value') });
+            Dropdown.load({ element: '#AA_BatchId', entityType: 'Batch', parentId: courseId, defaultText: '-- Select Batch --', includeDefault: true, selectedValue: $('#AA_BatchId').val() || $('#AA_BatchId').data('selected-value') });
+        }
+        $.get('/AdmissionApplication/GetDependentFeeStructures', { academicYearId: ay, courseId: courseId, admissionType: admType }, function (res) {
+            if (res && res.success && Array.isArray(res.data)) {
+                var $fs = $('#AA_FeeStructureId');
+                var prev = $fs.val() || $fs.data('selected-value');
+                if (res.data.length > 0) {
+                    $fs.empty().append('<option value="">-- Select Matching Fee Structure --</option>');
+                    res.data.forEach(function (item) {
+                        var sel = prev && prev.toLowerCase() === item.value.toLowerCase() ? ' selected' : '';
+                        $fs.append('<option value="' + item.value + '"' + sel + '>' + $('<div>').text(item.text).html() + '</option>');
+                    });
+                }
+            }
+        });
+    }
+
+    $('#AA_ClassId, #AA_CourseId, #AA_AcademicYearId, #AA_AdmissionType').on('change', refreshDependentFeeAndBatches);
 
     function submitEdit(asDraft) {
         var form = document.getElementById("aaEditForm");
