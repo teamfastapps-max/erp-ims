@@ -10,7 +10,7 @@ COPY IMS.Services/IMS.Services.csproj IMS.Services/
 RUN dotnet restore IMS.Web/IMS.Web.csproj
 
 COPY . ./
-RUN dotnet publish VIMS.Web/VIMS.Web.csproj -c Release -o /app/publish /p:UseAppHost=false
+RUN dotnet publish IMS.Web/IMS.Web.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app
@@ -21,4 +21,4 @@ COPY --from=build /app/publish ./
 
 EXPOSE 8080
 
-ENTRYPOINT ["dotnet", "VIMS.Web.dll"]
+ENTRYPOINT ["dotnet", "IMS.Web.dll"]
