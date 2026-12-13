@@ -26,30 +26,53 @@ namespace IMS.Web.Controllers
             _sessionService = sessionService;
             _redis = redis;
         }
-        public IActionResult Index()
+        private static Guid ResolveSiteTenantId(IConfiguration config)
         {
-            if (!User.Identity.IsAuthenticated)
+            var cfg = config["AppSettings:TenantId"];
+            return Guid.TryParse(cfg, out var tid) && tid != Guid.Empty ? tid : HardcodedMasterData.CurrentTenantId;
+        }
+
+        public async Task<IActionResult> Index(
+            [FromServices] ITenantWebsiteService websiteService,
+            [FromServices] IConfiguration config)
+        {
+            if (User.Identity?.IsAuthenticated == true)
             {
-                return View(); 
+                return RedirectToAction("Dashboard");
             }
-            return RedirectToAction("Dashboard");
+
+            var vm = await websiteService.GetPublicHomeDataAsync(ResolveSiteTenantId(config));
+            return View(vm);
         }
 
         //[Authorize(Roles = AppRoles.TenantAdmin)]
         [Authorize]
         [Permission(Permissions.ViewDashboard)]
-        public async Task<IActionResult> Dashboard([FromServices] IExamService examService, [FromServices] IAdmissionWindowService? windowService = null)
+        public async Task<IActionResult> Dashboard(
+            [FromServices] IExamService examService,
+            [FromServices] IAdminDashboardService dashboardService,
+            [FromServices] IConfiguration config,
+            [FromServices] IAdmissionWindowService? windowService = null)
         {
             var tenantRaw = User.FindFirst("tenant_id")?.Value;
-            var tenantId = Guid.TryParse(tenantRaw, out var tid) && tid != Guid.Empty ? tid : HardcodedMasterData.CurrentTenantId;
+            var tenantId = Guid.TryParse(tenantRaw, out var tid) && tid != Guid.Empty ? tid : ResolveSiteTenantId(config);
             var userRaw = User.FindFirst("user_id")?.Value ?? User.FindFirst("sub")?.Value;
             var userId = Guid.TryParse(userRaw, out var uid) ? uid : Guid.Empty;
             bool isAdmin = User.IsInRole(AppRoles.TenantAdmin) || User.IsInRole("SYSTEM_ADMIN");
 
-            ViewBag.ExamDashboard = await examService.GetDashboardSummaryAsync(tenantId, isAdmin ? null : userId);
+            var examTask = examService.GetDashboardSummaryAsync(tenantId, isAdmin ? null : userId);
+            var dashTask = dashboardService.GetSummaryAsync(tenantId);
+            var windowTask = windowService != null
+                ? windowService.GetDashboardSummaryAsync(tenantId, notifyClosingSoon: isAdmin)
+                : Task.FromResult<IMS.Models.Academic.AdmissionDashboardSummaryViewModel?>(null);
+
+            await Task.WhenAll(examTask, dashTask, windowTask);
+
+            ViewBag.ExamDashboard = await examTask;
             if (windowService != null)
-                ViewBag.AdmissionWindowDashboard = await windowService.GetDashboardSummaryAsync(tenantId, notifyClosingSoon: isAdmin);
-            return View();
+                ViewBag.AdmissionWindowDashboard = await windowTask;
+
+            return View(await dashTask);
         }
 
         [Authorize(Roles = AppRoles.TenantAdmin)]
@@ -79,10 +102,22 @@ namespace IMS.Web.Controllers
             return View();
         }
         [AllowAnonymous]
-        public IActionResult About() => View();
+        public async Task<IActionResult> About(
+            [FromServices] ITenantWebsiteService websiteService,
+            [FromServices] IConfiguration config)
+        {
+            var site = await websiteService.GetByTenantIdAsync(ResolveSiteTenantId(config));
+            return View(site);
+        }
 
         [AllowAnonymous]
-        public IActionResult Academics() => View();
+        public async Task<IActionResult> Academics(
+            [FromServices] ITenantWebsiteService websiteService,
+            [FromServices] IConfiguration config)
+        {
+            var vm = await websiteService.GetPublicAcademicsAsync(ResolveSiteTenantId(config));
+            return View(vm);
+        }
 
         [AllowAnonymous]
         [HttpGet]
@@ -363,16 +398,34 @@ namespace IMS.Web.Controllers
         }
 
         [AllowAnonymous]
-        public IActionResult Notices() => View();
+        public async Task<IActionResult> Notices(
+            [FromServices] ITenantWebsiteService websiteService,
+            [FromServices] IConfiguration config)
+        {
+            var vm = await websiteService.GetPublicNoticesAsync(ResolveSiteTenantId(config));
+            return View(vm);
+        }
 
         [AllowAnonymous]
-        public IActionResult Gallery() => View();
+        public async Task<IActionResult> Gallery(
+            [FromServices] ITenantWebsiteService websiteService,
+            [FromServices] IConfiguration config)
+        {
+            var site = await websiteService.GetByTenantIdAsync(ResolveSiteTenantId(config));
+            return View(site);
+        }
 
         [AllowAnonymous]
         public IActionResult Calendar() => View();
 
         [AllowAnonymous]
-        public IActionResult Contact() => View();
+        public async Task<IActionResult> Contact(
+            [FromServices] ITenantWebsiteService websiteService,
+            [FromServices] IConfiguration config)
+        {
+            var site = await websiteService.GetByTenantIdAsync(ResolveSiteTenantId(config));
+            return View(site);
+        }
 
         [AllowAnonymous]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

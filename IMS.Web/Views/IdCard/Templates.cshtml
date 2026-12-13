@@ -2,85 +2,82 @@
 @{
     ViewData["Title"] = "ID Card Templates";
     bool portalEnabled = ViewBag.StudentPortalEnabled is bool pe && pe;
+    string schoolName = ViewBag.SchoolName as string ?? "INSTITUTE OF EDUCATION";
 }
 
-<div class="container-fluid py-3">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-            <h4 class="fw-bold mb-1"><i class="fa-solid fa-layer-group text-primary me-2"></i>ID Card Template Manager</h4>
-            <p class="text-muted small mb-0">Design dynamic CR80 / custom card layouts for Students and Staff with live sample preview.</p>
-        </div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <div class="form-check form-switch border rounded-pill px-3 py-1 bg-white shadow-sm">
-                <input class="form-check-input ms-0 me-2" type="checkbox" id="chkStudentPortalToggle" @(portalEnabled ? "checked" : "")>
-                <label class="form-check-label small fw-semibold" for="chkStudentPortalToggle">Student Portal ID Download</label>
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">ID card templates</h1>
+        <div class="ims-header-actions">
+            <div class="ims-btn" style="cursor:default;">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="chkStudentPortalToggle" @(portalEnabled ? "checked" : "")>
+                    <label class="form-check-label" for="chkStudentPortalToggle">Student portal download</label>
+                </div>
             </div>
-            <button type="button" id="btnNewTemplate" class="btn btn-primary btn-sm">
-                <i class="fa-solid fa-plus me-1"></i>New Template
-            </button>
-            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
-                <i class="fa-solid fa-id-card me-1"></i>Bulk Print
-            </a>
+            <a asp-action="Index" class="ims-btn">Bulk print</a>
+            <button type="button" id="btnNewTemplate" class="ims-btn ims-btn-primary">+ New template</button>
         </div>
     </div>
 
-    <div class="row g-3" id="templateGrid">
-        @foreach (var t in Model)
-        {
-            <div class="col-md-6 col-xl-4">
-                <div class="card border-0 shadow-sm h-100">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                            <div>
-                                <span class="badge @(t.ICT_CardType == "STAFF" ? "bg-success-subtle text-success" : "bg-primary-subtle text-primary") mb-1">@t.ICT_CardType</span>
+    @if (!Model.Any())
+    {
+        <div class="ims-card">
+            <div class="ims-empty">No ID card templates found.</div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3" id="templateGrid">
+            @foreach (var t in Model)
+            {
+                <div class="col-md-6 col-xl-4">
+                    <div class="ims-card ims-card-pad h-100 d-flex flex-column justify-content-between mb-0">
+                        <div>
+                            <div class="d-flex flex-wrap align-items-center gap-1 mb-2">
+                                <span class="ims-pill @(t.ICT_CardType == "STAFF" ? "ims-pill-ok" : "ims-pill-brand")">@t.ICT_CardType</span>
                                 @if (t.ICT_IsDefault)
                                 {
-                                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle mb-1">Default</span>
+                                    <span class="ims-pill ims-pill-warn">Default</span>
                                 }
-                                <span class="badge @(t.ICT_IsActive ? "bg-success" : "bg-secondary") mb-1">@(t.ICT_IsActive ? "Active" : "Inactive")</span>
-                                <h6 class="fw-bold mb-0">@t.ICT_Name</h6>
+                                <span class="ims-pill @(t.ICT_IsActive ? "ims-pill-ok" : "ims-pill-neutral")">@(t.ICT_IsActive ? "Active" : "Inactive")</span>
+                            </div>
+                            <div class="ims-card-title mb-1">@t.ICT_Name</div>
+                            <div class="ims-cell-sub mb-3">
+                                @t.ICT_WidthMm &times; @t.ICT_HeightMm mm &bull; @t.ICT_Orientation
                             </div>
                         </div>
-                        <div class="small text-muted mb-3">
-                            Size: <strong>@t.ICT_WidthMm &times; @t.ICT_HeightMm mm</strong> &bull; Orientation: <strong>@t.ICT_Orientation</strong>
-                        </div>
-                        <div class="d-flex flex-wrap gap-1">
-                            <a href="@Url.Action("PreviewTemplate", "IdCard", new { id = t.ICT_Id })" target="_blank" class="btn btn-outline-primary btn-sm">
-                                <i class="fa-solid fa-eye me-1"></i>Preview PDF
-                            </a>
-                            <button type="button" class="btn btn-outline-secondary btn-sm btn-edit-tpl" data-id="@t.ICT_Id">
-                                <i class="fa-solid fa-pen me-1"></i>Edit
-                            </button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm btn-clone-tpl" data-id="@t.ICT_Id">
-                                <i class="fa-solid fa-copy me-1"></i>Clone
-                            </button>
+                        <div class="d-flex flex-wrap align-items-center gap-1 pt-2" style="border-top:1px solid var(--ims-line);">
+                            <a href="@Url.Action("PreviewTemplate", "IdCard", new { id = t.ICT_Id })" target="_blank" class="ims-btn ims-btn-sm">Preview PDF</a>
+                            <button type="button" class="ims-btn ims-btn-sm btn-edit-tpl" data-id="@t.ICT_Id">Edit</button>
+                            <button type="button" class="ims-btn ims-btn-sm btn-clone-tpl" data-id="@t.ICT_Id">Clone</button>
                             @if (!t.ICT_IsDefault && t.ICT_IsActive)
                             {
-                                <button type="button" class="btn btn-outline-warning btn-sm btn-default-tpl" data-id="@t.ICT_Id">Set Default</button>
+                                <button type="button" class="ims-btn ims-btn-sm btn-default-tpl" data-id="@t.ICT_Id">Set default</button>
                             }
-                            <button type="button" class="btn btn-outline-dark btn-sm btn-toggle-tpl" data-id="@t.ICT_Id" data-active="@(!t.ICT_IsActive)">
+                            <button type="button" class="ims-btn ims-btn-sm btn-toggle-tpl" data-id="@t.ICT_Id" data-active="@(!t.ICT_IsActive)">
                                 @(t.ICT_IsActive ? "Deactivate" : "Activate")
                             </button>
                             @if (!t.ICT_IsDefault)
                             {
-                                <button type="button" class="btn btn-outline-danger btn-sm btn-delete-tpl" data-id="@t.ICT_Id">
-                                    <i class="fa-solid fa-trash"></i>
+                                <button type="button" class="ims-icon-btn danger btn-delete-tpl ms-auto" data-id="@t.ICT_Id" data-name="@t.ICT_Name" title="Delete template">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
                                 </button>
                             }
                         </div>
                     </div>
                 </div>
-            </div>
-        }
-    </div>
+            }
+        </div>
+    }
 </div>
 
 <!-- Template Designer Modal with Live Front/Back Preview -->
 <div class="modal fade" id="templateDesignerModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
+        <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title fw-bold"><i class="fa-solid fa-wand-magic-sparkles text-primary me-2"></i>ID Card Template Designer</h5>
+                <h5 class="modal-title">ID card template designer</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
@@ -88,85 +85,85 @@
                 <input type="hidden" id="tplId" />
                 <div class="row g-3">
                     <div class="col-lg-7">
-                        <div class="row g-2 mb-2">
+                        <div class="row g-2 mb-3">
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Template Name</label>
-                                <input type="text" id="tplName" class="form-control form-control-sm" placeholder="e.g. Modern Student CR80" />
+                                <label class="form-label" for="tplName">Template name <span class="text-danger">*</span></label>
+                                <input type="text" id="tplName" class="form-control" required />
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label small fw-semibold">Card Type</label>
-                                <select id="tplCardType" class="form-select form-select-sm">
+                                <label class="form-label" for="tplCardType">Card type</label>
+                                <select id="tplCardType" class="form-select">
                                     <option value="STUDENT">STUDENT</option>
                                     <option value="STAFF">STAFF</option>
                                 </select>
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label small fw-semibold">Orientation</label>
-                                <select id="tplOrientation" class="form-select form-select-sm">
+                                <label class="form-label" for="tplOrientation">Orientation</label>
+                                <select id="tplOrientation" class="form-select">
                                     <option value="Landscape">Landscape</option>
                                     <option value="Portrait">Portrait</option>
                                 </select>
                             </div>
                         </div>
 
-                        <div class="row g-2 mb-2">
+                        <div class="row g-2 mb-3">
                             <div class="col-md-3">
-                                <label class="form-label small fw-semibold">Width (mm)</label>
-                                <input type="number" id="tplWidth" class="form-control form-control-sm" value="85.60" step="0.1" />
+                                <label class="form-label" for="tplWidth">Width (mm)</label>
+                                <input type="number" id="tplWidth" class="form-control" value="85.60" step="0.1" />
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label small fw-semibold">Height (mm)</label>
-                                <input type="number" id="tplHeight" class="form-control form-control-sm" value="54.00" step="0.1" />
+                                <label class="form-label" for="tplHeight">Height (mm)</label>
+                                <input type="number" id="tplHeight" class="form-control" value="54.00" step="0.1" />
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label small fw-semibold">Header Color</label>
-                                <input type="color" id="tplHeaderBg" class="form-control form-control-color form-control-sm w-100" value="#0F2A4A" />
+                                <label class="form-label" for="tplHeaderBg">Header color</label>
+                                <input type="color" id="tplHeaderBg" class="form-control form-control-color w-100" value="#0f766e" />
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label small fw-semibold">Accent Color</label>
-                                <input type="color" id="tplAccentColor" class="form-control form-control-color form-control-sm w-100" value="#2563EB" />
+                                <label class="form-label" for="tplAccentColor">Accent color</label>
+                                <input type="color" id="tplAccentColor" class="form-control form-control-color w-100" value="#1b2230" />
                             </div>
                         </div>
 
-                        <div class="row g-2 mb-2">
+                        <div class="row g-2 mb-3">
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Front Title Banner</label>
-                                <input type="text" id="tplFrontTitle" class="form-control form-control-sm" value="STUDENT IDENTITY CARD" />
+                                <label class="form-label" for="tplFrontTitle">Front title</label>
+                                <input type="text" id="tplFrontTitle" class="form-control" value="STUDENT IDENTITY CARD" />
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Back Return Note</label>
-                                <input type="text" id="tplBackFooter" class="form-control form-control-sm" value="If found, please return to the School Office." />
+                                <label class="form-label" for="tplBackFooter">Back footer note</label>
+                                <input type="text" id="tplBackFooter" class="form-control" value="If found, please return to the school office." />
                             </div>
                         </div>
 
-                        <div class="d-flex flex-wrap gap-3 my-2 small">
-                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tplShowLogo" checked><label class="form-check-label" for="tplShowLogo">School Logo</label></div>
-                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tplShowPhoto" checked><label class="form-check-label" for="tplShowPhoto">Person Photo</label></div>
-                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tplShowQr" checked><label class="form-check-label" for="tplShowQr">QR Code</label></div>
-                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tplShowSig" checked><label class="form-check-label" for="tplShowSig">Signature</label></div>
-                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tplIsDefault"><label class="form-check-label" for="tplIsDefault">Set as Default</label></div>
+                        <div class="d-flex flex-wrap gap-3 my-3">
+                            <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="tplShowLogo" checked><label class="form-check-label" for="tplShowLogo">School logo</label></div>
+                            <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="tplShowPhoto" checked><label class="form-check-label" for="tplShowPhoto">Photo</label></div>
+                            <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="tplShowQr" checked><label class="form-check-label" for="tplShowQr">QR code</label></div>
+                            <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="tplShowSig" checked><label class="form-check-label" for="tplShowSig">Signature</label></div>
+                            <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="tplIsDefault"><label class="form-check-label" for="tplIsDefault">Default</label></div>
                         </div>
 
-                        <div class="border rounded p-2 mb-2 bg-light small">
-                            <div class="fw-semibold mb-1">Front &amp; Back Visible Fields</div>
-                            <div class="row g-1" id="tplFieldCheckboxes"></div>
+                        <div class="p-3 rounded-3 mb-3" style="background:var(--ims-head); border:1px solid var(--ims-line);">
+                            <div class="ims-card-title mb-2" style="font-size:13.5px;">Visible fields</div>
+                            <div class="row g-2 small" id="tplFieldCheckboxes"></div>
                         </div>
 
-                        <div class="row g-2 mb-2 small">
+                        <div class="row g-2">
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold mb-1">Front Background Image (Optional)</label>
-                                <div class="input-group input-group-sm">
-                                    <input type="text" id="tplFrontBgUrl" class="form-control" placeholder="/uploads/..." readonly />
+                                <label class="form-label" for="tplFrontBgUrl">Front background image</label>
+                                <div class="input-group">
+                                    <input type="text" id="tplFrontBgUrl" class="form-control" readonly />
                                     <input type="file" class="d-none tpl-upload" data-target="#tplFrontBgUrl" data-kind="frontbg" accept="image/png,image/jpeg,image/webp" />
-                                    <button type="button" class="btn btn-outline-secondary btn-trigger-upload">Upload</button>
+                                    <button type="button" class="ims-btn btn-trigger-upload">Upload</button>
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold mb-1">Authority Signature Image (Optional)</label>
-                                <div class="input-group input-group-sm">
-                                    <input type="text" id="tplSignatureUrl" class="form-control" placeholder="/uploads/..." readonly />
+                                <label class="form-label" for="tplSignatureUrl">Authority signature</label>
+                                <div class="input-group">
+                                    <input type="text" id="tplSignatureUrl" class="form-control" readonly />
                                     <input type="file" class="d-none tpl-upload" data-target="#tplSignatureUrl" data-kind="signature" accept="image/png,image/jpeg,image/webp" />
-                                    <button type="button" class="btn btn-outline-secondary btn-trigger-upload">Upload</button>
+                                    <button type="button" class="ims-btn btn-trigger-upload">Upload</button>
                                 </div>
                             </div>
                         </div>
@@ -174,19 +171,17 @@
 
                     <!-- Live Preview Pane -->
                     <div class="col-lg-5">
-                        <div class="border rounded-3 p-3 bg-light h-100">
-                            <div class="fw-semibold small text-uppercase text-muted mb-2">Live Front &amp; Back Sample Preview</div>
-                            <div id="liveFrontCard" class="rounded-3 shadow-sm overflow-hidden mb-3 bg-white border"></div>
-                            <div id="liveBackCard" class="rounded-3 shadow-sm overflow-hidden bg-white border"></div>
+                        <div class="p-3 rounded-3 h-100" style="background:var(--ims-head); border:1px solid var(--ims-line);">
+                            <div class="ims-cell-sub fw-semibold mb-2">Live preview</div>
+                            <div id="liveFrontCard" class="rounded-3 overflow-hidden mb-3" style="background:var(--ims-card); border:1px solid var(--ims-line);"></div>
+                            <div id="liveBackCard" class="rounded-3 overflow-hidden" style="background:var(--ims-card); border:1px solid var(--ims-line);"></div>
                         </div>
                     </div>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Close</button>
-                <button type="button" id="btnSaveTemplate" class="btn btn-primary btn-sm px-4">
-                    <i class="fa-solid fa-floppy-disk me-1"></i>Save Template
-                </button>
+                <button type="button" class="ims-btn" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="btnSaveTemplate" class="ims-btn ims-btn-primary">Save template</button>
             </div>
         </div>
     </div>
@@ -197,31 +192,35 @@
         (function () {
             "use strict";
             var templates = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model));
+            var schoolName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(schoolName));
             var modal = new bootstrap.Modal(document.getElementById("templateDesignerModal"));
 
-            var FRONT_FIELD_DEFS = [
-                { key: "FullName", label: "Full Name", side: "front", sample: "Sourav Ganguly" },
-                { key: "AdmissionNumber", label: "Adm / Emp No", side: "front", sample: "ADM-2026-1001" },
+            var FIELD_DEFS = [
+                { key: "FullName", label: "Full Name", side: "front", sample: "Student Name" },
+                { key: "AdmissionNumber", label: "Adm / Emp No", side: "front", sample: "ADM-2026-0001" },
                 { key: "ClassSectionRoll", label: "Class / Designation", side: "front", sample: "Class X - A | Roll 11" },
                 { key: "SessionName", label: "Academic Session", side: "front", sample: "Academic Session 2026" },
                 { key: "BloodGroup", label: "Blood Group", side: "front", sample: "B+" },
                 { key: "DateOfBirth", label: "Date of Birth", side: "front", sample: "08 Jul 2010" },
                 { key: "ValidUntil", label: "Valid Thru", side: "front", sample: "31 Dec 2026" },
-                { key: "GuardianName", label: "Guardian Name", side: "back", sample: "Chandi Ganguly" },
-                { key: "EmergencyContact", label: "Emergency Contact", side: "back", sample: "9830101001" },
-                { key: "Phone", label: "Phone", side: "back", sample: "9830101001" },
-                { key: "Address", label: "Address", side: "back", sample: "42 Behala, Kolkata" },
-                { key: "TransportRoute", label: "Bus Route", side: "back", sample: "Salt Lake Express" },
+                { key: "GuardianName", label: "Guardian Name", side: "back", sample: "Guardian Name" },
+                { key: "EmergencyContact", label: "Emergency Contact", side: "back", sample: "9830000000" },
+                { key: "Phone", label: "Phone", side: "back", sample: "9830000000" },
+                { key: "Address", label: "Address", side: "back", sample: "Campus Road" },
+                { key: "TransportRoute", label: "Bus Route", side: "back", sample: "Route 1" },
                 { key: "CardNumber", label: "Card Number", side: "back", sample: "IDC-2026-00001" }
             ];
 
             function token() { return $('input[name="__RequestVerificationToken"]').val() || ""; }
+            function esc(v) { return $('<div/>').text(v == null ? "" : String(v)).html(); }
 
             function renderFieldChecklist(frontFields, backFields) {
                 var $wrap = $("#tplFieldCheckboxes").empty();
                 var activeKeys = {};
-                (frontFields || []).concat(backFields || []).forEach(function (f) { if (f.Visible !== false && f.visible !== false) activeKeys[f.Key || f.key] = true; });
-                FRONT_FIELD_DEFS.forEach(function (fd) {
+                (frontFields || []).concat(backFields || []).forEach(function (f) {
+                    if (f.Visible !== false && f.visible !== false) activeKeys[f.Key || f.key] = true;
+                });
+                FIELD_DEFS.forEach(function (fd) {
                     var chk = Object.keys(activeKeys).length === 0 ? true : !!activeKeys[fd.key];
                     $wrap.append('<div class="col-6 col-md-4"><label class="form-check-label d-flex align-items-center gap-1">'
                         + '<input type="checkbox" class="form-check-input tpl-field-chk" data-side="' + fd.side + '" data-key="' + fd.key + '" data-label="' + fd.label + '"' + (chk ? " checked" : "") + '> '
@@ -239,42 +238,42 @@
                 var hBg = $("#tplHeaderBg").val();
                 var acc = $("#tplAccentColor").val();
                 return {
-                    front: JSON.stringify({ headerBg: hBg, accentColor: acc, bodyBg: "#FFFFFF", textColor: "#0F172A", mutedColor: "#475569", titleText: $("#tplFrontTitle").val(), showHeader: true, showLogo: $("#tplShowLogo").is(":checked"), showPhoto: $("#tplShowPhoto").is(":checked"), showQr: false, fields: fFields }),
-                    back: JSON.stringify({ headerBg: hBg, accentColor: acc, bodyBg: "#F8FAFC", textColor: "#0F172A", mutedColor: "#475569", titleText: "VERIFICATION & EMERGENCY", showQr: $("#tplShowQr").is(":checked"), showSignature: $("#tplShowSig").is(":checked"), footerNote: $("#tplBackFooter").val(), fields: bFields })
+                    front: JSON.stringify({ headerBg: hBg, accentColor: acc, bodyBg: "#FFFFFF", textColor: "#1b2230", mutedColor: "#667085", titleText: $("#tplFrontTitle").val(), showHeader: true, showLogo: $("#tplShowLogo").is(":checked"), showPhoto: $("#tplShowPhoto").is(":checked"), showQr: false, fields: fFields }),
+                    back: JSON.stringify({ headerBg: hBg, accentColor: acc, bodyBg: "#F9FAFB", textColor: "#1b2230", mutedColor: "#667085", titleText: "VERIFICATION & EMERGENCY", showQr: $("#tplShowQr").is(":checked"), showSignature: $("#tplShowSig").is(":checked"), footerNote: $("#tplBackFooter").val(), fields: bFields })
                 };
             }
 
             function renderPreview() {
                 var hBg = $("#tplHeaderBg").val();
                 var acc = $("#tplAccentColor").val();
-                var frontHtml = '<div style="background:' + hBg + ';color:#fff;padding:8px 10px;border-bottom:3px solid ' + acc + ';">'
-                    + '<div class="fw-bold small">VIDYASAGAR MEMORIAL HIGH SCHOOL</div>'
-                    + '<div style="font-size:10px;opacity:.85">' + $('<div/>').text($("#tplFrontTitle").val()).html() + '</div></div>'
+                var frontHtml = '<div style="background:' + hBg + ';color:#fff;padding:8px 12px;border-bottom:3px solid ' + acc + ';">'
+                    + '<div class="fw-bold small">' + esc(schoolName) + '</div>'
+                    + '<div style="font-size:10px;opacity:.88">' + esc($("#tplFrontTitle").val()) + '</div></div>'
                     + '<div class="p-2 d-flex gap-2 align-items-start small">';
                 if ($("#tplShowPhoto").is(":checked")) {
-                    frontHtml += '<div class="bg-light border rounded d-flex align-items-center justify-content-center" style="width:52px;height:62px;"><i class="fa-solid fa-user text-secondary fs-4"></i></div>';
+                    frontHtml += '<div class="border rounded d-flex align-items-center justify-content-center" style="width:52px;height:62px;background:var(--ims-head);color:var(--ims-muted);">Photo</div>';
                 }
                 frontHtml += '<div class="flex-grow-1">';
                 $(".tpl-field-chk[data-side='front']:checked").each(function () {
                     var k = $(this).data("key");
-                    var def = FRONT_FIELD_DEFS.find(function (d) { return d.key === k; });
-                    frontHtml += '<div style="font-size:11px;"><strong>' + def.label + ':</strong> ' + def.sample + '</div>';
+                    var def = FIELD_DEFS.find(function (d) { return d.key === k; });
+                    if (def) frontHtml += '<div style="font-size:11px;color:#1b2230;"><strong>' + esc(def.label) + ':</strong> ' + esc(def.sample) + '</div>';
                 });
                 frontHtml += '</div></div>';
                 $("#liveFrontCard").html(frontHtml);
 
-                var backHtml = '<div style="background:' + hBg + ';color:#fff;padding:5px 10px;font-size:10px;font-weight:600;">VERIFICATION & EMERGENCY</div>'
+                var backHtml = '<div style="background:' + hBg + ';color:#fff;padding:6px 12px;font-size:10px;font-weight:600;">VERIFICATION &amp; EMERGENCY</div>'
                     + '<div class="p-2 d-flex justify-content-between align-items-start small"><div>';
                 $(".tpl-field-chk[data-side='back']:checked").each(function () {
                     var k = $(this).data("key");
-                    var def = FRONT_FIELD_DEFS.find(function (d) { return d.key === k; });
-                    backHtml += '<div style="font-size:11px;"><strong>' + def.label + ':</strong> ' + def.sample + '</div>';
+                    var def = FIELD_DEFS.find(function (d) { return d.key === k; });
+                    if (def) backHtml += '<div style="font-size:11px;color:#1b2230;"><strong>' + esc(def.label) + ':</strong> ' + esc(def.sample) + '</div>';
                 });
                 backHtml += '</div>';
                 if ($("#tplShowQr").is(":checked")) {
-                    backHtml += '<div class="border rounded p-2 text-center bg-light"><i class="fa-solid fa-qrcode fs-2"></i><div style="font-size:9px;">QR Verify</div></div>';
+                    backHtml += '<div class="border rounded p-2 text-center" style="background:var(--ims-head);font-size:10px;color:var(--ims-muted);">QR Code</div>';
                 }
-                backHtml += '</div><div class="px-2 pb-2 text-muted" style="font-size:10px;">' + $('<div/>').text($("#tplBackFooter").val()).html() + '</div>';
+                backHtml += '</div><div class="px-2 pb-2" style="font-size:10px;color:#667085;">' + esc($("#tplBackFooter").val()) + '</div>';
                 $("#liveBackCard").html(backHtml);
             }
 
@@ -285,11 +284,12 @@
                 $("#tplOrientation").val("Landscape");
                 $("#tplWidth").val("85.60");
                 $("#tplHeight").val("54.00");
-                $("#tplHeaderBg").val("#0F2A4A");
-                $("#tplAccentColor").val("#2563EB");
+                $("#tplHeaderBg").val("#0f766e");
+                $("#tplAccentColor").val("#1b2230");
                 $("#tplFrontTitle").val("STUDENT IDENTITY CARD");
-                $("#tplBackFooter").val("If found, please return to the School Office.");
+                $("#tplBackFooter").val("If found, please return to the school office.");
                 $("#tplFrontBgUrl, #tplSignatureUrl").val("");
+                $("#tplShowLogo, #tplShowPhoto, #tplShowQr, #tplShowSig").prop("checked", true);
                 $("#tplIsDefault").prop("checked", false);
                 renderFieldChecklist([], []);
                 renderPreview();
@@ -298,28 +298,28 @@
 
             $(document).on("click", ".btn-edit-tpl", function () {
                 var id = $(this).data("id");
-                var t = templates.find(function (x) { return x.ICT_Id === id; });
+                var t = templates.find(function (x) { return (x.ICT_Id || x.iCT_Id) === id; });
                 if (!t) return;
-                $("#tplId").val(t.ICT_Id);
-                $("#tplName").val(t.ICT_Name);
-                $("#tplCardType").val(t.ICT_CardType);
-                $("#tplOrientation").val(t.ICT_Orientation);
-                $("#tplWidth").val(t.ICT_WidthMm);
-                $("#tplHeight").val(t.ICT_HeightMm);
-                $("#tplFrontBgUrl").val(t.ICT_FrontBgUrl || "");
-                $("#tplSignatureUrl").val(t.ICT_SignatureUrl || "");
-                $("#tplIsDefault").prop("checked", !!t.ICT_IsDefault);
+                $("#tplId").val(t.ICT_Id || t.iCT_Id);
+                $("#tplName").val(t.ICT_Name || t.iCT_Name);
+                $("#tplCardType").val(t.ICT_CardType || t.iCT_CardType);
+                $("#tplOrientation").val(t.ICT_Orientation || t.iCT_Orientation);
+                $("#tplWidth").val(t.ICT_WidthMm || t.iCT_WidthMm);
+                $("#tplHeight").val(t.ICT_HeightMm || t.iCT_HeightMm);
+                $("#tplFrontBgUrl").val(t.ICT_FrontBgUrl || t.iCT_FrontBgUrl || "");
+                $("#tplSignatureUrl").val(t.ICT_SignatureUrl || t.iCT_SignatureUrl || "");
+                $("#tplIsDefault").prop("checked", !!(t.ICT_IsDefault || t.iCT_IsDefault));
 
-                var f = JSON.parse(t.ICT_FrontLayoutJson || "{}");
-                var b = JSON.parse(t.ICT_BackLayoutJson || "{}");
-                $("#tplHeaderBg").val(f.headerBg || f.HeaderBg || "#0F2A4A");
-                $("#tplAccentColor").val(f.accentColor || f.AccentColor || "#2563EB");
+                var f = JSON.parse(t.ICT_FrontLayoutJson || t.iCT_FrontLayoutJson || "{}");
+                var b = JSON.parse(t.ICT_BackLayoutJson || t.iCT_BackLayoutJson || "{}");
+                $("#tplHeaderBg").val(f.headerBg || f.HeaderBg || "#0f766e");
+                $("#tplAccentColor").val(f.accentColor || f.AccentColor || "#1b2230");
                 $("#tplFrontTitle").val(f.titleText || f.TitleText || "IDENTITY CARD");
                 $("#tplBackFooter").val(b.footerNote || b.FooterNote || "");
-                $("#tplShowLogo").prop("checked", f.showLogo !== false);
-                $("#tplShowPhoto").prop("checked", f.showPhoto !== false);
-                $("#tplShowQr").prop("checked", b.showQr !== false);
-                $("#tplShowSig").prop("checked", b.showSignature !== false);
+                $("#tplShowLogo").prop("checked", f.showLogo !== false && f.ShowLogo !== false);
+                $("#tplShowPhoto").prop("checked", f.showPhoto !== false && f.ShowPhoto !== false);
+                $("#tplShowQr").prop("checked", b.showQr !== false && b.ShowQr !== false);
+                $("#tplShowSig").prop("checked", b.showSignature !== false && b.ShowSignature !== false);
                 renderFieldChecklist(f.fields || f.Fields, b.fields || b.Fields);
                 renderPreview();
                 modal.show();
@@ -329,7 +329,8 @@
 
             $(".btn-trigger-upload").on("click", function () { $(this).siblings(".tpl-upload").click(); });
             $(".tpl-upload").on("change", function () {
-                var file = this.files[0];
+                var inputEl = this;
+                var file = inputEl.files[0];
                 if (!file) return;
                 var target = $(this).data("target");
                 var fd = new FormData();
@@ -338,19 +339,29 @@
                 fd.append("__RequestVerificationToken", token());
                 $.ajax({ url: "/IdCard/UploadAsset", method: "POST", data: fd, processData: false, contentType: false })
                     .done(function (res) {
-                        if (res && res.success) {
+                        inputEl.value = "";
+                        if (res && res.success && res.data) {
                             $(target).val(res.data.url);
                             IMSAlert.success(res.message);
                         }
                     })
-                    .fail(function (xhr) { IMSAlert.error((xhr.responseJSON && xhr.responseJSON.message) || "Upload failed."); });
+                    .fail(function (xhr) {
+                        inputEl.value = "";
+                        IMSAlert.error((xhr.responseJSON && xhr.responseJSON.message) || "Upload failed.");
+                    });
             });
 
             $("#btnSaveTemplate").on("click", function () {
+                var name = ($("#tplName").val() || "").trim();
+                if (!name) {
+                    IMSAlert.warning("Template name is required.");
+                    $("#tplName").focus();
+                    return;
+                }
                 var specs = collectSpecs();
                 var payload = {
                     ICT_Id: $("#tplId").val() || null,
-                    ICT_Name: $("#tplName").val(),
+                    ICT_Name: name,
                     ICT_CardType: $("#tplCardType").val(),
                     ICT_Orientation: $("#tplOrientation").val(),
                     ICT_WidthMm: parseFloat($("#tplWidth").val() || "85.6"),
@@ -370,14 +381,14 @@
                     data: JSON.stringify(payload)
                 }).done(function (res) {
                     IMSAlert.success(res.message);
-                    setTimeout(function () { location.reload(); }, 600);
+                    setTimeout(function () { location.reload(); }, 500);
                 }).fail(function (xhr) {
                     IMSAlert.error((xhr.responseJSON && xhr.responseJSON.message) || "Failed to save template.");
                 });
             });
 
             function postAction(url, data) {
-                $.post(url, Object.assign({ __RequestVerificationToken: token() }, data))
+                return $.post(url, Object.assign({ __RequestVerificationToken: token() }, data))
                     .done(function (res) { IMSAlert.success(res.message); setTimeout(function () { location.reload(); }, 500); })
                     .fail(function (xhr) { IMSAlert.error((xhr.responseJSON && xhr.responseJSON.message) || "Action failed."); });
             }
@@ -387,7 +398,10 @@
             $(document).on("click", ".btn-toggle-tpl", function () { postAction("/IdCard/ToggleTemplateStatus", { id: $(this).data("id"), isActive: $(this).data("active") }); });
             $(document).on("click", ".btn-delete-tpl", function () {
                 var id = $(this).data("id");
-                IMSAlert.confirm("Delete this ID card template?", function () { postAction("/IdCard/DeleteTemplate", { id: id }); });
+                var name = $(this).data("name") || "this template";
+                IMSConfirm.delete(name, function (done) {
+                    postAction("/IdCard/DeleteTemplate", { id: id }).always(done);
+                });
             });
 
             $("#chkStudentPortalToggle").on("change", function () {

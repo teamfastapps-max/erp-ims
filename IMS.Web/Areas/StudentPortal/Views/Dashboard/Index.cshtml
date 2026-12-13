@@ -74,7 +74,7 @@
                 <i class="fa-solid fa-indian-rupee-sign"></i>
             </div>
             <div class="stat-meta">
-                <div class="stat-value">@Model.Finance.OutstandingBalance.ToString("N0")</div>
+                <div class="stat-value">@(Model.Finance.OutstandingBalance == Math.Truncate(Model.Finance.OutstandingBalance) ? Model.Finance.OutstandingBalance.ToString("N0") : Model.Finance.OutstandingBalance.ToString("N2"))</div>
                 <div class="stat-label">Fee Due (₹)</div>
             </div>
         </div>

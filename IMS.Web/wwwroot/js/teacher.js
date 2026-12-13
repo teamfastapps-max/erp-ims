@@ -52,17 +52,19 @@
 
         function required($field, label) {
             const val = ($field.val() || "").toString().trim();
-            if (!val) {
+            if (!val || val === "00000000-0000-0000-0000-000000000000") {
                 setFieldError($field, label + " is required.");
                 errors.push(label + " is required.");
                 isValid = false;
             }
         }
 
-        required($form.find("[name='FirstName']"), "First Name");
-        required($form.find("[name='LastName']"), "Last Name");
+        required($form.find("[name='FirstName']"), "First name");
+        required($form.find("[name='LastName']"), "Last name");
         required($form.find("[name='CustomRoleId']"), "Role");
         required($form.find("[name='T_BranchId']"), "Branch");
+        required($form.find("[name='T_Designation']"), "Designation");
+        required($form.find("[name='T_Department']"), "Department");
         required($form.find("[name='T_Status']"), "Status");
 
         const $email = $form.find("[name='Email']");
@@ -99,6 +101,9 @@
         }
 
         if (!isValid) {
+            if (window.IMSLoader) IMSLoader.hidePage();
+            const $firstErr = $form.find(".is-invalid").first();
+            if ($firstErr.length) $firstErr.trigger("focus");
             showError(errors[0] || "Please correct the highlighted fields.");
         }
 
@@ -212,5 +217,17 @@
         wireAjaxFormSubmit("#teacherCreateForm", "/Teachers/AddTeacher", true);
         wireAjaxFormSubmit("#teacherEditForm", "/Teachers/EditTeacher", false);
         wireAjaxDelete();
+
+        $(document).on("input change", "#teacherCreateForm input, #teacherCreateForm select, #teacherEditForm input, #teacherEditForm select", function () {
+            const $f = $(this);
+            const val = ($f.val() || "").toString().trim();
+            if (val && val !== "00000000-0000-0000-0000-000000000000") {
+                $f.removeClass("is-invalid");
+                const name = $f.attr("name");
+                if (name) {
+                    $f.closest("form").find(".field-error[data-for='" + name + "']").text("");
+                }
+            }
+        });
     });
 })();

@@ -164,16 +164,23 @@
     <script src="~/js/studentLeave.js"></script>
     <script>
         $(function () {
-            Dropdown.load({
-                element: '#filterStatus',
-                entityType: 'ActiveStatus',
-                defaultText: 'All statuses',
-                includeDefault: true,
-                selectedValue: $('#filterStatus').data('selected-value'),
-                success: function () { $('#filterStatus').data('loaded', true); }
+            var $status = $('#filterStatus');
+            var selectedStatus = $status.attr('data-selected-value') || '';
+            var statuses = [
+                { value: '', text: 'All statuses' },
+                { value: 'Pending', text: 'Pending' },
+                { value: 'Approved', text: 'Approved' },
+                { value: 'Rejected', text: 'Rejected' }
+            ];
+            $status.empty();
+            statuses.forEach(function (opt) {
+                var $o = $('<option>').val(opt.value).text(opt.text);
+                if (opt.value && selectedStatus && opt.value.toLowerCase() === selectedStatus.toLowerCase()) {
+                    $o.prop('selected', true);
+                }
+                $status.append($o);
             });
-            $('#filterStatus').on('change', function (e) {
-                if (e.isTrigger || !$(this).data('loaded')) return;
+            $status.on('change', function () {
                 $(this).closest('form').submit();
             });
         });

@@ -50,6 +50,8 @@ namespace IMS.Web.Extensions
             services.AddScoped<INotificationService, NotificationService>();
             services.AddScoped<IDataBackupService, IMS.Services.Backup.DataBackupService>();
             services.AddScoped<ISidebarMenuService, SidebarMenuService>();
+            services.AddScoped<ITenantWebsiteService, TenantWebsiteService>();
+            services.AddScoped<IAdminDashboardService, AdminDashboardService>();
             services.AddMemoryCache();
 
             return services;

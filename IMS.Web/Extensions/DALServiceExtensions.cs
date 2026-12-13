@@ -61,6 +61,8 @@ namespace IMS.Web.Extensions
             services.AddScoped<INotificationDAL, NotificationDAL>();
             services.AddScoped<IDataBackupDAL, DataBackupDAL>();
             services.AddScoped<ISidebarMenuDAL, SidebarMenuDAL>();
+            services.AddScoped<ITenantWebsiteDAL, TenantWebsiteDAL>();
+            services.AddScoped<IAdminDashboardDAL, AdminDashboardDAL>();
 
             return services;
         }

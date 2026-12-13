@@ -1,4 +1,6 @@
 @using IMS.Models.Portal
+@inject IMS.Services.Interfaces.ITenantWebsiteService WebsiteService
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     var activeWard = ViewBag.ActiveWard as LinkedStudentDto;
     var linkedStudents = ViewBag.LinkedStudents as List<LinkedStudentDto> ?? new List<LinkedStudentDto>();
@@ -7,13 +9,22 @@
     var currentStudentId = (Guid)(ViewBag.CurrentStudentId ?? Guid.Empty);
     var currentCtrl = ViewContext.RouteData.Values["controller"]?.ToString();
     var currentAct = ViewContext.RouteData.Values["action"]?.ToString();
+
+    var portalTenantRaw = User.FindFirst("TenantId")?.Value ?? User.FindFirst("tenant_id")?.Value;
+    var portalTenantId = Guid.TryParse(portalTenantRaw, out var ptid) && ptid != Guid.Empty
+        ? ptid
+        : (Guid.TryParse(Configuration["AppSettings:TenantId"], out var cfgPtid) && cfgPtid != Guid.Empty ? cfgPtid : IMS.Helpers.Constants.HardcodedMasterData.CurrentTenantId);
+    var portalSite = await WebsiteService.GetByTenantIdAsync(portalTenantId);
+    var portalShortName = !string.IsNullOrWhiteSpace(portalSite.TWS_ShortName)
+        ? portalSite.TWS_ShortName.Trim()
+        : (!string.IsNullOrWhiteSpace(portalSite.TWS_SchoolName) ? portalSite.TWS_SchoolName.Trim() : "IMS");
 }
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>@ViewData["Title"] - Student &amp; Guardian Portal</title>
+    <title>@ViewData["Title"] - @portalShortName</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -43,9 +54,16 @@
                 <button type="button" id="portalSidebarToggle" class="portal-sidebar-toggle" aria-label="Toggle sidebar menu" title="Toggle menu">
                     <i class="fa-solid fa-bars"></i>
                 </button>
-                <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Index" class="portal-brand">
-                    <span class="portal-brand-logo"><i class="fa-solid fa-graduation-cap"></i></span>
-                    <span>IMS</span>
+                <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Index" class="portal-brand" title="@portalSite.TWS_SchoolName">
+                    @if (!string.IsNullOrWhiteSpace(portalSite.TWS_LogoUrl))
+                    {
+                        <span class="portal-brand-logo" style="background:#ffffff;padding:2px;"><img src="@portalSite.TWS_LogoUrl" alt="@portalShortName" style="width:100%;height:100%;object-fit:contain;" /></span>
+                    }
+                    else
+                    {
+                        <span class="portal-brand-logo"><i class="fa-solid fa-graduation-cap"></i></span>
+                    }
+                    <span>@portalShortName</span>
                     <span class="portal-brand-badge">Student Portal</span>
                 </a>
             </div>
@@ -157,7 +175,7 @@
                     </span>
                     <i class="fa-solid fa-chevron-right portal-menu-arrow"></i>
                 </button>
-                <div id="portalMenuProfile" class="collapse @(isProfileGroup ? "show" : "")">
+                <div id="portalMenuProfile" class="collapse @(isProfileGroup ? "show" : "")" data-bs-parent="#portalSidebar">
                     <div class="portal-sub-nav">
                         <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Profile"
                            class="portal-nav-link portal-nav-sublink @(currentCtrl == "Dashboard" && currentAct == "Profile" ? "active" : "")">
@@ -193,7 +211,7 @@
                     </span>
                     <i class="fa-solid fa-chevron-right portal-menu-arrow"></i>
                 </button>
-                <div id="portalMenuAcademics" class="collapse @(isAcademicsGroup ? "show" : "")">
+                <div id="portalMenuAcademics" class="collapse @(isAcademicsGroup ? "show" : "")" data-bs-parent="#portalSidebar">
                     <div class="portal-sub-nav">
                         <a asp-area="StudentPortal" asp-controller="Academics" asp-action="Attendance"
                            class="portal-nav-link portal-nav-sublink @(currentCtrl == "Academics" && currentAct == "Attendance" ? "active" : "")">
@@ -244,7 +262,7 @@
                     </span>
                     <i class="fa-solid fa-chevron-right portal-menu-arrow"></i>
                 </button>
-                <div id="portalMenuExams" class="collapse @(isExamsGroup ? "show" : "")">
+                <div id="portalMenuExams" class="collapse @(isExamsGroup ? "show" : "")" data-bs-parent="#portalSidebar">
                     <div class="portal-sub-nav">
                         <a asp-area="StudentPortal" asp-controller="Exams" asp-action="Routine"
                            class="portal-nav-link portal-nav-sublink @(currentCtrl == "Exams" && (currentAct == "Routine" || currentAct == "ExamSchedule" || currentAct == "ExamAttendance") ? "active" : "")">
@@ -293,7 +311,7 @@
                     </span>
                     <i class="fa-solid fa-chevron-right portal-menu-arrow"></i>
                 </button>
-                <div id="portalMenuRequests" class="collapse @(isRequestsGroup ? "show" : "")">
+                <div id="portalMenuRequests" class="collapse @(isRequestsGroup ? "show" : "")" data-bs-parent="#portalSidebar">
                     <div class="portal-sub-nav">
                         <a asp-area="StudentPortal" asp-controller="Requests" asp-action="LeaveApply"
                            class="portal-nav-link portal-nav-sublink @(currentCtrl == "Requests" && currentAct == "LeaveApply" ? "active" : "")">

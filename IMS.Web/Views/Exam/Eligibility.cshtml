@@ -16,7 +16,10 @@
         <a asp-controller="Exam" asp-action="Details" asp-route-id="@Model.ExamId" class="btn btn-outline-secondary btn-sm me-1">
             <i class="fa-solid fa-arrow-left me-1"></i> Back
         </a>
-        <button id="btnGenerateRolls" class="btn btn-primary shadow-sm">
+        <button id="btnEvaluateElig" class="btn btn-outline-primary btn-sm me-1">
+            <i class="fa-solid fa-list-check me-1"></i> Evaluate Eligibility
+        </button>
+        <button id="btnGenerateRolls" class="btn btn-primary btn-sm shadow-sm">
             <i class="fa-solid fa-hashtag me-1"></i> Generate Roll Numbers
         </button>
     </div>
@@ -133,11 +136,45 @@
                     data: JSON.stringify(payload),
                     success: function (res) {
                         bootstrap.Modal.getInstance(document.getElementById('eligModal')).hide();
-                        showToast(res.message || 'Eligibility updated.', 'success');
-                        setTimeout(() => location.reload(), 1200);
+                        if (res && res.success) {
+                            showToast(res.message || 'Eligibility updated.', 'success');
+                            setTimeout(() => location.reload(), 900);
+                        } else {
+                            showToast((res && res.message) || 'Failed to update.', 'danger');
+                        }
                     },
                     error: function (xhr) {
                         showToast(xhr.responseJSON?.message || 'Failed to update.', 'danger');
+                    }
+                });
+            });
+
+            // Evaluate eligibility
+            $('#btnEvaluateElig').on('click', function () {
+                IMSAlert.confirm('Evaluate eligibility for all students in this exam batch?', {
+                    title: 'Evaluate eligibility?',
+                    confirmText: 'Evaluate',
+                    type: 'warning',
+                    onConfirm: function (done) {
+                        $.ajax({
+                            url: '/Exam/EvaluateEligibility?id=@Model.ExamId',
+                            type: 'POST',
+                            headers: { 'RequestVerificationToken': token },
+                            success: function (res) {
+                                if (res && res.success) {
+                                    showToast(res.message || 'Eligibility evaluated.', 'success');
+                                    setTimeout(() => location.reload(), 900);
+                                } else {
+                                    showToast((res && res.message) || 'Eligibility evaluation failed.', 'danger');
+                                }
+                            },
+                            error: function (xhr) {
+                                showToast(xhr.responseJSON?.message || 'Eligibility evaluation failed.', 'danger');
+                            },
+                            complete: function () {
+                                done();
+                            }
+                        });
                     }
                 });
             });
@@ -154,8 +191,12 @@
                             type: 'POST',
                             headers: { 'RequestVerificationToken': token },
                             success: function (res) {
-                                showToast(res.message || 'Roll numbers generated.', 'success');
-                                setTimeout(() => location.reload(), 1200);
+                                if (res && res.success) {
+                                    showToast(res.message || 'Roll numbers generated.', 'success');
+                                    setTimeout(() => location.reload(), 900);
+                                } else {
+                                    showToast((res && res.message) || 'Failed to generate roll numbers.', 'danger');
+                                }
                             },
                             error: function (xhr) {
                                 showToast(xhr.responseJSON?.message || 'Failed to generate roll numbers.', 'danger');

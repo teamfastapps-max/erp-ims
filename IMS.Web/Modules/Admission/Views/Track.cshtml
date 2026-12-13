@@ -13,8 +13,8 @@
             <div class="col-lg-8">
                 <div class="card border-0 shadow-sm rounded-3">
                     <div class="card-body p-4">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <h4 class="mb-0 fw-bold"><i class="bi bi-search text-primary me-2"></i>Track Your Application</h4>
+                        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                            <h4 class="mb-0 fw-bold" style="color: var(--text, #1b2230);"><i class="bi bi-search text-primary me-2"></i>Track Your Application</h4>
                             <a href="/Admissions/Apply" class="btn btn-outline-primary btn-sm">New Application</a>
                         </div>
                         <form method="get" action="/Admissions/Track" class="row g-2">
@@ -37,13 +37,13 @@
         {
             string badge = Model.Status switch
             {
-                ApplicationStatus.ENROLLED => "bg-success",
-                ApplicationStatus.APPROVED => "bg-info text-dark",
-                ApplicationStatus.DOCUMENTS_PENDING => "bg-warning text-dark",
-                ApplicationStatus.WAITLISTED => "bg-secondary",
-                ApplicationStatus.REJECTED => "bg-danger",
-                ApplicationStatus.UNDER_REVIEW => "bg-primary",
-                _ => "bg-dark"
+                ApplicationStatus.ENROLLED => "bg-success-subtle text-success",
+                ApplicationStatus.APPROVED => "bg-primary-subtle text-primary",
+                ApplicationStatus.DOCUMENTS_PENDING => "bg-warning-subtle text-warning",
+                ApplicationStatus.WAITLISTED => "bg-secondary-subtle text-secondary",
+                ApplicationStatus.REJECTED => "bg-danger-subtle text-danger",
+                ApplicationStatus.UNDER_REVIEW => "bg-primary-subtle text-primary",
+                _ => "bg-secondary-subtle text-dark"
             };
 
             <div class="row justify-content-center">

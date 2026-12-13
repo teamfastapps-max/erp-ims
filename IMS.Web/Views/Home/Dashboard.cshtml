@@ -1,9 +1,49 @@
+@model IMS.Models.ViewModels.AdminDashboardViewModel
 @using IMS.Models.ViewModels
+@inject IMS.Services.Interfaces.IAppTimeProvider AppTimeProvider
 @{
     ViewData["Title"] = "Dashboard";
     var examDash = ViewBag.ExamDashboard as ExamDashboardSummaryViewModel ?? new ExamDashboardSummaryViewModel();
     var rawUser = User?.Identity?.Name ?? "Admin";
     var displayName = rawUser.Contains("@") ? rawUser.Split('@')[0] : rawUser;
+    var localNow = AppTimeProvider.ConvertUtcToTimeZone(AppTimeProvider.UtcNow);
+
+    string FormatInr(decimal amt)
+    {
+        if (amt >= 10000000m) return $"₹{amt / 10000000m:0.##}Cr";
+        if (amt >= 100000m) return $"₹{amt / 100000m:0.##}L";
+        return $"₹{amt:N0}";
+    }
+
+    string FormatTimeAgo(DateTime eventUtcOrLocal)
+    {
+        var diff = DateTime.UtcNow - eventUtcOrLocal;
+        if (diff.TotalMinutes < 0) diff = localNow - eventUtcOrLocal;
+        if (diff.TotalMinutes < 1) return "Just now";
+        if (diff.TotalMinutes < 60) return $"{(int)diff.TotalMinutes} min ago";
+        if (diff.TotalHours < 24)
+        {
+            var hrs = (int)diff.TotalHours;
+            return $"{hrs} hr{(hrs == 1 ? "" : "s")} ago";
+        }
+        if (diff.TotalDays < 7)
+        {
+            var days = (int)diff.TotalDays;
+            return $"{days} day{(days == 1 ? "" : "s")} ago";
+        }
+        return eventUtcOrLocal.ToString("dd MMM yyyy");
+    }
+
+    var monthsOrdered = Enumerable.Range(1, 12)
+        .Select(m => Model.MonthlyTrends.FirstOrDefault(x => x.MonthNum == m) ?? new MonthlyTrendPoint { MonthNum = m })
+        .ToList();
+    bool useLakhScale = monthsOrdered.Any(x => x.FeesCollected >= 100000m);
+    var feeValues = monthsOrdered.Select(x => useLakhScale ? Math.Round(x.FeesCollected / 100000m, 2) : Math.Round(x.FeesCollected, 0)).ToList();
+    var admValues = monthsOrdered.Select(x => x.NewAdmissions).ToList();
+    var attValues = monthsOrdered.Select(x => x.AttendancePercent).ToList();
+    var feeChartTitle = useLakhScale ? $"Fee collection (₹ lakh, {localNow.Year})" : $"Fee collection (₹, {localNow.Year})";
+    var admChartTitle = $"New admissions ({localNow.Year})";
+    var attChartTitle = $"Attendance (%, {localNow.Year})";
 }
 
 @section Styles {
@@ -274,33 +314,37 @@
     <div class="ims-kpis">
         <div class="ims-kpi">
             <div class="ims-kpi-label">Students</div>
-            <div class="ims-kpi-value">1,248</div>
-            <div class="ims-kpi-sub">1,192 active in 18 batches</div>
+            <div class="ims-kpi-value">@Model.TotalStudents.ToString("N0")</div>
+            <div class="ims-kpi-sub">@Model.ActiveStudents.ToString("N0") active in @Model.ActiveStudentBatches.ToString("N0") batch@(Model.ActiveStudentBatches == 1 ? "" : "es")</div>
         </div>
         <div class="ims-kpi">
             <div class="ims-kpi-label">Faculty &amp; staff</div>
-            <div class="ims-kpi-value">48</div>
-            <div class="ims-kpi-sub">36 teaching, 12 staff</div>
+            <div class="ims-kpi-value">@Model.TotalFacultyStaff.ToString("N0")</div>
+            <div class="ims-kpi-sub">@Model.ActiveTeachers.ToString("N0") teaching, @Model.ActiveStaff.ToString("N0") staff</div>
         </div>
         <div class="ims-kpi">
             <div class="ims-kpi-label">Active batches</div>
-            <div class="ims-kpi-value">24</div>
-            <div class="ims-kpi-sub">14 courses, 62 subjects</div>
+            <div class="ims-kpi-value">@Model.ActiveBatches.ToString("N0")</div>
+            <div class="ims-kpi-sub">@Model.ActiveCourses.ToString("N0") courses, @Model.ActiveSubjects.ToString("N0") subjects</div>
         </div>
         <div class="ims-kpi">
             <div class="ims-kpi-label">Attendance today</div>
-            <div class="ims-kpi-value">94.8%</div>
-            <div class="ims-kpi-sub">1,130 present, 62 absent</div>
+            <div class="ims-kpi-value">@(Model.TodayAttendanceTotal > 0 ? $"{Model.TodayAttendancePercent:0.0}%" : "—")</div>
+            <div class="ims-kpi-sub">
+                @(Model.TodayAttendanceTotal > 0
+                    ? $"{Model.TodayPresentCount:N0} present, {Model.TodayAbsentCount:N0} absent"
+                    : "No attendance marked today")
+            </div>
         </div>
         <div class="ims-kpi">
             <div class="ims-kpi-label">Fees collected</div>
-            <div class="ims-kpi-value">₹18.4L</div>
-            <div class="ims-kpi-sub">of ₹22.5L, ₹4.1L pending</div>
+            <div class="ims-kpi-value">@FormatInr(Model.FeesCollected)</div>
+            <div class="ims-kpi-sub">of @FormatInr(Model.FeesTotalBilled), @FormatInr(Model.FeesPending) pending</div>
         </div>
         <div class="ims-kpi">
             <div class="ims-kpi-label">Upcoming exams</div>
-            <div class="ims-kpi-value">@examDash.UpcomingExamsCount</div>
-            <div class="ims-kpi-sub">@examDash.PendingMarkEntriesCount marks pending</div>
+            <div class="ims-kpi-value">@examDash.UpcomingExamsCount.ToString("N0")</div>
+            <div class="ims-kpi-sub">@examDash.PendingMarkEntriesCount.ToString("N0") marks pending</div>
         </div>
     </div>
 
@@ -394,38 +438,45 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr>
-                            <td>09:00</td>
-                            <td>Mathematics</td>
-                            <td>Class X - Sec A</td>
-                            <td>R. Sharma</td>
-                            <td>203</td>
-                            <td><span class="ims-cell-sub">Done</span></td>
-                        </tr>
-                        <tr>
-                            <td>10:30</td>
-                            <td>Physics</td>
-                            <td>Class XI - Sci</td>
-                            <td>S. Banerjee</td>
-                            <td>Lab 2</td>
-                            <td><span class="ims-pill ims-pill-ok">Live</span></td>
-                        </tr>
-                        <tr>
-                            <td>12:00</td>
-                            <td>English</td>
-                            <td>Class IX - Sec A</td>
-                            <td>M. Nair</td>
-                            <td>105</td>
-                            <td><span class="ims-pill ims-pill-brand">Next</span></td>
-                        </tr>
-                        <tr>
-                            <td>14:00</td>
-                            <td>Bengali</td>
-                            <td>Nursery - Sec A</td>
-                            <td>T. Saha</td>
-                            <td>101</td>
-                            <td><span class="ims-cell-sub">Later</span></td>
-                        </tr>
+                        @if (!string.IsNullOrWhiteSpace(Model.TodayHolidayName))
+                        {
+                            <tr>
+                                <td colspan="6" class="ims-empty">Holiday today (@Model.TodayHolidayName) — regular classes are paused.</td>
+                            </tr>
+                        }
+                        else if (Model.TodayClasses.Any())
+                        {
+                            foreach (var cls in Model.TodayClasses)
+                            {
+                                <tr>
+                                    <td>@cls.StartTimeText</td>
+                                    <td>@cls.SubjectName</td>
+                                    <td>@cls.BatchName</td>
+                                    <td>@cls.TeacherName</td>
+                                    <td>@cls.ClassroomName</td>
+                                    <td>
+                                        @if (cls.ClassStatus == "Live")
+                                        {
+                                            <span class="ims-pill ims-pill-ok">Live</span>
+                                        }
+                                        else if (cls.ClassStatus == "Next")
+                                        {
+                                            <span class="ims-pill ims-pill-brand">Next</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="ims-cell-sub">@cls.ClassStatus</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="6" class="ims-empty">No classes scheduled for today.</td>
+                            </tr>
+                        }
                     </tbody>
                 </table>
             </div>
@@ -436,37 +487,60 @@
         <section class="dash-card">
             <div class="dash-ch">
                 <div>
-                    <h2>Students by stream</h2>
-                    <div class="dash-meta">Current session</div>
+                    <h2>@(Model.DistributionType == "Course" ? "Students by course" : "Students by stream")</h2>
+                    <div class="dash-meta">@Model.ActiveStudents active student@(Model.ActiveStudents == 1 ? "" : "s")</div>
                 </div>
             </div>
-            <div class="dash-bars" id="dashBars"></div>
+            <div class="dash-bars" id="dashBars">
+                @if (Model.StudentDistribution.Any())
+                {
+                    foreach (var dist in Model.StudentDistribution)
+                    {
+                        <div class="dash-br" title="@dist.Label: @dist.StudentCount student(s)">
+                            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">@dist.Label</span>
+                            <div class="dash-tr"><i style="width:@(Math.Clamp(dist.Percentage, 0, 100))%"></i></div>
+                            <span>@dist.Percentage%</span>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="ims-empty" style="padding:10px 0;">No active student records yet.</div>
+                }
+            </div>
         </section>
 
         <section class="dash-card">
             <div class="dash-ch">
                 <h2>Needs attention</h2>
-                <span class="ims-cell-sub">3 items</span>
+                <span class="ims-cell-sub">@Model.AttentionActiveItemsCount active</span>
             </div>
             <ul class="dash-list">
                 <li>
                     <div>
                         <div class="t">Admissions pending</div>
-                        <div class="d">4 new online applications</div>
+                        <div class="d">@Model.PendingAdmissionsCount pending online application@(Model.PendingAdmissionsCount == 1 ? "" : "s")</div>
                     </div>
                     <a asp-controller="AdmissionApplication" asp-action="Index" class="ims-btn ims-btn-sm">Review</a>
                 </li>
                 <li>
                     <div>
                         <div class="t">Teacher leave requests</div>
-                        <div class="d">2 faculty members applied</div>
+                        <div class="d">@Model.PendingTeacherLeavesCount pending leave request@(Model.PendingTeacherLeavesCount == 1 ? "" : "s")</div>
                     </div>
                     <a asp-controller="TeacherLeave" asp-action="Index" class="ims-btn ims-btn-sm">Review</a>
                 </li>
                 <li>
                     <div>
+                        <div class="t">Student leave requests</div>
+                        <div class="d">@Model.PendingStudentLeavesCount pending leave request@(Model.PendingStudentLeavesCount == 1 ? "" : "s")</div>
+                    </div>
+                    <a asp-controller="StudentLeave" asp-action="Index" class="ims-btn ims-btn-sm">Review</a>
+                </li>
+                <li>
+                    <div>
                         <div class="t">Fee defaulters</div>
-                        <div class="d">18 students past due date</div>
+                        <div class="d">@Model.OverdueFeeStudentsCount student@(Model.OverdueFeeStudentsCount == 1 ? "" : "s") past due date</div>
                     </div>
                     <a asp-controller="Fees" asp-action="Invoices" class="ims-btn ims-btn-sm">Review</a>
                 </li>
@@ -479,22 +553,29 @@
                 <a asp-controller="Announcements" asp-action="Index" class="dash-lnk">All notices</a>
             </div>
             <div style="border-top: 1px solid var(--ims-line);">
-                <div class="dash-notice">
-                    <div class="dash-notice-head">
-                        <span class="ims-pill ims-pill-err">High priority</span>
-                        <span>15 Sep 2026</span>
-                    </div>
-                    <div class="dash-notice-title">Mid-term assessment schedule</div>
-                    <div class="dash-notice-body">Timetable published for classes IX, X, XI and XII.</div>
-                </div>
-                <div class="dash-notice">
-                    <div class="dash-notice-head">
-                        <span>General</span>
-                        <span>12 Sep 2026</span>
-                    </div>
-                    <div class="dash-notice-title">Annual science exhibition and tech fest</div>
-                    <div class="dash-notice-body">Project registration is open until 25 September.</div>
-                </div>
+                @if (Model.Notices.Any())
+                {
+                    foreach (var n in Model.Notices)
+                    {
+                        var snippet = n.Content ?? string.Empty;
+                        if (snippet.Length > 110) snippet = snippet.Substring(0, 107) + "…";
+                        <div class="dash-notice">
+                            <div class="dash-notice-head">
+                                <span>@(string.IsNullOrWhiteSpace(n.TargetRole) ? "General" : n.TargetRole)</span>
+                                <span>@(n.PublishedAt?.ToString("dd MMM yyyy") ?? "")</span>
+                            </div>
+                            <div class="dash-notice-title">@n.Title</div>
+                            @if (!string.IsNullOrWhiteSpace(snippet))
+                            {
+                                <div class="dash-notice-body">@snippet</div>
+                            }
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="ims-empty">No active notices published.</div>
+                }
             </div>
         </section>
 
@@ -503,41 +584,25 @@
                 <h2>Recent activity</h2>
             </div>
             <ul class="dash-list">
-                <li>
-                    <div>
-                        <div class="t">Fee payment received</div>
-                        <div class="d">₹14,500, roll 1042</div>
-                    </div>
-                    <span class="r">10 min ago</span>
-                </li>
-                <li>
-                    <div>
-                        <div class="t">New admission application</div>
-                        <div class="d">Ananya Roy, Class XI Science</div>
-                    </div>
-                    <span class="r">35 min ago</span>
-                </li>
-                <li>
-                    <div>
-                        <div class="t">Teacher leave requested</div>
-                        <div class="d">Dr. R. Sharma, 2 days</div>
-                    </div>
-                    <span class="r">1 hr ago</span>
-                </li>
-                <li>
-                    <div>
-                        <div class="t">Mock test published</div>
-                        <div class="d">Mid-term physics assessment</div>
-                    </div>
-                    <span class="r">2 hrs ago</span>
-                </li>
-                <li>
-                    <div>
-                        <div class="t">Transfer certificate issued</div>
-                        <div class="d">Rohan Sen, approved</div>
-                    </div>
-                    <span class="r">4 hrs ago</span>
-                </li>
+                @if (Model.RecentActivities.Any())
+                {
+                    foreach (var act in Model.RecentActivities)
+                    {
+                        <li>
+                            <div>
+                                <div class="t">@act.Title</div>
+                                <div class="d">@act.Detail</div>
+                            </div>
+                            <span class="r">@FormatTimeAgo(act.EventAt)</span>
+                        </li>
+                    }
+                }
+                else
+                {
+                    <li>
+                        <div class="ims-empty" style="padding:8px 0;width:100%;">No recent activity recorded.</div>
+                    </li>
+                }
             </ul>
         </section>
     </div>
@@ -558,25 +623,28 @@
 
             var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
             var series = {
-                fee: { t: "Fee collection (₹ lakh)", v: [12, 14.8, 16.2, 14.9, 18.4, 21, 19.4, 22.9, 20.4, 23.6, 24.8, 26.2] },
-                adm: { t: "New admissions", v: [40, 55, 62, 48, 70, 85, 66, 90, 78, 95, 88, 100] },
-                att: { t: "Attendance (%)", v: [91, 92, 93, 90, 94, 95, 93, 94, 95, 94.5, 94.8, 94.8] }
+                fee: { t: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(feeChartTitle)), v: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(feeValues)) },
+                adm: { t: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(admChartTitle)), v: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(admValues)) },
+                att: { t: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(attChartTitle)), v: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(attValues)) }
             };
 
             function drawChart(key) {
                 var d = series[key];
-                var v = d.v;
-                var W = 640, H = 240, L = 40, R = 12, T = 12, B = 26;
+                var v = d.v || [];
+                var W = 640, H = 240, L = 48, R = 12, T = 12, B = 26;
                 var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v);
-                var p = (mx - mn) * 0.12 || 1, lo = mn - p, hi = mx + p;
+                var p = (mx - mn) * 0.12;
+                if (p === 0) { p = mx === 0 ? 10 : Math.max(1, mx * 0.2); }
+                var lo = Math.max(0, mn - p), hi = mx + p;
                 var x = function(i) { return L + i * (W - L - R) / (v.length - 1); };
                 var y = function(n) { return T + (hi - n) * (H - T - B) / (hi - lo); };
 
                 var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + d.t + ' by month">';
                 for (var g = 0; g < 5; g++) {
                     var n = lo + (hi - lo) * g / 4;
+                    var lbl = mx >= 1000 ? Math.round(n).toLocaleString('en-IN') : (Math.round(n * 10) / 10);
                     svg += '<line class="dash-gl" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(n) + '" y2="' + y(n) + '"/>';
-                    svg += '<text class="dash-ax" x="' + (L - 8) + '" y="' + (y(n) + 4) + '" text-anchor="end">' + Math.round(n * 10) / 10 + '</text>';
+                    svg += '<text class="dash-ax" x="' + (L - 8) + '" y="' + (y(n) + 4) + '" text-anchor="end">' + lbl + '</text>';
                 }
                 months.forEach(function(m, i) {
                     svg += '<text class="dash-ax" x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle">' + m + '</text>';
@@ -584,7 +652,8 @@
                 var pts = v.map(function(n, i) { return x(i) + ',' + y(n); }).join(' ');
                 svg += '<polygon class="dash-ar" points="' + L + ',' + y(lo) + ' ' + pts + ' ' + x(v.length - 1) + ',' + y(lo) + '"/>';
                 svg += '<polyline class="dash-ln" points="' + pts + '"/>';
-                svg += '<circle class="dash-dt" r="4" cx="' + x(v.length - 1) + '" cy="' + y(v[v.length - 1]) + '"><title>' + months[11] + ': ' + v[v.length - 1] + '</title></circle>';
+                var lastIdx = v.length - 1;
+                svg += '<circle class="dash-dt" r="4" cx="' + x(lastIdx) + '" cy="' + y(v[lastIdx]) + '"><title>' + months[lastIdx] + ': ' + v[lastIdx] + '</title></circle>';
                 svg += '</svg>';
 
                 document.getElementById("dashChart").innerHTML = svg;
@@ -601,13 +670,6 @@
                 });
             }
             drawChart("fee");
-
-            var barsEl = document.getElementById("dashBars");
-            if (barsEl) {
-                barsEl.innerHTML = [["Science", 42], ["Commerce", 28], ["Arts & Hum.", 18], ["Tech / Voc.", 12]].map(function(r) {
-                    return '<div class="dash-br"><span>' + r[0] + '</span><div class="dash-tr"><i style="width:' + (r[1] * 2) + '%"></i></div><span>' + r[1] + '%</span></div>';
-                }).join("");
-            }
         })();
     </script>
 }

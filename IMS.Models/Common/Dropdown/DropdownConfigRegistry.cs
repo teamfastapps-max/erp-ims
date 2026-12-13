@@ -444,10 +444,11 @@ namespace IMS.Models.Common.Dropdown
             TableName = "dbo.Teachers_T",
             KeyColumn = "T_Id",
             ValueColumn = "T_Id",
-            TextColumn = "T_EmployeeCode",
+            TextColumn = "T_FullName",
             CodeColumn = "T_EmployeeCode",
             ActiveColumn = "T_IsActive",
-            OrderByColumn = "T_EmployeeCode"
+            AdditionalWhereClause = "T_Status = 'Active'",
+            OrderByColumn = "T_FullName"
         },
 
         #endregion
@@ -901,19 +902,6 @@ namespace IMS.Models.Common.Dropdown
             CodeColumn = "HL_Code",
             ActiveColumn = "HL_IsActive",
             OrderByColumn = "HL_HolidayDate"
-        },
-
-        new DropdownConfig
-        {
-            EntityType = "Teacher",
-            TableName = "dbo.Teachers_T",
-            KeyColumn = "T_Id",
-            ValueColumn = "T_Id",
-            TextColumn = "T_FullName",
-            CodeColumn = "T_EmployeeCode",
-            ActiveColumn = "T_IsActive",
-            AdditionalWhereClause = "T_Status = 'Active'",
-            OrderByColumn = "T_EmployeeCode"
         },
 
         #endregion

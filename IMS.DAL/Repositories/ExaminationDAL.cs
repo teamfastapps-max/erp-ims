@@ -109,7 +109,11 @@ namespace IMS.DAL.Repositories
                     CourseName = reader.GetStringOrNull("CourseName"),
                     BatchName = reader.GetStringOrNull("BatchName"),
                     AcademicYearName = reader.GetStringOrNull("AcademicYearName"),
-                    PhotoUrl = reader.GetStringOrNull("PhotoUrl")
+                    PhotoUrl = reader.GetStringOrNull("PhotoUrl"),
+                    EligibilityRemarks = reader.GetStringOrNull("EligibilityRemarks"),
+                    OrganisationName = reader.GetStringOrNull("OrganisationName"),
+                    OrganisationLogoUrl = reader.GetStringOrNull("OrganisationLogoUrl"),
+                    BranchName = reader.GetStringOrNull("BranchName")
                 };
             }
             return null;
@@ -1031,7 +1035,13 @@ namespace IMS.DAL.Repositories
                     ExamStartDate = reader.GetDateTime(reader.GetOrdinal("ExamStartDate")),
                     ExamEndDate = reader.GetDateTime(reader.GetOrdinal("ExamEndDate")),
                     CourseName = reader.GetStringOrNull("CourseName"),
-                    BatchName = reader.GetStringOrNull("BatchName")
+                    BatchName = reader.GetStringOrNull("BatchName"),
+                    AcademicYearName = reader.GetStringOrNull("AcademicYearName"),
+                    PhotoUrl = reader.GetStringOrNull("PhotoUrl"),
+                    EligibilityRemarks = reader.GetStringOrNull("EligibilityRemarks"),
+                    OrganisationName = reader.GetStringOrNull("OrganisationName"),
+                    OrganisationLogoUrl = reader.GetStringOrNull("OrganisationLogoUrl"),
+                    BranchName = reader.GetStringOrNull("BranchName")
                 };
             }
             return null;

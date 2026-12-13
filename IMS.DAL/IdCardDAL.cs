@@ -450,16 +450,16 @@ SELECT
     LTRIM(RTRIM(CONCAT(s.S_FirstName, CASE WHEN NULLIF(s.S_MiddleName, N'') IS NOT NULL THEN N' ' + s.S_MiddleName ELSE N'' END, CASE WHEN NULLIF(s.S_LastName, N'') IS NOT NULL THEN N' ' + s.S_LastName ELSE N'' END))) AS FullName,
     COALESCE(NULLIF(s.S_AdmissionNumber, N''), s.S_StudentCode, N'') AS PrimaryCode,
     s.S_StudentCode AS StudentCode,
-    e.E_RollNumber AS RollNumber,
-    COALESCE(e.E_AcademicYearId, @AcademicYearId) AS AcademicYearId,
+    s.S_RollNumber AS RollNumber,
+    COALESCE(s.S_AcademicYearId, bt.BT_AcademicYearId, @AcademicYearId) AS AcademicYearId,
     ay.AY_Name AS SessionName,
     ay.AY_EndDate AS SessionEndDate,
-    COALESCE(e.E_CourseId, bt.BT_CourseId, s.S_ClassId) AS CourseId,
+    COALESCE(bt.BT_CourseId, s.S_ClassId) AS CourseId,
     c.C_Name AS CourseName,
-    COALESCE(e.E_BatchId, bs.BS_BatchId) AS BatchId,
+    COALESCE(actBs.BS_BatchId, s.S_BatchId, s.S_SectionId) AS BatchId,
     bt.BT_Name AS BatchName,
     bt.BT_SectionName AS SectionName,
-    COALESCE(NULLIF(aa.AA_Stream, N''), NULL) AS StreamName,
+    COALESCE(NULLIF(s.S_Stream, N''), NULLIF(aa.AA_Stream, N''), NULL) AS StreamName,
     tr.TR_Id AS TransportRouteId,
     CASE WHEN tr.TR_RouteName IS NOT NULL THEN CONCAT(tr.TR_RouteName, CASE WHEN NULLIF(tr.STP_StopName, N'') IS NOT NULL THEN N' (' + tr.STP_StopName + N')' ELSE N'' END) ELSE NULL END AS TransportRouteName,
     s.S_DateOfBirth AS DateOfBirth,
@@ -467,37 +467,34 @@ SELECT
     NULLIF(LTRIM(RTRIM(s.S_BloodGroup)), N'') AS BloodGroup,
     s.S_Phone AS Phone,
     s.S_Email AS Email,
-    LTRIM(RTRIM(CONCAT(COALESCE(s.S_AddressLine1, N''), CASE WHEN NULLIF(s.S_City, N'') IS NOT NULL THEN N', ' + s.S_City ELSE N'' END))) AS Address,
-    COALESCE(NULLIF(LTRIM(RTRIM(CONCAT(gp1.G_FirstName, N' ', COALESCE(gp1.G_LastName, N'')))), N''),
-             NULLIF(LTRIM(RTRIM(CONCAT(gp2.G_FirstName, N' ', COALESCE(gp2.G_LastName, N'')))), N''),
+    LTRIM(RTRIM(CONCAT(COALESCE(s.S_CurrentAddress, N''), CASE WHEN NULLIF(s.S_CurrentCity, N'') IS NOT NULL THEN N', ' + s.S_CurrentCity ELSE N'' END))) AS Address,
+    COALESCE(NULLIF(LTRIM(RTRIM(CONCAT(gp2.G_FirstName, N' ', COALESCE(gp2.G_LastName, N'')))), N''),
+             NULLIF(s.S_GuardianName, N''),
+             NULLIF(s.S_FatherName, N''),
              aa.AA_GuardianName, aa.AA_FatherName) AS GuardianName,
-    COALESCE(NULLIF(gp1.G_Phone, N''), NULLIF(gp2.G_Phone, N''), NULLIF(aa.AA_EmergencyContactPhone, N''), NULLIF(s.S_Phone, N'')) AS EmergencyContact,
-    COALESCE(NULLIF(LTRIM(RTRIM(s.S_PhotoUrl)), N''), NULLIF(LTRIM(RTRIM(aa.AA_StudentPhotoUrl)), N'')) AS PhotoUrl,
+    COALESCE(NULLIF(gp2.G_Phone, N''), NULLIF(s.S_EmergencyContactPhone, N''), NULLIF(s.S_GuardianPhone, N''), NULLIF(aa.AA_EmergencyContactPhone, N''), NULLIF(s.S_Phone, N'')) AS EmergencyContact,
+    COALESCE(NULLIF(LTRIM(RTRIM(s.S_PhotoUrl)), N''), NULLIF(LTRIM(RTRIM(s.S_PhotoPath)), N''), NULLIF(LTRIM(RTRIM(aa.AA_PhotoPath)), N'')) AS PhotoUrl,
     s.S_Status AS Status,
-    CAST(CASE WHEN e.E_Id IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS HasActiveEnrollment,
+    CAST(CASE WHEN ISNULL(s.S_IsActive, 1) = 1 AND LOWER(ISNULL(s.S_Status, N'active')) IN ('active', 'admitted') THEN 1 ELSE 0 END AS BIT) AS HasActiveEnrollment,
     ISNULL(pr.Cnt, 0) AS PriorPrintCount,
     pr.LastAt AS LastPrintedAt,
     pr.LastValid AS LastValidUntil,
     pr.LastCardNo AS LastCardNumber,
     pr.LastStatus AS LastCardStatus
 FROM dbo.Students_S s
-LEFT JOIN dbo.Enrollments_E e
-       ON e.E_StudentId = s.S_Id
-      AND LOWER(e.E_Status) = 'active'
-      AND (@AcademicYearId IS NULL OR e.E_AcademicYearId = @AcademicYearId)
-LEFT JOIN dbo.BatchStudents_BS bs ON bs.BS_StudentId = s.S_Id AND bs.BS_LeftAt IS NULL
-LEFT JOIN dbo.Batches_BT bt ON bt.BT_Id = COALESCE(e.E_BatchId, bs.BS_BatchId)
-LEFT JOIN dbo.Courses_C c ON c.C_Id = COALESCE(e.E_CourseId, bt.BT_CourseId, s.S_ClassId)
-LEFT JOIN dbo.AcademicYears_AY ay ON ay.AY_Id = COALESCE(e.E_AcademicYearId, @AcademicYearId)
 OUTER APPLY (
-    SELECT TOP 1 g.G_FirstName, g.G_LastName, g.G_Phone
-    FROM dbo.StudentGuardians_SG sg INNER JOIN dbo.Guardians_G g ON sg.SG_GuardianId = g.G_Id
-    WHERE sg.SG_StudentId = s.S_Id ORDER BY sg.SG_IsPrimary DESC, sg.SG_IsEmergency DESC
-) gp1
+    SELECT TOP 1 bs.BS_BatchId
+    FROM dbo.BatchStudents_BS bs
+    WHERE bs.BS_StudentId = s.S_Id AND bs.BS_LeftAt IS NULL
+    ORDER BY bs.BS_JoinedAt DESC
+) actBs
+LEFT JOIN dbo.Batches_BT bt ON bt.BT_Id = COALESCE(actBs.BS_BatchId, s.S_BatchId, s.S_SectionId)
+LEFT JOIN dbo.Courses_C c ON c.C_Id = COALESCE(bt.BT_CourseId, s.S_ClassId)
+LEFT JOIN dbo.AcademicYears_AY ay ON ay.AY_Id = COALESCE(s.S_AcademicYearId, bt.BT_AcademicYearId, @AcademicYearId)
 OUTER APPLY (
     SELECT TOP 1 g.G_FirstName, g.G_LastName, g.G_Phone
     FROM dbo.Students_Guardians sg2 INNER JOIN dbo.Guardians_G g ON sg2.SG_GuardianId = g.G_Id
-    WHERE sg2.SG_StudentId = s.S_Id ORDER BY sg2.SG_IsPrimary DESC
+    WHERE sg2.SG_StudentId = s.S_Id ORDER BY sg2.SG_IsPrimary DESC, sg2.SG_CreatedAt ASC
 ) gp2
 OUTER APPLY (
     SELECT TOP 1 tr2.TR_Id, tr2.TR_RouteName, stp.STP_StopName
@@ -505,9 +502,9 @@ OUTER APPLY (
     WHERE stp.STP_StudentId = s.S_Id AND stp.STP_IsActive = 1
 ) tr
 OUTER APPLY (
-    SELECT TOP 1 aa2.AA_StudentPhotoUrl, aa2.AA_Stream, aa2.AA_GuardianName, aa2.AA_FatherName, aa2.AA_EmergencyContactPhone
+    SELECT TOP 1 aa2.AA_PhotoPath, aa2.AA_Stream, aa2.AA_GuardianName, aa2.AA_FatherName, aa2.AA_EmergencyContactPhone
     FROM dbo.AdmissionApplications_AA aa2
-    WHERE aa2.AA_AdmittedStudentId = s.S_Id
+    WHERE aa2.AA_AdmittedStudentId = s.S_Id OR aa2.AA_ExistingStudentId = s.S_Id
     ORDER BY aa2.AA_CreatedAt DESC
 ) aa
 OUTER APPLY (
@@ -530,7 +527,8 @@ OUTER APPLY (
       AND LOWER(icp.ICP_Status) <> 'cancelled'
 ) pr
 WHERE s.S_TenantId = @TenantId
-  AND s.S_DeletedAt IS NULL");
+  AND s.S_DeletedAt IS NULL
+  AND ISNULL(s.S_IsDeleted, 0) = 0");
 
             using var conn = _dbHelper.GetConnection();
             using var cmd = conn.CreateCommand();
@@ -549,26 +547,22 @@ WHERE s.S_TenantId = @TenantId
             {
                 if (string.Equals(filter.StatusFilter, "Active", StringComparison.OrdinalIgnoreCase))
                 {
-                    sb.Append(" AND s.S_IsActive = 1 AND LOWER(s.S_Status) IN ('active', 'admitted') AND e.E_Id IS NOT NULL");
+                    sb.Append(" AND ISNULL(s.S_IsActive, 1) = 1 AND LOWER(ISNULL(s.S_Status, N'active')) IN ('active', 'admitted') AND (@AcademicYearId IS NULL OR COALESCE(s.S_AcademicYearId, bt.BT_AcademicYearId) = @AcademicYearId)");
                 }
                 else if (string.Equals(filter.StatusFilter, "Inactive", StringComparison.OrdinalIgnoreCase))
                 {
-                    sb.Append(" AND (s.S_IsActive = 0 OR LOWER(s.S_Status) NOT IN ('active', 'admitted'))");
-                }
-                else if (filter.AcademicYearId.HasValue && filter.AcademicYearId.Value != Guid.Empty)
-                {
-                    // On explicit session filter with 'All', still allow viewing unenrolled to warn or display
+                    sb.Append(" AND (ISNULL(s.S_IsActive, 1) = 0 OR LOWER(ISNULL(s.S_Status, N'active')) NOT IN ('active', 'admitted'))");
                 }
 
                 if (filter.CourseId.HasValue && filter.CourseId.Value != Guid.Empty)
                 {
-                    sb.Append(" AND COALESCE(e.E_CourseId, bt.BT_CourseId, s.S_ClassId) = @CourseId");
+                    sb.Append(" AND COALESCE(bt.BT_CourseId, s.S_ClassId) = @CourseId");
                     cmd.Parameters.Add("@CourseId", SqlDbType.UniqueIdentifier).Value = filter.CourseId.Value;
                 }
 
                 if (filter.BatchId.HasValue && filter.BatchId.Value != Guid.Empty)
                 {
-                    sb.Append(" AND COALESCE(e.E_BatchId, bs.BS_BatchId) = @BatchId");
+                    sb.Append(" AND COALESCE(actBs.BS_BatchId, s.S_BatchId, s.S_SectionId) = @BatchId");
                     cmd.Parameters.Add("@BatchId", SqlDbType.UniqueIdentifier).Value = filter.BatchId.Value;
                 }
 
@@ -581,7 +575,7 @@ WHERE s.S_TenantId = @TenantId
 
                 if (!string.IsNullOrWhiteSpace(filter.StreamName))
                 {
-                    sb.Append(" AND (aa.AA_Stream = @StreamName OR c.C_Name LIKE @StreamLike)");
+                    sb.Append(" AND (s.S_Stream = @StreamName OR aa.AA_Stream = @StreamName OR c.C_Name LIKE @StreamLike)");
                     cmd.Parameters.Add("@StreamName", SqlDbType.NVarChar, 100).Value = filter.StreamName.Trim();
                     cmd.Parameters.Add("@StreamLike", SqlDbType.NVarChar, 120).Value = $"%{filter.StreamName.Trim()}%";
                 }
@@ -600,7 +594,7 @@ WHERE s.S_TenantId = @TenantId
 
                 if (filter.OnlyPhotoMissing)
                 {
-                    sb.Append(" AND COALESCE(NULLIF(LTRIM(RTRIM(s.S_PhotoUrl)), N''), NULLIF(LTRIM(RTRIM(aa.AA_StudentPhotoUrl)), N'')) IS NULL");
+                    sb.Append(" AND COALESCE(NULLIF(LTRIM(RTRIM(s.S_PhotoUrl)), N''), NULLIF(LTRIM(RTRIM(s.S_PhotoPath)), N''), NULLIF(LTRIM(RTRIM(aa.AA_PhotoPath)), N'')) IS NULL");
                 }
 
                 if (filter.OnlyNeverPrinted)
@@ -622,10 +616,10 @@ WHERE s.S_TenantId = @TenantId
             if (teacherAllowedBatchIds != null && teacherAllowedBatchIds.Count > 0)
             {
                 var bNames = AddGuidListParams(cmd, "tb", teacherAllowedBatchIds);
-                sb.Append($" AND COALESCE(e.E_BatchId, bs.BS_BatchId) IN ({string.Join(",", bNames)})");
+                sb.Append($" AND COALESCE(actBs.BS_BatchId, s.S_BatchId, s.S_SectionId) IN ({string.Join(",", bNames)})");
             }
 
-            sb.Append(" ORDER BY COALESCE(c.C_Name, N'zzz'), COALESCE(bt.BT_SectionName, bt.BT_Name, N''), TRY_CAST(e.E_RollNumber AS INT), s.S_FirstName;");
+            sb.Append(" ORDER BY COALESCE(c.C_Name, N'zzz'), COALESCE(bt.BT_SectionName, bt.BT_Name, N''), TRY_CAST(s.S_RollNumber AS INT), s.S_FirstName;");
             cmd.CommandText = sb.ToString();
 
             var rows = new List<IdCardPersonRow>();

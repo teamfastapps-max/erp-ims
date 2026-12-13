@@ -3,16 +3,16 @@
     ViewData["Title"] = "Add Teacher";
 }
 
-<div class="ims-header">
-    <h1 class="ims-title">Add teacher</h1>
-    <div class="ims-header-actions">
-        <a asp-controller="Teachers" asp-action="Index" class="ims-btn">Back to list</a>
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">Add teacher</h1>
+        <div class="ims-header-actions">
+            <a asp-controller="Teachers" asp-action="Index" class="ims-btn">Back to list</a>
+        </div>
     </div>
-</div>
 
-<div class="card shadow-sm">
-    <div class="card-body p-4">
-        <form id="teacherCreateForm">
+    <div class="ims-form-card">
+        <form id="teacherCreateForm" method="post" data-no-loader="true" novalidate>
             @Html.AntiForgeryToken()
             @await Html.PartialAsync("_Form", Model)
         </form>
@@ -20,14 +20,14 @@
 </div>
 
 @section Scripts {
-    <script src="~/js/teacher.js"></script>
+    <script src="~/js/teacher.js" asp-append-version="true"></script>
     <script>
         $(function () {
-            Dropdown.load({ element: '#T_BranchId', entityType: 'Branch', defaultText: 'Select Branch', includeDefault: true });
-            Dropdown.load({ element: '#T_Designation', entityType: 'Designation', defaultText: 'Select Designation', includeDefault: true });
-            // Dropdown.load({ element: '#CustomRoleId', entityType: 'TeacherRole', defaultText: 'Select Role', includeDefault: true });
-            Dropdown.load({ element: '#T_Status', entityType: 'TeacherStatus', defaultText: '-- Select --', includeDefault: false });
-            Dropdown.load({ element: '#T_BloodGroup', entityType: 'BloodGroup', defaultText: 'Select Blood Group', includeDefault: true });
+            Dropdown.load({ element: '#T_BranchId', entityType: 'Branch', defaultText: 'Select branch', includeDefault: true });
+            Dropdown.load({ element: '#T_Designation', entityType: 'Designation', defaultText: 'Select designation', includeDefault: true });
+            Dropdown.load({ element: '#T_Department', entityType: 'Department', defaultText: 'Select department', includeDefault: true });
+            Dropdown.load({ element: '#T_Status', entityType: 'TeacherStatus', defaultText: 'Select status', includeDefault: false, selectedValue: 'Active' });
+            Dropdown.load({ element: '#T_BloodGroup', entityType: 'BloodGroup', defaultText: 'Select blood group', includeDefault: true });
             IMSDatePicker.init('#T_JoiningDate');
         });
     </script>

@@ -1,133 +1,457 @@
 @model IMS.Models.Portal.PortalAdmitCardViewModel
 @{
     ViewData["Title"] = "Examination Admit Card";
+    var initials = string.IsNullOrWhiteSpace(Model.StudentName)
+        ? "ST"
+        : string.Concat(Model.StudentName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    var qrSvg = ViewBag.AdmitCardQrSvg as string;
 }
 
-<div class="d-flex align-items-center justify-content-between mb-4 no-print">
-    <div>
-        <h4 class="fw-bold mb-1"><i class="fa-solid fa-ticket text-primary me-2"></i>Examination Admit Card</h4>
-        <p class="text-muted small mb-0">Official hall ticket for scheduled examinations</p>
-    </div>
-    @if (Model.HasAdmitCard)
-    {
-        <button onclick="window.print()" class="btn btn-primary rounded-pill">
-            <i class="fa-solid fa-print me-2"></i>Print Hall Ticket
-        </button>
+<style>
+    .adm-sheet {
+        max-width: 820px;
+        margin: 0 auto;
+        background: var(--card, #ffffff);
+        border: 1px solid var(--line, #e6e8ec);
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 2px 12px rgba(16, 24, 40, 0.06);
+        color: var(--text, #1b2230);
     }
+
+    .adm-banner {
+        background: var(--brand, #0f766e);
+        color: #ffffff;
+        padding: 18px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .adm-school {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .adm-school-logo {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        background: #ffffff;
+        padding: 4px;
+        object-fit: contain;
+        flex-shrink: 0;
+    }
+
+    .adm-school-name {
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        line-height: 1.25;
+    }
+
+    .adm-school-sub {
+        font-size: 12px;
+        opacity: 0.88;
+        margin-top: 2px;
+    }
+
+    .adm-tag {
+        background: rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        border-radius: 999px;
+        padding: 5px 14px;
+        font-size: 11.5px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .adm-body {
+        padding: 22px 24px;
+    }
+
+    .adm-candidate {
+        display: flex;
+        gap: 20px;
+        align-items: flex-start;
+        justify-content: space-between;
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--line, #e6e8ec);
+        margin-bottom: 18px;
+    }
+
+    .adm-meta-grid {
+        flex: 1;
+        min-width: 0;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 20px;
+    }
+
+    .adm-field-label {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--muted, #667085);
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+
+    .adm-field-value {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--text, #1b2230);
+        margin-top: 1px;
+        word-break: break-word;
+    }
+
+    .adm-roll-value {
+        color: var(--brand, #0f766e);
+        font-size: 15px;
+        font-weight: 700;
+    }
+
+    .adm-media-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+    }
+
+    .adm-photo-box {
+        width: 104px;
+        height: 124px;
+        border-radius: 10px;
+        border: 1px solid var(--line, #e6e8ec);
+        background: var(--head, #f9fafb);
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .adm-photo-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    .adm-photo-initials {
+        font-size: 26px;
+        font-weight: 700;
+        color: var(--brand, #0f766e);
+        letter-spacing: 0.03em;
+    }
+
+    .adm-qr-box {
+        padding: 4px;
+        border: 1px solid var(--line, #e6e8ec);
+        border-radius: 8px;
+        background: #ffffff;
+        line-height: 0;
+    }
+
+    .adm-alert-withheld {
+        background: var(--danger-bg, #fdeae7);
+        border: 1px solid rgba(192, 57, 43, 0.25);
+        color: var(--danger, #c0392b);
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 13px;
+        margin-bottom: 18px;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .adm-section-title {
+        font-size: 13.5px;
+        font-weight: 650;
+        color: var(--text, #1b2230);
+        margin: 0 0 10px;
+    }
+
+    .adm-table {
+        width: 100%;
+        border-collapse: collapse;
+        border: 1px solid var(--line, #e6e8ec);
+        border-radius: 8px;
+        overflow: hidden;
+        font-size: 13px;
+    }
+
+    .adm-table th {
+        background: var(--head, #f9fafb);
+        color: var(--muted, #667085);
+        font-size: 12px;
+        font-weight: 600;
+        padding: 9px 12px;
+        border-bottom: 1px solid var(--line, #e6e8ec);
+        text-align: left;
+    }
+
+    .adm-table td {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line, #e6e8ec);
+        color: var(--text, #1b2230);
+    }
+
+    .adm-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .adm-instructions {
+        background: var(--head, #f9fafb);
+        border: 1px solid var(--line, #e6e8ec);
+        border-radius: 10px;
+        padding: 12px 16px;
+        font-size: 12.5px;
+        color: var(--muted, #667085);
+        margin-top: 18px;
+    }
+
+    .adm-signatures {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 24px;
+        margin-top: 34px;
+        padding-top: 8px;
+        text-align: center;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted, #667085);
+    }
+
+    .adm-sig-line {
+        border-top: 1px solid var(--line, #d0d5dd);
+        padding-top: 6px;
+    }
+
+    @@media (max-width: 640px) {
+        .adm-candidate {
+            flex-direction: column-reverse;
+            align-items: stretch;
+        }
+        .adm-media-col {
+            flex-direction: row;
+            justify-content: flex-start;
+        }
+        .adm-meta-grid {
+            grid-template-columns: 1fr;
+        }
+        .adm-signatures {
+            grid-template-columns: 1fr;
+            gap: 26px;
+        }
+    }
+
+    @@media print {
+        .no-print { display: none !important; }
+        body { background: #ffffff !important; }
+        .adm-sheet {
+            box-shadow: none !important;
+            border: 1px solid #d0d5dd !important;
+            max-width: 100% !important;
+        }
+        .adm-banner {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+    }
+</style>
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2 no-print">
+    <div>
+        <h4 class="fw-bold mb-0" style="color: var(--text);">Examination Admit Card</h4>
+        <p class="small mb-0" style="color: var(--muted);">Official hall ticket for scheduled examinations</p>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        @if (Model.AvailableExams.Count > 1)
+        {
+            <select class="form-select form-select-sm" style="width:auto; min-width: 220px;"
+                    onchange="if(this.value) window.location='@Url.Action("AdmitCard", "Exams", new { area = "StudentPortal" })?examId=' + this.value;">
+                @foreach (var opt in Model.AvailableExams)
+                {
+                    if (opt.ExamId == Model.ExamId)
+                    {
+                        <option value="@opt.ExamId" selected>@opt.ExamName (@opt.StartDate.ToString("dd MMM"))</option>
+                    }
+                    else
+                    {
+                        <option value="@opt.ExamId">@opt.ExamName (@opt.StartDate.ToString("dd MMM"))</option>
+                    }
+                }
+            </select>
+        }
+        @if (Model.HasAdmitCard)
+        {
+            <button type="button" onclick="window.print()" class="btn btn-sm"
+                    style="background: var(--brand); color: #ffffff; font-weight: 600; padding: 7px 14px; border-radius: 8px; border: 0;">
+                <i class="fa-solid fa-print me-1"></i> Print Hall Ticket
+            </button>
+        }
+    </div>
 </div>
 
 @if (!Model.HasAdmitCard)
 {
     <div class="portal-card text-center py-5">
-        <i class="fa-solid fa-file-circle-xmark fs-1 text-muted mb-2"></i>
-        <h5 class="fw-bold text-dark">No Active Admit Card Available</h5>
-        <p class="text-muted mb-0">There are no upcoming scheduled examinations with released admit cards for your batch.</p>
+        <i class="fa-solid fa-file-circle-xmark fs-1 mb-2" style="color: var(--muted);"></i>
+        <h5 class="fw-bold" style="color: var(--text);">No Active Admit Card Available</h5>
+        <p class="mb-0" style="color: var(--muted);">There are no upcoming scheduled examinations for your batch yet.</p>
     </div>
 }
 else
 {
-    <div class="portal-card print-voucher mx-auto" style="max-width: 850px;">
-        <div class="portal-card-body p-4">
-            <!-- Header -->
-            <div class="text-center border-bottom pb-3 mb-4">
-                <h4 class="fw-bold text-uppercase mb-1">@(Model.OrganizationName ?? "INSTITUTE OF EDUCATION")</h4>
-                <div class="text-muted small">@(Model.CenterName ?? "Main Campus") • @(Model.CenterAddress ?? "")</div>
-                <div class="badge bg-primary text-white fs-6 px-3 py-1 mt-2 text-uppercase">
-                    Official Examination Hall Ticket / Admit Card
-                </div>
-            </div>
-
-            <!-- Candidate Details Row -->
-            <div class="row g-3 mb-4 align-items-center">
-                <div class="col-8 col-sm-9">
-                    <table class="table table-sm table-borderless mb-0 small">
-                        <tr>
-                            <td class="fw-bold text-muted" style="width: 140px;">Candidate Name:</td>
-                            <td class="fw-bold text-dark fs-6">@Model.StudentName</td>
-                        </tr>
-                        <tr>
-                            <td class="fw-bold text-muted">Roll / Admission No:</td>
-                            <td class="fw-bold text-primary">@(Model.RollNumber ?? Model.StudentCode ?? "N/A")</td>
-                        </tr>
-                        <tr>
-                            <td class="fw-bold text-muted">Examination:</td>
-                            <td class="fw-semibold">@Model.ExamName (@Model.ExamCode)</td>
-                        </tr>
-                        <tr>
-                            <td class="fw-bold text-muted">Course / Batch:</td>
-                            <td>@Model.CourseName • @Model.BatchName</td>
-                        </tr>
-                        <tr>
-                            <td class="fw-bold text-muted">Exam Center:</td>
-                            <td>@(Model.CenterName ?? "Institution Examination Hall")</td>
-                        </tr>
-                    </table>
-                </div>
-                <div class="col-4 col-sm-3 text-center">
-                    <div class="border p-2 rounded bg-light d-inline-block text-center" style="width: 100px; height: 110px;">
-                        <i class="fa-regular fa-user fs-1 text-muted d-block mt-3"></i>
-                        <span class="text-muted" style="font-size: 0.65rem;">Photo</span>
+    <div class="adm-sheet">
+        <div class="adm-banner">
+            <div class="adm-school">
+                @if (!string.IsNullOrWhiteSpace(Model.OrganizationLogoUrl))
+                {
+                    <img src="@Model.OrganizationLogoUrl" alt="@Model.OrganizationName" class="adm-school-logo" />
+                }
+                <div>
+                    <div class="adm-school-name">@(Model.OrganizationName ?? "INSTITUTE OF EDUCATION")</div>
+                    <div class="adm-school-sub">
+                        @(Model.CenterName ?? "Main Campus")@(string.IsNullOrWhiteSpace(Model.CenterAddress) ? "" : $" • {Model.CenterAddress}")
                     </div>
                 </div>
             </div>
+            <span class="adm-tag">Hall Ticket / Admit Card</span>
+        </div>
 
-            <!-- Exam Schedule Table -->
-            <div class="mb-4">
-                <h6 class="fw-bold text-dark mb-2"><i class="fa-solid fa-calendar-days text-primary me-2"></i>Subject Examination Schedule</h6>
-                <div class="table-responsive">
-                    <table class="table table-bordered table-sm align-middle mb-0 text-center small">
-                        <thead class="table-light">
-                            <tr>
-                                <th>#</th>
-                                <th class="text-start">Subject</th>
-                                <th>Code</th>
-                                <th>Exam Date</th>
-                                <th>Timings</th>
-                                <th>Max Marks</th>
-                                <th>Room No</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @{ int index = 1; }
-                            @foreach (var s in Model.Schedules)
+        <div class="adm-body">
+            @if (!Model.IsEligible)
+            {
+                <div class="adm-alert-withheld">
+                    <i class="fa-solid fa-triangle-exclamation mt-1"></i>
+                    <div>
+                        <strong>Admit card currently withheld:</strong>
+                        @(string.IsNullOrWhiteSpace(Model.EligibilityRemarks) ? "Please contact the examination office to resolve pending eligibility requirements." : Model.EligibilityRemarks)
+                    </div>
+                </div>
+            }
+
+            <div class="adm-candidate">
+                <div class="adm-meta-grid">
+                    <div>
+                        <div class="adm-field-label">Candidate Name</div>
+                        <div class="adm-field-value">@Model.StudentName</div>
+                    </div>
+                    <div>
+                        <div class="adm-field-label">Exam Roll Number</div>
+                        <div class="adm-field-value adm-roll-value">@(Model.RollNumber ?? Model.StudentCode ?? "Pending")</div>
+                    </div>
+                    <div>
+                        <div class="adm-field-label">Examination</div>
+                        <div class="adm-field-value">@Model.ExamName@(string.IsNullOrWhiteSpace(Model.ExamCode) ? "" : $" ({Model.ExamCode})")</div>
+                    </div>
+                    <div>
+                        <div class="adm-field-label">Exam Dates</div>
+                        <div class="adm-field-value">@Model.StartDate.ToString("dd MMM yyyy") – @Model.EndDate.ToString("dd MMM yyyy")</div>
+                    </div>
+                    <div>
+                        <div class="adm-field-label">Course &amp; Batch</div>
+                        <div class="adm-field-value">@(Model.CourseName ?? "—")@(string.IsNullOrWhiteSpace(Model.BatchName) ? "" : $" • {Model.BatchName}")</div>
+                    </div>
+                    <div>
+                        <div class="adm-field-label">Student / Admission No.</div>
+                        <div class="adm-field-value">@(Model.AdmissionNumber ?? Model.StudentCode ?? "—")</div>
+                    </div>
+                    @if (Model.DateOfBirth.HasValue)
+                    {
+                        <div>
+                            <div class="adm-field-label">Date of Birth</div>
+                            <div class="adm-field-value">@Model.DateOfBirth.Value.ToString("dd MMM yyyy")</div>
+                        </div>
+                    }
+                    <div>
+                        <div class="adm-field-label">Examination Center</div>
+                        <div class="adm-field-value">@(Model.CenterName ?? "Main Campus")</div>
+                    </div>
+                </div>
+
+                <div class="adm-media-col">
+                    <div class="adm-photo-box">
+                        @if (!string.IsNullOrWhiteSpace(Model.StudentPhotoUrl))
+                        {
+                            <img src="@Model.StudentPhotoUrl" alt="@Model.StudentName" />
+                        }
+                        else
+                        {
+                            <span class="adm-photo-initials">@initials</span>
+                        }
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(qrSvg))
+                    {
+                        <div class="adm-qr-box" title="Verify Admit Card">
+                            @Html.Raw(qrSvg)
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <h6 class="adm-section-title">Subject Examination Schedule</h6>
+            <div class="table-responsive">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 40px;">#</th>
+                            <th>Subject</th>
+                            <th>Code</th>
+                            <th>Exam Date</th>
+                            <th>Timings</th>
+                            <th>Max Marks</th>
+                            <th>Room</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Schedules.Any())
+                        {
+                            int index = 1;
+                            foreach (var s in Model.Schedules)
                             {
                                 <tr>
                                     <td>@(index++)</td>
-                                    <td class="text-start fw-semibold">@s.SubjectName</td>
-                                    <td>@(s.SubjectCode ?? "-")</td>
-                                    <td class="fw-bold text-dark">@s.ExamDate.ToString("dd/MM/yyyy")</td>
-                                    <td>@s.StartTime.ToString(@"hh\:mm") - @s.EndTime.ToString(@"hh\:mm")</td>
+                                    <td class="fw-semibold">@s.SubjectName</td>
+                                    <td>@(s.SubjectCode ?? "—")</td>
+                                    <td>@(s.ExamDate.HasValue ? s.ExamDate.Value.ToString("dd MMM yyyy") : "TBA")</td>
+                                    <td>@(s.StartTime.HasValue && s.EndTime.HasValue ? $"{s.StartTime.Value:hh\\:mm} – {s.EndTime.Value:hh\\:mm}" : "TBA")</td>
                                     <td>@s.MaxMarks.ToString("N0")</td>
-                                    <td>@(s.RoomNumber ?? "Hall A")</td>
+                                    <td>@(string.IsNullOrWhiteSpace(s.RoomNumber) ? "TBA" : s.RoomNumber)</td>
                                 </tr>
                             }
-                        </tbody>
-                    </table>
-                </div>
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center py-3" style="color: var(--muted);">Subject schedule has not been published yet.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             </div>
 
-            <!-- Candidate Instructions -->
-            <div class="p-3 border rounded bg-light mb-4 small text-muted">
-                <div class="fw-bold text-dark mb-1">Important Instructions for Candidates:</div>
-                <ol class="ps-3 mb-0" style="font-size: 0.8rem;">
-                    <li>Candidates must bring this Admit Card along with their official Student ID Card to every examination session.</li>
-                    <li>Entry into the examination hall is permitted up to 15 minutes before the scheduled commencement.</li>
-                    <li>Electronic gadgets, mobile phones, and smart watches are strictly prohibited inside the hall.</li>
-                    <li>Candidates must follow all invigilator instructions and adhere to academic integrity standards.</li>
+            <div class="adm-instructions">
+                <div class="fw-semibold mb-1" style="color: var(--text);">Important Instructions</div>
+                <ol class="ps-3 mb-0">
+                    <li>Carry this Admit Card together with your official Student ID Card to every examination session.</li>
+                    <li>Report to the examination hall at least 15 minutes before the scheduled start time.</li>
+                    <li>Mobile phones, smart watches, and unauthorized electronic devices are prohibited inside the hall.</li>
                 </ol>
             </div>
 
-            <!-- Signatures Section -->
-            <div class="row pt-4 text-center small">
-                <div class="col-4">
-                    <div class="border-top pt-2 fw-semibold text-muted">Candidate Signature</div>
-                </div>
-                <div class="col-4">
-                    <div class="border-top pt-2 fw-semibold text-muted">Invigilator Verification</div>
-                </div>
-                <div class="col-4">
-                    <div class="border-top pt-2 fw-semibold text-muted">Controller of Examinations</div>
-                </div>
+            <div class="adm-signatures">
+                <div class="adm-sig-line">Candidate Signature</div>
+                <div class="adm-sig-line">Invigilator Verification</div>
+                <div class="adm-sig-line">Controller of Examinations</div>
             </div>
         </div>
     </div>

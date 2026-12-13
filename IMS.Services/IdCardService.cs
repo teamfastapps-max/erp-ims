@@ -77,6 +77,9 @@ namespace IMS.Services
             return ctx;
         }
 
+        public Task<IdCardSchoolProfile> GetSchoolProfileAsync(Guid tenantId) =>
+            _dal.GetSchoolProfileAsync(tenantId);
+
         public async Task<IdCardIndexPageViewModel> GetIndexPageModelAsync(
             Guid tenantId, string cardType, IdCardUserContext user, Guid? sessionId = null)
         {

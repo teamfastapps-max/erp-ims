@@ -89,6 +89,21 @@ namespace IMS.Web.Controllers
         {
             if (request == null) return BadRequest(new { success = false, message = "Invalid email request." });
 
+            if (string.IsNullOrWhiteSpace(request.SmtpPassword) || string.IsNullOrWhiteSpace(request.SmtpHost))
+            {
+                var saved = await _notificationService.GetConfigAsync(CurrentTenantId);
+                if (string.IsNullOrWhiteSpace(request.SmtpPassword))
+                    request.SmtpPassword = saved.SmtpPassword;
+                if (string.IsNullOrWhiteSpace(request.SmtpHost))
+                    request.SmtpHost = saved.SmtpHost;
+                if (string.IsNullOrWhiteSpace(request.SmtpUsername))
+                    request.SmtpUsername = saved.SmtpUsername;
+                if (string.IsNullOrWhiteSpace(request.FromEmail))
+                    request.FromEmail = saved.FromEmail;
+                if (string.IsNullOrWhiteSpace(request.FromName))
+                    request.FromName = saved.FromName;
+            }
+
             var result = await _emailService.SendTestEmailAsync(request);
             return Json(new { success = result.Success, message = result.Message });
         }

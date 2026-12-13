@@ -43,6 +43,21 @@ namespace IMS.Services
                 return;
             }
 
+            // Enforce configured site TenantId match for separately hosted school deployments
+            var configuredTenantId = IMS.Helpers.Constants.HardcodedMasterData.CurrentTenantId;
+            if (!string.IsNullOrWhiteSpace(profile.TenantId) &&
+                Guid.TryParse(profile.TenantId, out var profileTid) &&
+                profileTid != Guid.Empty &&
+                profileTid != configuredTenantId &&
+                !string.Equals(profile.UserType, "SYSTEM_ADMIN", StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogWarning(
+                    "Tenant mismatch during login for {Username}: user tenant {UserTenant} does not match configured site tenant {SiteTenant}",
+                    username, profileTid, configuredTenantId);
+                identity?.AddClaim(new Claim("tenant_mismatch", "true"));
+                return;
+            }
+
             // Claims used for authorization decisions
             if (!string.IsNullOrEmpty(profile.UserType))
                 identity?.AddClaim(new Claim("roles", profile.UserType));
@@ -50,8 +65,8 @@ namespace IMS.Services
             if (!string.IsNullOrEmpty(profile.CustomRoleId))
                 identity?.AddClaim(new Claim("custom_role_id", profile.CustomRoleId));
 
-            if (!string.IsNullOrEmpty(profile.TenantId))
-                identity?.AddClaim(new Claim("tenant_id", profile.TenantId));
+            var effectiveTenantId = !string.IsNullOrEmpty(profile.TenantId) ? profile.TenantId : configuredTenantId.ToString();
+            identity?.AddClaim(new Claim("tenant_id", effectiveTenantId));
 
             if (!string.IsNullOrEmpty(profile.Id))
                 identity?.AddClaim(new Claim("user_id", profile.Id));
