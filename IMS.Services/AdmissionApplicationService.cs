@@ -468,6 +468,7 @@ namespace IMS.Services
 
                 AA_FeeStructureId = a.AA_FeeStructureId,
                 AA_DiscountId = a.AA_DiscountId,
+                AA_InstallmentPlan = string.IsNullOrWhiteSpace(a.AA_InstallmentPlan) ? "Full" : a.AA_InstallmentPlan,
                 AA_Status = a.AA_Status,
                 AA_Notes = a.AA_Notes
             };
@@ -578,7 +579,7 @@ namespace IMS.Services
                 var dup = await _repo.CheckDuplicateCandidateAsync(
                     tenantId, model.AA_FirstName, model.AA_LastName, model.AA_DateOfBirth,
                     model.AA_Phone, model.AA_AadhaarNumber, model.AA_AcademicYearId!.Value, null);
-                if (dup.IsDuplicate)
+                if (dup?.IsDuplicate == true)
                     return ServiceResult.Fail(dup.Reason ?? "A duplicate student or open application already exists.");
             }
 
@@ -601,6 +602,10 @@ namespace IMS.Services
             if (!isDraft) entity.AA_SubmittedAt = DateTime.UtcNow;
 
             var id = await _repo.CreateAsync(entity);
+
+            var feeBreakdown = await SyncApplicationFeeAssignmentAsync(
+                id, tenantId, model.AA_FeeStructureId, model.AA_AcademicYearId, model.AA_CourseId, model.AA_BatchId,
+                model.AA_DiscountId, model.AA_AdmissionType, model.AA_RequiresTransport, model.AA_RequiresHostel, model.AA_InstallmentPlan);
 
             if (_windowService != null && winOutcome != null)
             {
@@ -629,7 +634,15 @@ namespace IMS.Services
                 Success = true,
                 Id = id,
                 Message = isDraft ? "Application draft saved. You can resume it anytime." : $"Application {entity.AA_ApplicationNumber} submitted successfully.",
-                Data = new { id, applicationNumber = entity.AA_ApplicationNumber, isDraft }
+                Data = new
+                {
+                    id,
+                    applicationNumber = entity.AA_ApplicationNumber,
+                    isDraft,
+                    feeStructureId = feeBreakdown?.FeeStructureId,
+                    netPayableAmount = feeBreakdown?.NetTotalAmount ?? 0m,
+                    admissionTimePayable = feeBreakdown?.AdmissionTimePayable ?? 0m
+                }
             };
         }
 
@@ -733,7 +746,7 @@ namespace IMS.Services
                 var dup = await _repo.CheckDuplicateCandidateAsync(
                     tenantId, model.AA_FirstName, model.AA_LastName, model.AA_DateOfBirth,
                     model.AA_Phone, model.AA_AadhaarNumber, model.AA_AcademicYearId!.Value, model.AA_Id);
-                if (dup.IsDuplicate)
+                if (dup?.IsDuplicate == true)
                     return ServiceResult.Fail(dup.Reason ?? "A duplicate student or open application already exists.");
             }
 
@@ -762,6 +775,13 @@ namespace IMS.Services
             entity.AA_SubmittedAt = !isDraft ? (existing.AA_SubmittedAt ?? DateTime.UtcNow) : existing.AA_SubmittedAt;
 
             var success = await _repo.UpdateAsync(entity);
+            AdmissionFeeBreakdownResult? feeBreakdown = null;
+            if (success)
+            {
+                feeBreakdown = await SyncApplicationFeeAssignmentAsync(
+                    entity.AA_Id, entityTenant, model.AA_FeeStructureId, model.AA_AcademicYearId, model.AA_CourseId, model.AA_BatchId,
+                    model.AA_DiscountId, model.AA_AdmissionType, model.AA_RequiresTransport, model.AA_RequiresHostel, model.AA_InstallmentPlan);
+            }
             if (success && _windowService != null && winOutcome != null)
             {
                 await _windowService.LinkApplicationWindowAsync(
@@ -777,7 +797,20 @@ namespace IMS.Services
             }
 
             return success
-                ? new ServiceResult { Success = true, Id = model.AA_Id, Message = isDraft ? "Draft updated successfully." : "Application updated successfully.", Data = new { id = model.AA_Id, applicationNumber = entity.AA_ApplicationNumber } }
+                ? new ServiceResult
+                {
+                    Success = true,
+                    Id = model.AA_Id,
+                    Message = isDraft ? "Draft updated successfully." : "Application updated successfully.",
+                    Data = new
+                    {
+                        id = model.AA_Id,
+                        applicationNumber = entity.AA_ApplicationNumber,
+                        feeStructureId = feeBreakdown?.FeeStructureId,
+                        netPayableAmount = feeBreakdown?.NetTotalAmount ?? 0m,
+                        admissionTimePayable = feeBreakdown?.AdmissionTimePayable ?? 0m
+                    }
+                }
                 : ServiceResult.Fail("Application could not be updated.");
         }
 
@@ -859,15 +892,20 @@ namespace IMS.Services
                 feeStructId = matches.FirstOrDefault()?.FS_Id;
             }
 
+            var targetDiscountId = model.DiscountId ?? app.AA_DiscountId;
             var success = await _repo.ReviewAsync(
                 model.AA_Id, targetStatus, model.AA_Notes, tenantId, reviewedBy,
-                feeStructId, model.DiscountId ?? app.AA_DiscountId, app.AA_BatchId, waitlistPos, null);
+                feeStructId, targetDiscountId, app.AA_BatchId, waitlistPos, null);
 
             if (success)
             {
+                await SyncApplicationFeeAssignmentAsync(
+                    model.AA_Id, tenantId, feeStructId, app.AA_AcademicYearId, app.AA_CourseId, app.AA_BatchId,
+                    targetDiscountId, app.AA_AdmissionType, app.AA_RequiresTransport, app.AA_RequiresHostel, app.AA_InstallmentPlan);
+
                 await _repo.WriteAuditLogAsync(tenantId, reviewedBy, "ADMISSION_REVIEW_" + targetStatus.ToUpperInvariant(),
                     "AdmissionApplication", model.AA_Id, currentStatus,
-                    JsonSerializer.Serialize(new { ToStatus = targetStatus, FeeStructureId = feeStructId, WaitlistPosition = waitlistPos, Notes = model.AA_Notes }));
+                    JsonSerializer.Serialize(new { ToStatus = targetStatus, FeeStructureId = feeStructId, DiscountId = targetDiscountId, WaitlistPosition = waitlistPos, Notes = model.AA_Notes }));
             }
 
             if (success && targetStatus == "Approved")
@@ -1163,6 +1201,40 @@ namespace IMS.Services
 
             TryDeleteWebFile(oldUrl);
             return ServiceResult.Ok("Document removed successfully.");
+        }
+
+        private async Task<AdmissionFeeBreakdownResult?> SyncApplicationFeeAssignmentAsync(
+            Guid applicationId, Guid tenantId, Guid? feeStructureId, Guid? academicYearId,
+            Guid? courseId, Guid? batchId, Guid? discountId, string? admissionType,
+            bool requiresTransport, bool requiresHostel, string? installmentPlan)
+        {
+            if (applicationId == Guid.Empty) return null;
+            try
+            {
+                var breakdown = await CalculateAdmissionFeeAsync(
+                    tenantId, null, feeStructureId, academicYearId, courseId, batchId,
+                    discountId, admissionType, requiresTransport, requiresHostel, installmentPlan ?? "Full");
+
+                if (breakdown != null && breakdown.FeeStructureId != Guid.Empty)
+                {
+                    await _repo.UpsertApplicationFeeAssignmentAsync(
+                        applicationId, breakdown.FeeStructureId, breakdown.DiscountId ?? discountId,
+                        string.IsNullOrWhiteSpace(installmentPlan) ? "Full" : installmentPlan.Trim(),
+                        breakdown.GrossAmount, breakdown.DiscountAmount, breakdown.NetTotalAmount);
+                }
+                else
+                {
+                    await _repo.UpsertApplicationFeeAssignmentAsync(
+                        applicationId, null, null, null, 0m, 0m, 0m);
+                }
+
+                return breakdown;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Unable to sync pre-conversion fee assignment for application {AppId}", applicationId);
+                return null;
+            }
         }
 
         public async Task<AdmissionFeeBreakdownResult?> CalculateAdmissionFeeAsync(
@@ -2495,6 +2567,7 @@ namespace IMS.Services
 
             AA_FeeStructureId = m.AA_FeeStructureId,
             AA_DiscountId = m.AA_DiscountId,
+            AA_InstallmentPlan = string.IsNullOrWhiteSpace(m.AA_InstallmentPlan) ? "Full" : m.AA_InstallmentPlan.Trim(),
             AA_Status = m.AA_Status ?? (m.AA_IsDraft ? "Draft" : "Submitted"),
             AA_Notes = m.AA_Notes
         };

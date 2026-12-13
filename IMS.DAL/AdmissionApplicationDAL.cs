@@ -34,63 +34,10 @@ namespace IMS.DAL.Repositories
         {
             if (string.IsNullOrWhiteSpace(applicationNumber)) return null;
             using var conn = _dbHelper.GetConnection();
-            using var cmd = new SqlCommand(@"
-SELECT TOP 1
-    a.*,
-    a.AA_CurrentAddress AS AA_AddressLine1,
-    a.AA_CurrentCity AS AA_City,
-    a.AA_CurrentState AS AA_State,
-    a.AA_CurrentPinCode AS AA_PostalCode,
-    a.AA_CurrentCountry AS AA_Country,
-    a.AA_PermanentAddress AS AA_PermAddressLine1,
-    a.AA_PermanentCity AS AA_PermCity,
-    a.AA_PermanentState AS AA_PermState,
-    a.AA_PermanentPinCode AS AA_PermPostalCode,
-    a.AA_PermanentCountry AS AA_PermCountry,
-    a.AA_PreviousSchoolName AS AA_PreviousSchool,
-    a.AA_PreviousClass AS AA_PreviousGrade,
-    a.AA_TransferCertificateNo AS AA_TransferCertificateNumber,
-    a.AA_PhotoPath AS AA_StudentPhotoUrl,
-    a.AA_PreviousSchoolMarksheetURL AS AA_MarksheetUrl,
-    a.AA_AadhaarCardURL AS AA_NationalIdDocUrl,
-    a.AA_TransportRequired AS AA_RequiresTransport,
-    a.AA_HostelRequired AS AA_RequiresHostel,
-    CASE WHEN ISNULL(a.AA_IsWaitingList, 0) = 1 THEN 1 ELSE NULL END AS AA_WaitingListPosition,
-    c.C_Name AS CourseName,
-    ay.AY_Name AS AcademicYearName,
-    cr.CR_Name AS ClassName,
-    b.B_Name AS BranchName,
-    bt.BT_Name AS BatchName,
-    fee.SFA_FeeStructureId AS AA_FeeStructureId,
-    fee.FS_Name AS FeeStructureName,
-    fee.SFA_AssignedAmount AS AA_GrossAmount,
-    fee.SFA_DiscountAmount AS AA_DiscountAmount,
-    fee.SFA_FinalAmount AS AA_NetPayableAmount,
-    fee.SFA_FinalAmount AS AA_AdmissionPayableAmount,
-    s.S_StudentCode AS AdmittedStudentCode,
-    s.S_AdmissionNumber AS AdmittedStudentAdmissionNumber,
-    es.S_AdmissionNumber AS ExistingStudentAdmissionNumber,
-    es.S_StudentCode AS ExistingStudentCode
-FROM dbo.AdmissionApplications_AA a
-LEFT JOIN dbo.Courses_C c ON a.AA_CourseId = c.C_Id
-LEFT JOIN dbo.AcademicYears_AY ay ON a.AA_AcademicYearId = ay.AY_Id
-LEFT JOIN dbo.Classrooms_CR cr ON a.AA_ClassId = cr.CR_Id
-LEFT JOIN dbo.Branches_B b ON a.AA_BranchId = b.B_Id
-LEFT JOIN dbo.Batches_BT bt ON a.AA_BatchId = bt.BT_Id
-OUTER APPLY (
-    SELECT TOP 1 sfa.SFA_FeeStructureId, fs.FS_Name, sfa.SFA_AssignedAmount, sfa.SFA_DiscountAmount, sfa.SFA_FinalAmount
-    FROM dbo.StudentFeeAssignments_SFA sfa
-    LEFT JOIN dbo.FeeStructures_FS fs ON fs.FS_Id = sfa.SFA_FeeStructureId
-    WHERE sfa.SFA_StudentId IN (a.AA_Id, ISNULL(a.AA_AdmittedStudentId, a.AA_Id))
-    ORDER BY sfa.SFA_CreatedAt DESC
-) fee
-LEFT JOIN dbo.Students_S s ON a.AA_AdmittedStudentId = s.S_Id
-LEFT JOIN dbo.Students_S es ON a.AA_ExistingStudentId = es.S_Id
-WHERE ISNULL(a.AA_IsDeleted, 0) = 0
-  AND (a.AA_ApplicationNumber = @AppNum OR CAST(a.AA_Id AS NVARCHAR(50)) = @AppNum)
-  AND (@Phone IS NULL OR a.AA_Phone = @Phone OR a.AA_FatherPhone = @Phone OR a.AA_MotherPhone = @Phone OR a.AA_GuardianPhone = @Phone);", conn);
-            cmd.Parameters.Add("@AppNum", SqlDbType.NVarChar, 50).Value = applicationNumber.Trim();
-            cmd.Parameters.Add("@Phone", SqlDbType.NVarChar, 30).Value = string.IsNullOrWhiteSpace(phone) ? DBNull.Value : (object)phone.Trim();
+            using var cmd = _dbHelper.CreateCommand("USP_AdmissionApplications_AA", conn);
+            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 40).Value = "GetByNumber";
+            cmd.Parameters.Add("@AA_ApplicationNumber", SqlDbType.NVarChar, 50).Value = applicationNumber.Trim();
+            cmd.Parameters.Add("@AA_Phone", SqlDbType.NVarChar, 30).Value = string.IsNullOrWhiteSpace(phone) ? DBNull.Value : (object)phone.Trim();
             await conn.OpenAsync();
             using var reader = await cmd.ExecuteReaderAsync();
             return await reader.ReadAsync() ? Map(reader) : null;
@@ -142,96 +89,42 @@ WHERE ISNULL(a.AA_IsDeleted, 0) = 0
             string? aadhaarNumber, Guid academicYearId, Guid? excludeApplicationId = null)
         {
             using var conn = _dbHelper.GetConnection();
+            using var cmd = _dbHelper.CreateCommand("USP_AdmissionApplications_AA", conn);
+            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 40).Value = "CheckDuplicate";
+            cmd.Parameters.Add("@AA_TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            cmd.Parameters.Add("@AA_FirstName", SqlDbType.NVarChar, 100).Value = (object?)firstName?.Trim() ?? DBNull.Value;
+            cmd.Parameters.Add("@AA_LastName", SqlDbType.NVarChar, 100).Value = (object?)lastName?.Trim() ?? DBNull.Value;
+            cmd.Parameters.Add("@AA_DateOfBirth", SqlDbType.Date).Value = (object?)dob?.Date ?? DBNull.Value;
+            cmd.Parameters.Add("@AA_Phone", SqlDbType.NVarChar, 30).Value = (object?)phone?.Trim() ?? DBNull.Value;
+            cmd.Parameters.Add("@AA_AadhaarNumber", SqlDbType.NVarChar, 30).Value = (object?)aadhaarNumber?.Trim() ?? DBNull.Value;
+            cmd.Parameters.Add("@AcademicYearId", SqlDbType.UniqueIdentifier).Value = academicYearId;
+            cmd.Parameters.Add("@ExcludeId", SqlDbType.UniqueIdentifier).Value = (object?)excludeApplicationId ?? DBNull.Value;
+
             await conn.OpenAsync();
-
-            var cleanAadhaar = (aadhaarNumber ?? string.Empty).Replace(" ", "").Trim();
-            var cleanPhone = (phone ?? string.Empty).Trim();
-            var cleanFirst = (firstName ?? string.Empty).Trim();
-            var cleanLast = (lastName ?? string.Empty).Trim();
-
-            // 1. Check active student profile match (by Aadhaar OR exact Name+DOB+Phone)
-            using (var cmdStu = conn.CreateCommand())
+            using var r = await cmd.ExecuteReaderAsync();
+            if (await r.ReadAsync())
             {
-                cmdStu.CommandText = @"
-SELECT TOP 1 s.S_Id, s.S_FirstName, s.S_LastName, s.S_AdmissionNumber, aa.AA_AadhaarNumber
-FROM dbo.Students_S s
-LEFT JOIN dbo.AdmissionApplications_AA aa ON aa.AA_AdmittedStudentId = s.S_Id
-WHERE s.S_TenantId = @TenantId
-  AND ISNULL(s.S_IsDeleted, 0) = 0
-  AND (
-      (@Aadhaar <> '' AND REPLACE(ISNULL(aa.AA_AadhaarNumber, ''), ' ', '') = @Aadhaar)
-      OR (
-          @Dob IS NOT NULL AND @FirstName <> '' AND @LastName <> '' AND @Phone <> ''
-          AND LOWER(LTRIM(RTRIM(s.S_FirstName))) = LOWER(@FirstName)
-          AND LOWER(LTRIM(RTRIM(s.S_LastName))) = LOWER(@LastName)
-          AND CAST(s.S_DateOfBirth AS DATE) = CAST(@Dob AS DATE)
-          AND LTRIM(RTRIM(ISNULL(s.S_Phone, ''))) = @Phone
-      )
-  );";
-                cmdStu.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
-                cmdStu.Parameters.Add("@Aadhaar", SqlDbType.NVarChar, 30).Value = cleanAadhaar;
-                cmdStu.Parameters.Add("@FirstName", SqlDbType.NVarChar, 100).Value = cleanFirst;
-                cmdStu.Parameters.Add("@LastName", SqlDbType.NVarChar, 100).Value = cleanLast;
-                cmdStu.Parameters.Add("@Phone", SqlDbType.NVarChar, 30).Value = cleanPhone;
-                cmdStu.Parameters.Add("@Dob", SqlDbType.Date).Value = (object?)dob?.Date ?? DBNull.Value;
-
-                using var r = await cmdStu.ExecuteReaderAsync();
-                if (await r.ReadAsync())
+                var stuId = r.GetGuid(r.GetOrdinal("MatchedId"));
+                var admNo = r.IsDBNull(r.GetOrdinal("DocNumber")) ? stuId.ToString("N")[..8] : r.GetString(r.GetOrdinal("DocNumber"));
+                return new DuplicateCheckResult
                 {
-                    var stuId = r.GetGuid(0);
-                    var admNo = r.IsDBNull(3) ? stuId.ToString("N")[..8] : r.GetString(3);
-                    return new DuplicateCheckResult
-                    {
-                        IsDuplicate = true,
-                        ExistingStudentId = stuId,
-                        Reason = $"A student profile ({r.GetString(1)} {r.GetString(2)}, Adm# {admNo}) already exists with the same identity details. Please use Readmission instead of creating a duplicate New Admission."
-                    };
-                }
+                    IsDuplicate = true,
+                    ExistingStudentId = stuId,
+                    Reason = $"A student profile ({r["FirstName"]} {r["LastName"]}, Adm# {admNo}) already exists with the same identity details. Please use Readmission instead of creating a duplicate New Admission."
+                };
             }
 
-            // 2. Check open admission applications in the same Academic Year
-            using (var cmdApp = conn.CreateCommand())
+            if (await r.NextResultAsync() && await r.ReadAsync())
             {
-                cmdApp.CommandText = @"
-SELECT TOP 1 AA_Id, AA_ApplicationNumber, AA_Status
-FROM dbo.AdmissionApplications_AA
-WHERE AA_TenantId = @TenantId
-  AND ISNULL(AA_IsDeleted, 0) = 0
-  AND AA_AcademicYearId = @YearId
-  AND (@ExcludeId IS NULL OR AA_Id <> @ExcludeId)
-  AND UPPER(ISNULL(AA_Status, 'Submitted')) NOT IN ('REJECTED', 'CANCELLED')
-  AND (
-      (@Aadhaar <> '' AND REPLACE(ISNULL(AA_AadhaarNumber, ''), ' ', '') = @Aadhaar)
-      OR (
-          @Dob IS NOT NULL AND @FirstName <> '' AND @LastName <> '' AND @Phone <> ''
-          AND LOWER(LTRIM(RTRIM(AA_FirstName))) = LOWER(@FirstName)
-          AND LOWER(LTRIM(RTRIM(AA_LastName))) = LOWER(@LastName)
-          AND CAST(AA_DateOfBirth AS DATE) = CAST(@Dob AS DATE)
-          AND LTRIM(RTRIM(ISNULL(AA_Phone, ''))) = @Phone
-      )
-  );";
-                cmdApp.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
-                cmdApp.Parameters.Add("@YearId", SqlDbType.UniqueIdentifier).Value = academicYearId;
-                cmdApp.Parameters.Add("@ExcludeId", SqlDbType.UniqueIdentifier).Value = (object?)excludeApplicationId ?? DBNull.Value;
-                cmdApp.Parameters.Add("@Aadhaar", SqlDbType.NVarChar, 30).Value = cleanAadhaar;
-                cmdApp.Parameters.Add("@FirstName", SqlDbType.NVarChar, 100).Value = cleanFirst;
-                cmdApp.Parameters.Add("@LastName", SqlDbType.NVarChar, 100).Value = cleanLast;
-                cmdApp.Parameters.Add("@Phone", SqlDbType.NVarChar, 30).Value = cleanPhone;
-                cmdApp.Parameters.Add("@Dob", SqlDbType.Date).Value = (object?)dob?.Date ?? DBNull.Value;
-
-                using var r2 = await cmdApp.ExecuteReaderAsync();
-                if (await r2.ReadAsync())
+                var appId = r.GetGuid(r.GetOrdinal("MatchedId"));
+                var appNo = r["DocNumber"]?.ToString() ?? "";
+                var st = r["Status"]?.ToString() ?? "";
+                return new DuplicateCheckResult
                 {
-                    var appId = r2.GetGuid(0);
-                    var appNo = r2.GetString(1);
-                    var st = r2.GetString(2);
-                    return new DuplicateCheckResult
-                    {
-                        IsDuplicate = true,
-                        ExistingApplicationId = appId,
-                        Reason = $"Duplicate application detected: {appNo} (Status: {st}) already exists for this candidate in the selected Academic Year."
-                    };
-                }
+                    IsDuplicate = true,
+                    ExistingApplicationId = appId,
+                    Reason = $"Duplicate application detected: {appNo} (Status: {st}) already exists for this candidate in the selected Academic Year."
+                };
             }
 
             return new DuplicateCheckResult { IsDuplicate = false };
@@ -304,6 +197,26 @@ WHERE AA_TenantId = @TenantId
             return res != null && int.TryParse(res.ToString(), out var rows) && rows > 0;
         }
 
+        public async Task UpsertApplicationFeeAssignmentAsync(
+            Guid applicationId, Guid? feeStructureId, Guid? discountId, string? installmentPlan,
+            decimal assignedAmount, decimal discountAmount, decimal finalAmount)
+        {
+            if (applicationId == Guid.Empty) return;
+
+            using var conn = _dbHelper.GetConnection();
+            using var cmd = _dbHelper.CreateCommand("USP_AdmissionApplications_AA", conn);
+            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 40).Value = "UpsertFeeAssignment";
+            cmd.Parameters.Add("@AA_Id", SqlDbType.UniqueIdentifier).Value = applicationId;
+            cmd.Parameters.Add("@AA_FeeStructureId", SqlDbType.UniqueIdentifier).Value = (object?)feeStructureId ?? DBNull.Value;
+            cmd.Parameters.Add("@AA_DiscountId", SqlDbType.UniqueIdentifier).Value = (object?)discountId ?? DBNull.Value;
+            cmd.Parameters.Add("@AA_InstallmentPlan", SqlDbType.NVarChar, 30).Value = string.IsNullOrWhiteSpace(installmentPlan) ? (object)DBNull.Value : installmentPlan.Trim();
+            cmd.Parameters.Add("@AA_GrossAmount", SqlDbType.Decimal).Value = assignedAmount;
+            cmd.Parameters.Add("@AA_DiscountAmount", SqlDbType.Decimal).Value = discountAmount;
+            cmd.Parameters.Add("@AA_NetPayableAmount", SqlDbType.Decimal).Value = finalAmount;
+            await conn.OpenAsync();
+            await cmd.ExecuteNonQueryAsync();
+        }
+
         public async Task<bool> LinkEnrolledStudentAsync(Guid id, Guid studentId, Guid enrollmentId, Guid tenantId, Guid currentUserId)
         {
             using var conn = _dbHelper.GetConnection();
@@ -322,14 +235,11 @@ WHERE AA_TenantId = @TenantId
         public async Task<bool> UpdateDocumentVerificationAsync(Guid id, Guid tenantId, string verificationJson)
         {
             using var conn = _dbHelper.GetConnection();
+            using var cmd = _dbHelper.CreateCommand("USP_AdmissionApplications_AA", conn);
+            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 40).Value = "TouchDocumentVerification";
+            cmd.Parameters.Add("@AA_Id", SqlDbType.UniqueIdentifier).Value = id;
+            cmd.Parameters.Add("@AA_TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
             await conn.OpenAsync();
-            using var cmd = new SqlCommand(@"
-UPDATE dbo.AdmissionApplications_AA
-SET AA_UpdatedAt = SYSUTCDATETIME()
-WHERE AA_Id = @Id AND ISNULL(AA_IsDeleted, 0) = 0 AND (AA_TenantId = @TenantId OR @TenantId = '11111111-1111-1111-1111-111111111111');
-SELECT @@ROWCOUNT;", conn);
-            cmd.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = id;
-            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
             var res = await cmd.ExecuteScalarAsync();
             if (res != null && Convert.ToInt32(res) > 0)
             {
@@ -341,27 +251,14 @@ SELECT @@ROWCOUNT;", conn);
 
         public async Task<bool> ClearDocumentAsync(Guid id, Guid tenantId, string docType)
         {
-            string? col = (docType ?? "").ToLowerInvariant() switch
-            {
-                "photo" => "AA_PhotoPath",
-                "birthcertificate" or "birth" => "AA_BirthCertificateURL",
-                "transfercertificate" or "tc" => "AA_TransferCertificateURL",
-                "marksheet" or "previousmarksheet" => "AA_PreviousSchoolMarksheetURL",
-                "nationalid" or "aadhaar" => "AA_AadhaarCardURL",
-                "caste" or "castecertificate" => "AA_CasteCertificateURL",
-                _ => null
-            };
-            if (col == null) return false;
+            if (string.IsNullOrWhiteSpace(docType)) return false;
 
             using var conn = _dbHelper.GetConnection();
-            using var cmd = new SqlCommand($@"
-UPDATE dbo.AdmissionApplications_AA
-SET {col} = NULL,
-    AA_UpdatedAt = SYSUTCDATETIME()
-WHERE AA_Id = @Id AND ISNULL(AA_IsDeleted, 0) = 0 AND (AA_TenantId = @TenantId OR @TenantId = '11111111-1111-1111-1111-111111111111');
-SELECT @@ROWCOUNT;", conn);
-            cmd.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = id;
-            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            using var cmd = _dbHelper.CreateCommand("USP_AdmissionApplications_AA", conn);
+            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 40).Value = "ClearDocument";
+            cmd.Parameters.Add("@AA_Id", SqlDbType.UniqueIdentifier).Value = id;
+            cmd.Parameters.Add("@AA_TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            cmd.Parameters.Add("@DocType", SqlDbType.NVarChar, 50).Value = docType.Trim();
             await conn.OpenAsync();
             var res = await cmd.ExecuteScalarAsync();
             return res != null && Convert.ToInt32(res) > 0;
@@ -370,13 +267,10 @@ SELECT @@ROWCOUNT;", conn);
         public async Task<BatchCapacityInfo?> GetBatchCapacityInfoAsync(Guid batchId, Guid tenantId)
         {
             using var conn = _dbHelper.GetConnection();
-            using var cmd = new SqlCommand(@"
-SELECT bt.BT_Id, bt.BT_Name, bt.BT_Capacity,
-       (SELECT COUNT(1) FROM dbo.BatchStudents_BS bs WHERE bs.BS_BatchId = bt.BT_Id AND bs.BS_LeftAt IS NULL) AS EnrolledCount
-FROM dbo.Batches_BT bt
-WHERE bt.BT_Id = @BatchId AND (bt.BT_TenantId = @TenantId OR @TenantId = '11111111-1111-1111-1111-111111111111');", conn);
+            using var cmd = _dbHelper.CreateCommand("USP_AdmissionApplications_AA", conn);
+            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 40).Value = "GetBatchCapacity";
             cmd.Parameters.Add("@BatchId", SqlDbType.UniqueIdentifier).Value = batchId;
-            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            cmd.Parameters.Add("@AA_TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
             await conn.OpenAsync();
             using var r = await cmd.ExecuteReaderAsync();
             if (!await r.ReadAsync()) return null;
@@ -392,14 +286,10 @@ WHERE bt.BT_Id = @BatchId AND (bt.BT_TenantId = @TenantId OR @TenantId = '111111
         public async Task<int> GetNextWaitlistPositionAsync(Guid tenantId, Guid academicYearId, Guid? courseId)
         {
             using var conn = _dbHelper.GetConnection();
-            using var cmd = new SqlCommand(@"
-SELECT COUNT(1) + 1
-FROM dbo.AdmissionApplications_AA
-WHERE AA_TenantId = @TenantId AND AA_AcademicYearId = @YearId AND ISNULL(AA_IsDeleted, 0) = 0
-  AND (@CourseId IS NULL OR AA_CourseId = @CourseId)
-  AND (ISNULL(AA_IsWaitingList, 0) = 1 OR UPPER(ISNULL(AA_Status, '')) IN ('WAITLISTED', 'WAITLIST'));", conn);
-            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
-            cmd.Parameters.Add("@YearId", SqlDbType.UniqueIdentifier).Value = academicYearId;
+            using var cmd = _dbHelper.CreateCommand("USP_AdmissionApplications_AA", conn);
+            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 40).Value = "GetNextWaitlistPosition";
+            cmd.Parameters.Add("@AA_TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            cmd.Parameters.Add("@AcademicYearId", SqlDbType.UniqueIdentifier).Value = academicYearId;
             cmd.Parameters.Add("@CourseId", SqlDbType.UniqueIdentifier).Value = (object?)courseId ?? DBNull.Value;
             await conn.OpenAsync();
             var res = await cmd.ExecuteScalarAsync();
@@ -412,55 +302,10 @@ WHERE AA_TenantId = @TenantId AND AA_AcademicYearId = @YearId AND ISNULL(AA_IsDe
             if (string.IsNullOrWhiteSpace(searchTerm)) return results;
 
             using var conn = _dbHelper.GetConnection();
-            using var cmd = new SqlCommand(@"
-SELECT TOP 25
-    s.S_Id, s.S_StudentCode, s.S_AdmissionNumber,
-    s.S_FirstName, s.S_MiddleName, s.S_LastName, s.S_DateOfBirth, s.S_Gender, s.S_BloodGroup,
-    s.S_Phone, s.S_Email, s.S_Status, s.S_BranchId,
-    s.S_CurrentAddress, s.S_CurrentCity, s.S_CurrentState, s.S_CurrentPinCode, s.S_CurrentCountry,
-    s.S_ClassId, c.C_Name AS LastCourseName,
-    s.S_AcademicYearId, ay.AY_Name AS LastAcademicYearName,
-    s.S_Status AS LastEnrollmentStatus,
-    g.G_FirstName + ' ' + ISNULL(g.G_LastName, '') AS FatherOrGuardianName,
-    g.G_Phone AS GuardianPhone,
-    ISNULL(dues.PendingDues, 0) AS PendingDues,
-    tc.TC_CertificateNumber AS TcNumber,
-    tc.TC_IssuedDate AS TcDate
-FROM dbo.Students_S s
-LEFT JOIN dbo.Courses_C c ON s.S_ClassId = c.C_Id
-LEFT JOIN dbo.AcademicYears_AY ay ON s.S_AcademicYearId = ay.AY_Id
-OUTER APPLY (
-    SELECT TOP 1 gu.G_FirstName, gu.G_LastName, gu.G_Phone
-    FROM dbo.Students_Guardians sg
-    JOIN dbo.Guardians_G gu ON sg.SG_GuardianId = gu.G_Id
-    WHERE sg.SG_StudentId = s.S_Id
-    ORDER BY sg.SG_IsPrimary DESC, sg.SG_CreatedAt ASC
-) g
-OUTER APPLY (
-    SELECT SUM(FI_BalanceAmount) AS PendingDues
-    FROM dbo.FeeInvoices_FI fi
-    WHERE fi.FI_StudentId = s.S_Id AND fi.FI_BalanceAmount > 0 AND LOWER(ISNULL(fi.FI_Status, '')) <> 'cancelled'
-) dues
-OUTER APPLY (
-    SELECT TOP 1 t.TC_CertificateNumber, t.TC_IssuedDate
-    FROM dbo.TransferCertificates_TC t
-    WHERE t.TC_StudentId = s.S_Id AND LOWER(ISNULL(t.TC_Status, '')) <> 'cancelled'
-    ORDER BY t.TC_CreatedAt DESC
-) tc
-WHERE s.S_TenantId = @TenantId
-  AND ISNULL(s.S_IsDeleted, 0) = 0
-  AND (
-      s.S_AdmissionNumber LIKE '%' + @Term + '%'
-      OR s.S_StudentCode LIKE '%' + @Term + '%'
-      OR s.S_FirstName LIKE '%' + @Term + '%'
-      OR s.S_LastName LIKE '%' + @Term + '%'
-      OR (s.S_FirstName + ' ' + s.S_LastName) LIKE '%' + @Term + '%'
-      OR s.S_Phone LIKE '%' + @Term + '%'
-      OR s.S_Email LIKE '%' + @Term + '%'
-  )
-ORDER BY s.S_UpdatedAt DESC;", conn);
-            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
-            cmd.Parameters.Add("@Term", SqlDbType.NVarChar, 200).Value = searchTerm.Trim();
+            using var cmd = _dbHelper.CreateCommand("USP_AdmissionApplications_AA", conn);
+            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 40).Value = "SearchReadmissionCandidates";
+            cmd.Parameters.Add("@AA_TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            cmd.Parameters.Add("@SearchTerm", SqlDbType.NVarChar, 255).Value = searchTerm.Trim();
             await conn.OpenAsync();
             using var r = await cmd.ExecuteReaderAsync();
             while (await r.ReadAsync())
@@ -504,12 +349,10 @@ ORDER BY s.S_UpdatedAt DESC;", conn);
         public async Task<decimal> GetStudentPendingDuesAsync(Guid studentId, Guid tenantId)
         {
             using var conn = _dbHelper.GetConnection();
-            using var cmd = new SqlCommand(@"
-SELECT ISNULL(SUM(FI_BalanceAmount), 0)
-FROM dbo.FeeInvoices_FI
-WHERE FI_StudentId = @StudentId AND FI_TenantId = @TenantId AND FI_BalanceAmount > 0 AND LOWER(ISNULL(FI_Status, '')) <> 'cancelled';", conn);
+            using var cmd = _dbHelper.CreateCommand("USP_AdmissionApplications_AA", conn);
+            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 40).Value = "GetStudentPendingDues";
             cmd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
-            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            cmd.Parameters.Add("@AA_TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
             await conn.OpenAsync();
             var res = await cmd.ExecuteScalarAsync();
             return res == null || res == DBNull.Value ? 0m : Convert.ToDecimal(res);
@@ -525,14 +368,11 @@ WHERE FI_StudentId = @StudentId AND FI_TenantId = @TenantId AND FI_BalanceAmount
             {
                 // 1. Lock application row & verify state
                 string currentAppStatus = "";
-                using (var lockAppCmd = conn.CreateCommand())
+                using (var lockAppCmd = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn))
                 {
                     lockAppCmd.Transaction = tran;
-                    lockAppCmd.CommandText = @"
-SELECT AA_Status, AA_AdmittedStudentId
-FROM dbo.AdmissionApplications_AA WITH (UPDLOCK, HOLDLOCK)
-WHERE AA_Id = @AppId;";
-                    lockAppCmd.Parameters.Add("@AppId", SqlDbType.UniqueIdentifier).Value = request.ApplicationId;
+                    lockAppCmd.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "LockApplicationForEnroll";
+                    lockAppCmd.Parameters.Add("@ApplicationId", SqlDbType.UniqueIdentifier).Value = request.ApplicationId;
                     using var r = await lockAppCmd.ExecuteReaderAsync();
                     if (!await r.ReadAsync())
                         throw new InvalidOperationException("Admission application not found.");
@@ -544,13 +384,9 @@ WHERE AA_Id = @AppId;";
                 // 2. Lock batch & verify seat capacity
                 if (request.BatchId.HasValue && request.BatchId.Value != Guid.Empty && !request.AllowCapacityOverride)
                 {
-                    using var capCmd = conn.CreateCommand();
+                    using var capCmd = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn);
                     capCmd.Transaction = tran;
-                    capCmd.CommandText = @"
-SELECT bt.BT_Name, bt.BT_Capacity,
-       (SELECT COUNT(1) FROM dbo.BatchStudents_BS bs WITH (UPDLOCK, HOLDLOCK) WHERE bs.BS_BatchId = bt.BT_Id AND bs.BS_LeftAt IS NULL) AS EnrolledCount
-FROM dbo.Batches_BT bt WITH (UPDLOCK, HOLDLOCK)
-WHERE bt.BT_Id = @BatchId;";
+                    capCmd.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "CheckBatchCapacityLocked";
                     capCmd.Parameters.Add("@BatchId", SqlDbType.UniqueIdentifier).Value = request.BatchId.Value;
                     using var rc = await capCmd.ExecuteReaderAsync();
                     if (await rc.ReadAsync() && !rc.IsDBNull(1))
@@ -574,11 +410,11 @@ WHERE bt.BT_Id = @BatchId;";
                 {
                     studentId = request.ExistingStudentId.Value;
                     string? existingPwd = null;
-                    using (var stuLookup = conn.CreateCommand())
+                    using (var stuLookup = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn))
                     {
                         stuLookup.Transaction = tran;
-                        stuLookup.CommandText = "SELECT S_StudentCode, S_AdmissionNumber, S_Password FROM dbo.Students_S WHERE S_Id = @Id AND S_TenantId = @TenantId;";
-                        stuLookup.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = studentId;
+                        stuLookup.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "GetReadmissionStudent";
+                        stuLookup.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
                         stuLookup.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = request.TenantId;
                         using var rs = await stuLookup.ExecuteReaderAsync();
                         if (!await rs.ReadAsync())
@@ -595,31 +431,11 @@ WHERE bt.BT_Id = @BatchId;";
                         pwdHash = PortalPasswordHelper.HashPassword(generatedPortalPassword);
                     }
 
-                    using (var stuUpd = conn.CreateCommand())
+                    using (var stuUpd = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn))
                     {
                         stuUpd.Transaction = tran;
-                        stuUpd.CommandText = @"
-UPDATE dbo.Students_S
-SET S_BranchId = @BranchId,
-    S_ClassId = @ClassId,
-    S_SectionId = @SectionId,
-    S_BatchId = COALESCE(@BatchId, S_BatchId),
-    S_AcademicYearId = COALESCE(@AcademicYearId, S_AcademicYearId),
-    S_Phone = COALESCE(NULLIF(@Phone, ''), S_Phone),
-    S_Email = COALESCE(NULLIF(@Email, ''), S_Email),
-    S_BloodGroup = COALESCE(NULLIF(@BloodGroup, ''), S_BloodGroup),
-    S_CurrentAddress = COALESCE(NULLIF(@Addr1, ''), S_CurrentAddress),
-    S_CurrentCity = COALESCE(NULLIF(@City, ''), S_CurrentCity),
-    S_CurrentState = COALESCE(NULLIF(@State, ''), S_CurrentState),
-    S_CurrentPinCode = COALESCE(NULLIF(@Postal, ''), S_CurrentPinCode),
-    S_CurrentCountry = COALESCE(NULLIF(@Country, ''), S_CurrentCountry),
-    S_Password = COALESCE(NULLIF(LTRIM(RTRIM(S_Password)), N''), @PwdHash),
-    S_Status = 'Active',
-    S_IsActive = 1,
-    S_IsDeleted = 0,
-    S_UpdatedAt = SYSUTCDATETIME()
-WHERE S_Id = @Id AND S_TenantId = @TenantId;";
-                        stuUpd.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = studentId;
+                        stuUpd.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "UpdateReadmittedStudent";
+                        stuUpd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
                         stuUpd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = request.TenantId;
                         stuUpd.Parameters.Add("@BranchId", SqlDbType.UniqueIdentifier).Value = app.AA_BranchId;
                         stuUpd.Parameters.Add("@ClassId", SqlDbType.UniqueIdentifier).Value = (object?)request.ClassId ?? DBNull.Value;
@@ -632,7 +448,7 @@ WHERE S_Id = @Id AND S_TenantId = @TenantId;";
                         stuUpd.Parameters.Add("@Addr1", SqlDbType.NVarChar, 255).Value = (object?)app.AA_AddressLine1 ?? DBNull.Value;
                         stuUpd.Parameters.Add("@City", SqlDbType.NVarChar, 100).Value = (object?)app.AA_City ?? DBNull.Value;
                         stuUpd.Parameters.Add("@State", SqlDbType.NVarChar, 100).Value = (object?)app.AA_State ?? DBNull.Value;
-                        stuUpd.Parameters.Add("@Postal", SqlDbType.NVarChar, 20).Value = (object?)app.AA_PostalCode ?? DBNull.Value;
+                        stuUpd.Parameters.Add("@PostalCode", SqlDbType.NVarChar, 20).Value = (object?)app.AA_PostalCode ?? DBNull.Value;
                         stuUpd.Parameters.Add("@Country", SqlDbType.NVarChar, 100).Value = (object?)app.AA_Country ?? DBNull.Value;
                         stuUpd.Parameters.Add("@PwdHash", SqlDbType.NVarChar, -1).Value = (object?)pwdHash ?? DBNull.Value;
                         await stuUpd.ExecuteNonQueryAsync();
@@ -641,17 +457,12 @@ WHERE S_Id = @Id AND S_TenantId = @TenantId;";
                     // Close previous active batch memberships cleanly & add new batch
                     if (request.BatchId.HasValue && request.BatchId.Value != Guid.Empty)
                     {
-                        using var bsCmd = conn.CreateCommand();
+                        using var bsCmd = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn);
                         bsCmd.Transaction = tran;
-                        bsCmd.CommandText = @"
-UPDATE dbo.BatchStudents_BS SET BS_LeftAt = CAST(@JoinedDate AS DATE) WHERE BS_StudentId = @StudentId AND BS_BatchId <> @BatchId AND BS_LeftAt IS NULL;
-IF EXISTS (SELECT 1 FROM dbo.BatchStudents_BS WHERE BS_BatchId = @BatchId AND BS_StudentId = @StudentId)
-    UPDATE dbo.BatchStudents_BS SET BS_JoinedAt = @JoinedDate, BS_LeftAt = NULL WHERE BS_BatchId = @BatchId AND BS_StudentId = @StudentId;
-ELSE
-    INSERT INTO dbo.BatchStudents_BS (BS_BatchId, BS_StudentId, BS_JoinedAt, BS_LeftAt) VALUES (@BatchId, @StudentId, @JoinedDate, NULL);";
+                        bsCmd.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "AssignBatchStudent";
                         bsCmd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
                         bsCmd.Parameters.Add("@BatchId", SqlDbType.UniqueIdentifier).Value = request.BatchId.Value;
-                        bsCmd.Parameters.Add("@JoinedDate", SqlDbType.Date).Value = request.AdmissionDate.Date;
+                        bsCmd.Parameters.Add("@AdmissionDate", SqlDbType.Date).Value = request.AdmissionDate.Date;
                         await bsCmd.ExecuteNonQueryAsync();
                     }
                 }
@@ -708,12 +519,9 @@ ELSE
 
                     if ((!guardianId.HasValue || guardianId.Value == Guid.Empty) && (!string.IsNullOrEmpty(phoneTrim) || !string.IsNullOrEmpty(emailTrim)))
                     {
-                        using var lookupG = conn.CreateCommand();
+                        using var lookupG = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn);
                         lookupG.Transaction = tran;
-                        lookupG.CommandText = @"
-SELECT TOP 1 G_Id FROM dbo.Guardians_G
-WHERE G_TenantId = @TenantId AND G_IsActive = 1
-  AND ((@Phone <> '' AND G_Phone = @Phone) OR (@Email <> '' AND LOWER(G_Email) = LOWER(@Email)));";
+                        lookupG.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "LookupGuardian";
                         lookupG.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = request.TenantId;
                         lookupG.Parameters.Add("@Phone", SqlDbType.NVarChar, 30).Value = phoneTrim;
                         lookupG.Parameters.Add("@Email", SqlDbType.NVarChar, 255).Value = emailTrim;
@@ -747,19 +555,15 @@ WHERE G_TenantId = @TenantId AND G_IsActive = 1
                     await linkG.ExecuteNonQueryAsync();
                 }
 
-                // 5. Duplicate active-year check & Enrollment identifier (Enrollments_E removed in script_qwer.sql)
-                using (var dupEnrCmd = conn.CreateCommand())
+                // 5. Duplicate active-year check & Enrollment identifier
+                using (var dupEnrCmd = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn))
                 {
                     dupEnrCmd.Transaction = tran;
-                    dupEnrCmd.CommandText = @"
-SELECT COUNT(1) FROM dbo.AdmissionApplications_AA
-WHERE AA_TenantId = @TenantId AND AA_AdmittedStudentId = @StudentId AND AA_AcademicYearId = @YearId
-  AND AA_Id <> @AppId AND ISNULL(AA_IsDeleted, 0) = 0
-  AND UPPER(ISNULL(AA_Status, '')) = 'ENROLLED';";
+                    dupEnrCmd.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "CheckDuplicateEnrolledInYear";
                     dupEnrCmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = request.TenantId;
                     dupEnrCmd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
-                    dupEnrCmd.Parameters.Add("@YearId", SqlDbType.UniqueIdentifier).Value = request.AcademicYearId;
-                    dupEnrCmd.Parameters.Add("@AppId", SqlDbType.UniqueIdentifier).Value = request.ApplicationId;
+                    dupEnrCmd.Parameters.Add("@AcademicYearId", SqlDbType.UniqueIdentifier).Value = request.AcademicYearId;
+                    dupEnrCmd.Parameters.Add("@ApplicationId", SqlDbType.UniqueIdentifier).Value = request.ApplicationId;
                     if (Convert.ToInt32(await dupEnrCmd.ExecuteScalarAsync()) > 0)
                         throw new InvalidOperationException("Student already has an enrolled admission in this Academic Year.");
                 }
@@ -780,29 +584,21 @@ WHERE AA_TenantId = @TenantId AND AA_AdmittedStudentId = @StudentId AND AA_Acade
                 {
                     var bd = request.FeeBreakdown;
 
-                    // StudentFeeAssignments_SFA
-                    using (var sfaCmd = conn.CreateCommand())
+                    // StudentFeeAssignments_SFA (clean pre-conversion assignment and upsert permanent student assignment)
+                    using (var sfaCmd = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn))
                     {
                         sfaCmd.Transaction = tran;
-                        sfaCmd.CommandText = @"
-INSERT INTO dbo.StudentFeeAssignments_SFA (
-    SFA_Id, SFA_StudentId, SFA_FeeStructureId,
-    SFA_AssignedAmount, SFA_DiscountAmount, SFA_FinalAmount,
-    SFA_AssignedDate, SFA_Status, SFA_CreatedAt, SFA_UpdatedAt
-)
-VALUES (
-    @SFA_Id, @SFA_StudentId, @SFA_FeeStructureId,
-    @AssignedAmount, @DiscountAmount, @FinalAmount,
-    @AssignedDate, @Status, SYSUTCDATETIME(), SYSUTCDATETIME()
-);";
-                        sfaCmd.Parameters.Add("@SFA_Id", SqlDbType.UniqueIdentifier).Value = Guid.NewGuid();
-                        sfaCmd.Parameters.Add("@SFA_StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
-                        sfaCmd.Parameters.Add("@SFA_FeeStructureId", SqlDbType.UniqueIdentifier).Value = request.FeeStructureId.Value;
+                        sfaCmd.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "FinalizeFeeAssignmentOnEnroll";
+                        sfaCmd.Parameters.Add("@ApplicationId", SqlDbType.UniqueIdentifier).Value = request.ApplicationId;
+                        sfaCmd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
+                        sfaCmd.Parameters.Add("@FeeStructureId", SqlDbType.UniqueIdentifier).Value = request.FeeStructureId.Value;
+                        sfaCmd.Parameters.Add("@DiscountId", SqlDbType.UniqueIdentifier).Value = (object?)bd.DiscountId ?? DBNull.Value;
+                        sfaCmd.Parameters.Add("@InstallmentPlan", SqlDbType.NVarChar, 30).Value = string.IsNullOrWhiteSpace(request.InstallmentPlan) ? (object)DBNull.Value : request.InstallmentPlan.Trim();
                         sfaCmd.Parameters.Add("@AssignedAmount", SqlDbType.Decimal).Value = bd.GrossAmount;
                         sfaCmd.Parameters.Add("@DiscountAmount", SqlDbType.Decimal).Value = bd.DiscountAmount;
                         sfaCmd.Parameters.Add("@FinalAmount", SqlDbType.Decimal).Value = bd.NetTotalAmount;
-                        sfaCmd.Parameters.Add("@AssignedDate", SqlDbType.Date).Value = request.AdmissionDate.Date;
-                        sfaCmd.Parameters.Add("@Status", SqlDbType.NVarChar, 20).Value = bd.NetTotalAmount <= 0m ? "waived" : "active";
+                        sfaCmd.Parameters.Add("@AdmissionDate", SqlDbType.Date).Value = request.AdmissionDate.Date;
+                        sfaCmd.Parameters.Add("@FeeStatus", SqlDbType.NVarChar, 30).Value = bd.NetTotalAmount <= 0m ? "waived" : "active";
                         await sfaCmd.ExecuteNonQueryAsync();
                     }
 
@@ -815,85 +611,59 @@ VALUES (
                         if (l.DueDays > maxDueDays) maxDueDays = l.DueDays;
                     var invDueDate = invDate.AddDays(Math.Max(0, maxDueDays));
 
-                    using (var invCmd = conn.CreateCommand())
+                    using (var invCmd = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn))
                     {
                         invCmd.Transaction = tran;
-                        invCmd.CommandText = @"
-INSERT INTO dbo.FeeInvoices_FI (
-    FI_Id, FI_TenantId, FI_StudentId, FI_InvoiceNumber,
-    FI_InvoiceDate, FI_DueDate, FI_Subtotal, FI_DiscountAmount,
-    FI_TaxAmount, FI_TotalAmount, FI_PaidAmount, FI_BalanceAmount,
-    FI_Status, FI_Notes, FI_InvoiceType, FI_BillingPeriod,
-    FI_CreatedAt, FI_UpdatedAt
-)
-VALUES (
-    @FI_Id, @FI_TenantId, @FI_StudentId, @FI_InvoiceNumber,
-    @FI_InvoiceDate, @FI_DueDate, @FI_Subtotal, @FI_DiscountAmount,
-    @FI_TaxAmount, @FI_TotalAmount, 0, @FI_TotalAmount,
-    @FI_Status, @FI_Notes, @FI_InvoiceType, @FI_BillingPeriod,
-    SYSUTCDATETIME(), SYSUTCDATETIME()
-);";
-                        invCmd.Parameters.Add("@FI_Id", SqlDbType.UniqueIdentifier).Value = invoiceId.Value;
-                        invCmd.Parameters.Add("@FI_TenantId", SqlDbType.UniqueIdentifier).Value = request.TenantId;
-                        invCmd.Parameters.Add("@FI_StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
-                        invCmd.Parameters.Add("@FI_InvoiceNumber", SqlDbType.NVarChar, 50).Value = invoiceNumber;
-                        invCmd.Parameters.Add("@FI_InvoiceDate", SqlDbType.Date).Value = invDate;
-                        invCmd.Parameters.Add("@FI_DueDate", SqlDbType.Date).Value = invDueDate;
-                        invCmd.Parameters.Add("@FI_Subtotal", SqlDbType.Decimal).Value = bd.GrossAmount + bd.LateFeeAmount;
-                        invCmd.Parameters.Add("@FI_DiscountAmount", SqlDbType.Decimal).Value = bd.DiscountAmount;
-                        invCmd.Parameters.Add("@FI_TaxAmount", SqlDbType.Decimal).Value = bd.TaxAmount;
-                        invCmd.Parameters.Add("@FI_TotalAmount", SqlDbType.Decimal).Value = bd.NetTotalAmount;
-                        invCmd.Parameters.Add("@FI_Status", SqlDbType.NVarChar, 20).Value = bd.NetTotalAmount <= 0m ? "paid" : "pending";
-                        invCmd.Parameters.Add("@FI_Notes", SqlDbType.NVarChar, -1).Value =
+                        invCmd.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "CreateFeeInvoice";
+                        invCmd.Parameters.Add("@InvoiceId", SqlDbType.UniqueIdentifier).Value = invoiceId.Value;
+                        invCmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = request.TenantId;
+                        invCmd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
+                        invCmd.Parameters.Add("@InvoiceNumber", SqlDbType.NVarChar, 50).Value = invoiceNumber;
+                        invCmd.Parameters.Add("@AdmissionDate", SqlDbType.Date).Value = invDate;
+                        invCmd.Parameters.Add("@DueDate", SqlDbType.Date).Value = invDueDate;
+                        invCmd.Parameters.Add("@Subtotal", SqlDbType.Decimal).Value = bd.GrossAmount + bd.LateFeeAmount;
+                        invCmd.Parameters.Add("@DiscountAmount", SqlDbType.Decimal).Value = bd.DiscountAmount;
+                        invCmd.Parameters.Add("@TaxAmount", SqlDbType.Decimal).Value = bd.TaxAmount;
+                        invCmd.Parameters.Add("@FinalAmount", SqlDbType.Decimal).Value = bd.NetTotalAmount;
+                        invCmd.Parameters.Add("@InvoiceStatus", SqlDbType.NVarChar, 20).Value = bd.NetTotalAmount <= 0m ? "paid" : "pending";
+                        invCmd.Parameters.Add("@InvoiceNotes", SqlDbType.NVarChar, -1).Value =
                             $"{(request.IsReadmission ? "Readmission" : "Admission")} Fee ({bd.FeeStructureName})" +
                             (string.IsNullOrWhiteSpace(request.FeeOverrideReason) ? "" : $" | Override: {request.FeeOverrideReason}");
-                        invCmd.Parameters.Add("@FI_InvoiceType", SqlDbType.NVarChar, 50).Value = request.IsReadmission ? "readmission" : "admission";
-                        invCmd.Parameters.Add("@FI_BillingPeriod", SqlDbType.NVarChar, 50).Value = app.AcademicYearName ?? DateTime.Today.Year.ToString();
+                        invCmd.Parameters.Add("@InvoiceType", SqlDbType.NVarChar, 50).Value = request.IsReadmission ? "readmission" : "admission";
+                        invCmd.Parameters.Add("@BillingPeriod", SqlDbType.NVarChar, 50).Value = app.AcademicYearName ?? DateTime.Today.Year.ToString();
                         await invCmd.ExecuteNonQueryAsync();
                     }
 
                     // Immutable FeeInvoiceItems_FII rows
                     foreach (var line in bd.Lines)
                     {
-                        using var fiiCmd = conn.CreateCommand();
+                        using var fiiCmd = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn);
                         fiiCmd.Transaction = tran;
-                        fiiCmd.CommandText = @"
-INSERT INTO dbo.FeeInvoiceItems_FII (
-    FII_Id, FII_InvoiceId, FII_FeeCategoryId, FII_Description,
-    FII_Quantity, FII_UnitAmount, FII_DiscountAmount, FII_TaxAmount, FII_TotalAmount
-)
-VALUES (
-    @FII_Id, @FII_InvoiceId, @FII_FeeCategoryId, @FII_Description,
-    1, @UnitAmount, @DiscountAmount, @TaxAmount, @TotalAmount
-);";
-                        fiiCmd.Parameters.Add("@FII_Id", SqlDbType.UniqueIdentifier).Value = Guid.NewGuid();
-                        fiiCmd.Parameters.Add("@FII_InvoiceId", SqlDbType.UniqueIdentifier).Value = invoiceId.Value;
-                        fiiCmd.Parameters.Add("@FII_FeeCategoryId", SqlDbType.UniqueIdentifier).Value = line.FeeCategoryId;
-                        fiiCmd.Parameters.Add("@FII_Description", SqlDbType.NVarChar, 255).Value = line.FeeHeadName;
+                        fiiCmd.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "CreateFeeInvoiceItem";
+                        fiiCmd.Parameters.Add("@InvoiceItemId", SqlDbType.UniqueIdentifier).Value = Guid.NewGuid();
+                        fiiCmd.Parameters.Add("@InvoiceId", SqlDbType.UniqueIdentifier).Value = invoiceId.Value;
+                        fiiCmd.Parameters.Add("@FeeCategoryId", SqlDbType.UniqueIdentifier).Value = line.FeeCategoryId;
+                        fiiCmd.Parameters.Add("@ItemDescription", SqlDbType.NVarChar, 255).Value = line.FeeHeadName;
                         fiiCmd.Parameters.Add("@UnitAmount", SqlDbType.Decimal).Value = line.GrossAmount;
                         fiiCmd.Parameters.Add("@DiscountAmount", SqlDbType.Decimal).Value = line.DiscountAmount;
                         fiiCmd.Parameters.Add("@TaxAmount", SqlDbType.Decimal).Value = line.TaxAmount;
-                        fiiCmd.Parameters.Add("@TotalAmount", SqlDbType.Decimal).Value = line.NetAmount;
+                        fiiCmd.Parameters.Add("@FinalAmount", SqlDbType.Decimal).Value = line.NetAmount;
                         await fiiCmd.ExecuteNonQueryAsync();
                     }
 
                     if (bd.LateFeeAmount > 0m && bd.Lines.Count > 0)
                     {
-                        using var lateCmd = conn.CreateCommand();
+                        using var lateCmd = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn);
                         lateCmd.Transaction = tran;
-                        lateCmd.CommandText = @"
-INSERT INTO dbo.FeeInvoiceItems_FII (
-    FII_Id, FII_InvoiceId, FII_FeeCategoryId, FII_Description,
-    FII_Quantity, FII_UnitAmount, FII_DiscountAmount, FII_TaxAmount, FII_TotalAmount
-)
-VALUES (
-    @FII_Id, @FII_InvoiceId, @FII_FeeCategoryId, N'Late Fee Charges',
-    1, @LateAmt, 0, 0, @LateAmt
-);";
-                        lateCmd.Parameters.Add("@FII_Id", SqlDbType.UniqueIdentifier).Value = Guid.NewGuid();
-                        lateCmd.Parameters.Add("@FII_InvoiceId", SqlDbType.UniqueIdentifier).Value = invoiceId.Value;
-                        lateCmd.Parameters.Add("@FII_FeeCategoryId", SqlDbType.UniqueIdentifier).Value = bd.Lines[0].FeeCategoryId;
-                        lateCmd.Parameters.Add("@LateAmt", SqlDbType.Decimal).Value = bd.LateFeeAmount;
+                        lateCmd.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "CreateFeeInvoiceItem";
+                        lateCmd.Parameters.Add("@InvoiceItemId", SqlDbType.UniqueIdentifier).Value = Guid.NewGuid();
+                        lateCmd.Parameters.Add("@InvoiceId", SqlDbType.UniqueIdentifier).Value = invoiceId.Value;
+                        lateCmd.Parameters.Add("@FeeCategoryId", SqlDbType.UniqueIdentifier).Value = bd.Lines[0].FeeCategoryId;
+                        lateCmd.Parameters.Add("@ItemDescription", SqlDbType.NVarChar, 255).Value = "Late Fee Charges";
+                        lateCmd.Parameters.Add("@UnitAmount", SqlDbType.Decimal).Value = bd.LateFeeAmount;
+                        lateCmd.Parameters.Add("@DiscountAmount", SqlDbType.Decimal).Value = 0m;
+                        lateCmd.Parameters.Add("@TaxAmount", SqlDbType.Decimal).Value = 0m;
+                        lateCmd.Parameters.Add("@FinalAmount", SqlDbType.Decimal).Value = bd.LateFeeAmount;
                         await lateCmd.ExecuteNonQueryAsync();
                     }
                 }
@@ -935,40 +705,21 @@ VALUES (
                 // 8. Link Gateway Order if used
                 if (request.GatewayOrderId.HasValue && request.GatewayOrderId.Value != Guid.Empty)
                 {
-                    using var pgoCmd = conn.CreateCommand();
+                    using var pgoCmd = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn);
                     pgoCmd.Transaction = tran;
-                    pgoCmd.CommandText = @"
-UPDATE dbo.PaymentGatewayOrders_PGO
-SET PGO_StudentId = @StudentId,
-    PGO_PaymentId = @PaymentId,
-    PGO_Status = 'paid',
-    PGO_UpdatedAt = SYSUTCDATETIME()
-WHERE PGO_Id = @OrderId;";
+                    pgoCmd.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "LinkGatewayOrderPaid";
                     pgoCmd.Parameters.Add("@OrderId", SqlDbType.UniqueIdentifier).Value = request.GatewayOrderId.Value;
                     pgoCmd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
                     pgoCmd.Parameters.Add("@PaymentId", SqlDbType.UniqueIdentifier).Value = (object?)paymentId ?? DBNull.Value;
                     await pgoCmd.ExecuteNonQueryAsync();
                 }
 
-                // 9. Update Admission Application as Enrolled cleanly against script_qwer.sql
-                using (var appUpd = conn.CreateCommand())
+                // 9. Update Admission Application as Enrolled cleanly
+                using (var appUpd = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn))
                 {
                     appUpd.Transaction = tran;
-                    appUpd.CommandText = @"
-UPDATE dbo.AdmissionApplications_AA
-SET AA_Status = 'Enrolled',
-    AA_IsDraft = 0,
-    AA_AdmittedStudentId = @StudentId,
-    AA_BatchId = @BatchId,
-    AA_SectionId = @SectionId,
-    AA_ClassId = @ClassId,
-    AA_CourseId = @CourseId,
-    AA_IsWaitingList = 0,
-    AA_ReviewedBy = @PerformedBy,
-    AA_ReviewedAt = SYSUTCDATETIME(),
-    AA_UpdatedAt = SYSUTCDATETIME()
-WHERE AA_Id = @AppId;";
-                    appUpd.Parameters.Add("@AppId", SqlDbType.UniqueIdentifier).Value = request.ApplicationId;
+                    appUpd.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "FinalizeApplicationEnrolled";
+                    appUpd.Parameters.Add("@ApplicationId", SqlDbType.UniqueIdentifier).Value = request.ApplicationId;
                     appUpd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
                     appUpd.Parameters.Add("@BatchId", SqlDbType.UniqueIdentifier).Value = (object?)request.BatchId ?? DBNull.Value;
                     appUpd.Parameters.Add("@SectionId", SqlDbType.UniqueIdentifier).Value = (object?)request.SectionId ?? DBNull.Value;
@@ -1038,10 +789,10 @@ WHERE AA_Id = @AppId;";
 
                 if (resolvedAppId.HasValue && resolvedAppId.Value != Guid.Empty)
                 {
-                    using var q = conn.CreateCommand();
+                    using var q = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn);
                     q.Transaction = tran;
-                    q.CommandText = "SELECT AA_AdmittedStudentId, AA_BatchId FROM dbo.AdmissionApplications_AA WHERE AA_Id = @Id AND AA_TenantId = @TenantId AND ISNULL(AA_IsDeleted, 0) = 0;";
-                    q.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = resolvedAppId.Value;
+                    q.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "GetApplicationForWithdraw";
+                    q.Parameters.Add("@ApplicationId", SqlDbType.UniqueIdentifier).Value = resolvedAppId.Value;
                     q.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
                     using var r = await q.ExecuteReaderAsync();
                     if (!await r.ReadAsync()) return (false, "Application not found.");
@@ -1052,12 +803,9 @@ WHERE AA_Id = @AppId;";
                 // Release Seat Capacity
                 if (studentId.HasValue && batchId.HasValue)
                 {
-                    using var rel = conn.CreateCommand();
+                    using var rel = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn);
                     rel.Transaction = tran;
-                    rel.CommandText = @"
-UPDATE dbo.BatchStudents_BS
-SET BS_LeftAt = CAST(SYSUTCDATETIME() AS DATE)
-WHERE BS_StudentId = @StudentId AND BS_BatchId = @BatchId AND BS_LeftAt IS NULL;";
+                    rel.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "ReleaseBatchSeat";
                     rel.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId.Value;
                     rel.Parameters.Add("@BatchId", SqlDbType.UniqueIdentifier).Value = batchId.Value;
                     await rel.ExecuteNonQueryAsync();
@@ -1066,16 +814,10 @@ WHERE BS_StudentId = @StudentId AND BS_BatchId = @BatchId AND BS_LeftAt IS NULL;
                 // Cancel Pending Fee Invoices & Reversal/Refund Payments on Admission Invoice if requested
                 if (studentId.HasValue)
                 {
-                    using (var cancelInv = conn.CreateCommand())
+                    using (var cancelInv = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn))
                     {
                         cancelInv.Transaction = tran;
-                        cancelInv.CommandText = @"
-UPDATE dbo.FeeInvoices_FI
-SET FI_Status = 'cancelled',
-    FI_Notes = ISNULL(FI_Notes + ' | ', '') + 'Cancelled due to withdrawal: ' + @Reason,
-    FI_UpdatedAt = SYSUTCDATETIME()
-WHERE FI_TenantId = @TenantId AND FI_StudentId = @StudentId AND LOWER(ISNULL(FI_InvoiceType, '')) IN ('admission', 'readmission')
-  AND LOWER(ISNULL(FI_Status, '')) <> 'cancelled' AND FI_PaidAmount = 0;";
+                        cancelInv.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "CancelPendingAdmissionInvoices";
                         cancelInv.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
                         cancelInv.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId.Value;
                         cancelInv.Parameters.Add("@Reason", SqlDbType.NVarChar, 500).Value = reason;
@@ -1084,16 +826,9 @@ WHERE FI_TenantId = @TenantId AND FI_StudentId = @StudentId AND LOWER(ISNULL(FI_
 
                     if (issueRefund)
                     {
-                        using var payIdsCmd = conn.CreateCommand();
+                        using var payIdsCmd = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn);
                         payIdsCmd.Transaction = tran;
-                        payIdsCmd.CommandText = @"
-SELECT DISTINCT pa.PA_PaymentId, pay.PAY_Amount
-FROM dbo.PaymentAllocations_PA pa
-INNER JOIN dbo.FeeInvoices_FI fi ON pa.PA_InvoiceId = fi.FI_Id
-INNER JOIN dbo.Payments_PAY pay ON pa.PA_PaymentId = pay.PAY_Id
-WHERE fi.FI_TenantId = @TenantId AND fi.FI_StudentId = @StudentId
-  AND LOWER(ISNULL(fi.FI_InvoiceType, '')) IN ('admission', 'readmission')
-  AND LOWER(ISNULL(pay.PAY_Status, '')) = 'completed';";
+                        payIdsCmd.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "GetCompletedAdmissionPayments";
                         payIdsCmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
                         payIdsCmd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId.Value;
 
@@ -1107,31 +842,19 @@ WHERE fi.FI_TenantId = @TenantId AND fi.FI_StudentId = @StudentId
                         foreach (var (payId, amt) in payList)
                         {
                             paidTotal += amt;
-                            using var refundCmd = conn.CreateCommand();
+                            using var refundCmd = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn);
                             refundCmd.Transaction = tran;
-                            refundCmd.CommandText = @"
-UPDATE dbo.Payments_PAY
-SET PAY_Status = 'refunded',
-    PAY_Notes = ISNULL(PAY_Notes + ' | ', '') + 'Refunded on Admission Withdrawal: ' + @Reason,
-    PAY_UpdatedAt = SYSUTCDATETIME()
-WHERE PAY_Id = @PayId;";
-                            refundCmd.Parameters.Add("@PayId", SqlDbType.UniqueIdentifier).Value = payId;
+                            refundCmd.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "RefundPayment";
+                            refundCmd.Parameters.Add("@PaymentId", SqlDbType.UniqueIdentifier).Value = payId;
                             refundCmd.Parameters.Add("@Reason", SqlDbType.NVarChar, 500).Value = reason;
                             await refundCmd.ExecuteNonQueryAsync();
                         }
 
                         if (payList.Count > 0)
                         {
-                            using var revInv = conn.CreateCommand();
+                            using var revInv = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn);
                             revInv.Transaction = tran;
-                            revInv.CommandText = @"
-UPDATE dbo.FeeInvoices_FI
-SET FI_Status = 'cancelled',
-    FI_BalanceAmount = 0,
-    FI_Notes = ISNULL(FI_Notes + ' | ', '') + 'Refunded & cancelled on withdrawal: ' + @Reason,
-    FI_UpdatedAt = SYSUTCDATETIME()
-WHERE FI_TenantId = @TenantId AND FI_StudentId = @StudentId
-  AND LOWER(ISNULL(FI_InvoiceType, '')) IN ('admission', 'readmission');";
+                            revInv.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "CancelRefundedInvoices";
                             revInv.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
                             revInv.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId.Value;
                             revInv.Parameters.Add("@Reason", SqlDbType.NVarChar, 500).Value = reason;
@@ -1139,26 +862,19 @@ WHERE FI_TenantId = @TenantId AND FI_StudentId = @StudentId
                         }
                     }
 
-                    using var sfaCancel = conn.CreateCommand();
+                    using var sfaCancel = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn);
                     sfaCancel.Transaction = tran;
-                    sfaCancel.CommandText = "UPDATE dbo.StudentFeeAssignments_SFA SET SFA_Status = 'cancelled', SFA_UpdatedAt = SYSUTCDATETIME() WHERE SFA_StudentId = @StudentId AND SFA_Status = 'active';";
+                    sfaCancel.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "CancelActiveFeeAssignments";
                     sfaCancel.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId.Value;
                     await sfaCancel.ExecuteNonQueryAsync();
                 }
 
                 if (resolvedAppId.HasValue && resolvedAppId.Value != Guid.Empty)
                 {
-                    using var cancelApp = conn.CreateCommand();
+                    using var cancelApp = _dbHelper.CreateCommand("USP_AdmissionEnrollment_Ops", conn);
                     cancelApp.Transaction = tran;
-                    cancelApp.CommandText = @"
-UPDATE dbo.AdmissionApplications_AA
-SET AA_Status = 'Cancelled',
-    AA_IsDraft = 0,
-    AA_IsWaitingList = 0,
-    AA_Notes = ISNULL(AA_Notes + ' | ', '') + 'Cancelled: ' + @Reason,
-    AA_UpdatedAt = SYSUTCDATETIME()
-WHERE AA_Id = @AppId;";
-                    cancelApp.Parameters.Add("@AppId", SqlDbType.UniqueIdentifier).Value = resolvedAppId.Value;
+                    cancelApp.Parameters.Add("@Action", SqlDbType.NVarChar, 50).Value = "CancelApplication";
+                    cancelApp.Parameters.Add("@ApplicationId", SqlDbType.UniqueIdentifier).Value = resolvedAppId.Value;
                     cancelApp.Parameters.Add("@Reason", SqlDbType.NVarChar, 500).Value = reason;
                     await cancelApp.ExecuteNonQueryAsync();
                 }
@@ -1193,48 +909,23 @@ WHERE AA_Id = @AppId;";
         public async Task<PaymentGatewayOrderRecord> CreateOrGetGatewayOrderAsync(
             Guid tenantId, Guid? applicationId, Guid? studentId, decimal amount, string idempotencyKey, string signature)
         {
-            using var conn = _dbHelper.GetConnection();
-            await conn.OpenAsync();
-
-            using (var checkCmd = conn.CreateCommand())
-            {
-                checkCmd.CommandText = @"
-SELECT TOP 1 * FROM dbo.PaymentGatewayOrders_PGO
-WHERE PGO_TenantId = @TenantId AND PGO_IdempotencyKey = @Key;";
-                checkCmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
-                checkCmd.Parameters.Add("@Key", SqlDbType.NVarChar, 100).Value = idempotencyKey;
-                using var r = await checkCmd.ExecuteReaderAsync();
-                if (await r.ReadAsync()) return MapGatewayOrder(r);
-            }
-
             var orderId = Guid.NewGuid();
             var orderNo = $"ORD-{DateTime.UtcNow:yyyyMMdd}-{orderId.ToString("N")[..8].ToUpperInvariant()}";
 
-            using (var insCmd = conn.CreateCommand())
-            {
-                insCmd.CommandText = @"
-INSERT INTO dbo.PaymentGatewayOrders_PGO (
-    PGO_Id, PGO_TenantId, PGO_OrderNumber, PGO_IdempotencyKey,
-    PGO_ApplicationId, PGO_StudentId, PGO_Amount, PGO_Status,
-    PGO_Signature, PGO_CreatedAt, PGO_UpdatedAt
-)
-VALUES (
-    @Id, @TenantId, @OrderNo, @Key,
-    @AppId, @StudentId, @Amount, 'created',
-    @Sig, SYSUTCDATETIME(), SYSUTCDATETIME()
-);
-SELECT * FROM dbo.PaymentGatewayOrders_PGO WHERE PGO_Id = @Id;";
-                insCmd.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = orderId;
-                insCmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
-                insCmd.Parameters.Add("@OrderNo", SqlDbType.NVarChar, 60).Value = orderNo;
-                insCmd.Parameters.Add("@Key", SqlDbType.NVarChar, 100).Value = idempotencyKey;
-                insCmd.Parameters.Add("@AppId", SqlDbType.UniqueIdentifier).Value = (object?)applicationId ?? DBNull.Value;
-                insCmd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = (object?)studentId ?? DBNull.Value;
-                insCmd.Parameters.Add("@Amount", SqlDbType.Decimal).Value = amount;
-                insCmd.Parameters.Add("@Sig", SqlDbType.NVarChar, 200).Value = signature;
-                using var r = await insCmd.ExecuteReaderAsync();
-                if (await r.ReadAsync()) return MapGatewayOrder(r);
-            }
+            using var conn = _dbHelper.GetConnection();
+            using var cmd = _dbHelper.CreateCommand("USP_PaymentGatewayOrders_PGO", conn);
+            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 30).Value = "CreateOrGet";
+            cmd.Parameters.Add("@PGO_Id", SqlDbType.UniqueIdentifier).Value = orderId;
+            cmd.Parameters.Add("@PGO_TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            cmd.Parameters.Add("@PGO_OrderNumber", SqlDbType.NVarChar, 60).Value = orderNo;
+            cmd.Parameters.Add("@PGO_IdempotencyKey", SqlDbType.NVarChar, 100).Value = idempotencyKey;
+            cmd.Parameters.Add("@PGO_ApplicationId", SqlDbType.UniqueIdentifier).Value = (object?)applicationId ?? DBNull.Value;
+            cmd.Parameters.Add("@PGO_StudentId", SqlDbType.UniqueIdentifier).Value = (object?)studentId ?? DBNull.Value;
+            cmd.Parameters.Add("@PGO_Amount", SqlDbType.Decimal).Value = amount;
+            cmd.Parameters.Add("@PGO_Signature", SqlDbType.NVarChar, 200).Value = signature;
+            await conn.OpenAsync();
+            using var r = await cmd.ExecuteReaderAsync();
+            if (await r.ReadAsync()) return MapGatewayOrder(r);
 
             throw new InvalidOperationException("Failed to create payment gateway order.");
         }
@@ -1242,11 +933,10 @@ SELECT * FROM dbo.PaymentGatewayOrders_PGO WHERE PGO_Id = @Id;";
         public async Task<PaymentGatewayOrderRecord?> GetGatewayOrderByNumberAsync(Guid tenantId, string orderNumber)
         {
             using var conn = _dbHelper.GetConnection();
-            using var cmd = new SqlCommand(@"
-SELECT TOP 1 * FROM dbo.PaymentGatewayOrders_PGO
-WHERE PGO_OrderNumber = @OrderNo AND (PGO_TenantId = @TenantId OR @TenantId = '11111111-1111-1111-1111-111111111111');", conn);
-            cmd.Parameters.Add("@OrderNo", SqlDbType.NVarChar, 60).Value = orderNumber;
-            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            using var cmd = _dbHelper.CreateCommand("USP_PaymentGatewayOrders_PGO", conn);
+            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 30).Value = "GetByOrderNumber";
+            cmd.Parameters.Add("@PGO_OrderNumber", SqlDbType.NVarChar, 60).Value = orderNumber;
+            cmd.Parameters.Add("@PGO_TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
             await conn.OpenAsync();
             using var r = await cmd.ExecuteReaderAsync();
             return await r.ReadAsync() ? MapGatewayOrder(r) : null;
@@ -1257,26 +947,16 @@ WHERE PGO_OrderNumber = @OrderNo AND (PGO_TenantId = @TenantId OR @TenantId = '1
             string? signature, string? errorMessage, string? webhookPayload, Guid? linkedPaymentId = null)
         {
             using var conn = _dbHelper.GetConnection();
-            using var cmd = new SqlCommand(@"
-UPDATE dbo.PaymentGatewayOrders_PGO
-SET PGO_Status = @Status,
-    PGO_GatewayTransactionId = ISNULL(@TxnId, PGO_GatewayTransactionId),
-    PGO_Signature = ISNULL(@Sig, PGO_Signature),
-    PGO_ErrorMessage = @Error,
-    PGO_WebhookPayload = @Payload,
-    PGO_PaymentId = ISNULL(@PaymentId, PGO_PaymentId),
-    PGO_UpdatedAt = SYSUTCDATETIME()
-WHERE PGO_OrderNumber = @OrderNo
-  AND (PGO_TenantId = @TenantId OR @TenantId = '11111111-1111-1111-1111-111111111111');
-SELECT @@ROWCOUNT;", conn);
-            cmd.Parameters.Add("@OrderNo", SqlDbType.NVarChar, 60).Value = orderNumber;
-            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
-            cmd.Parameters.Add("@Status", SqlDbType.NVarChar, 30).Value = status;
-            cmd.Parameters.Add("@TxnId", SqlDbType.NVarChar, 120).Value = (object?)gatewayTransactionId ?? DBNull.Value;
-            cmd.Parameters.Add("@Sig", SqlDbType.NVarChar, 200).Value = (object?)signature ?? DBNull.Value;
-            cmd.Parameters.Add("@Error", SqlDbType.NVarChar, 500).Value = (object?)errorMessage ?? DBNull.Value;
-            cmd.Parameters.Add("@Payload", SqlDbType.NVarChar, -1).Value = (object?)webhookPayload ?? DBNull.Value;
-            cmd.Parameters.Add("@PaymentId", SqlDbType.UniqueIdentifier).Value = (object?)linkedPaymentId ?? DBNull.Value;
+            using var cmd = _dbHelper.CreateCommand("USP_PaymentGatewayOrders_PGO", conn);
+            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 30).Value = "UpdateCallback";
+            cmd.Parameters.Add("@PGO_OrderNumber", SqlDbType.NVarChar, 60).Value = orderNumber;
+            cmd.Parameters.Add("@PGO_TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            cmd.Parameters.Add("@PGO_Status", SqlDbType.NVarChar, 30).Value = status;
+            cmd.Parameters.Add("@PGO_GatewayTransactionId", SqlDbType.NVarChar, 120).Value = (object?)gatewayTransactionId ?? DBNull.Value;
+            cmd.Parameters.Add("@PGO_Signature", SqlDbType.NVarChar, 200).Value = (object?)signature ?? DBNull.Value;
+            cmd.Parameters.Add("@PGO_ErrorMessage", SqlDbType.NVarChar, 500).Value = (object?)errorMessage ?? DBNull.Value;
+            cmd.Parameters.Add("@PGO_WebhookPayload", SqlDbType.NVarChar, -1).Value = (object?)webhookPayload ?? DBNull.Value;
+            cmd.Parameters.Add("@PGO_PaymentId", SqlDbType.UniqueIdentifier).Value = (object?)linkedPaymentId ?? DBNull.Value;
             await conn.OpenAsync();
             var res = await cmd.ExecuteScalarAsync();
             return res != null && Convert.ToInt32(res) > 0;
@@ -1296,28 +976,20 @@ SELECT @@ROWCOUNT;", conn);
             return outParam.Value?.ToString() ?? $"{prefix}-{DateTime.UtcNow:yyyy}-0001";
         }
 
-        private static async Task InsertAuditLogInTranAsync(
+        private async Task InsertAuditLogInTranAsync(
             SqlConnection conn, SqlTransaction? tran, Guid tenantId, Guid? userId,
             string action, string entityType, Guid entityId, string? oldValues, string? newValues,
             string? ipAddress = null, string? userAgent = null)
         {
-            using var cmd = conn.CreateCommand();
+            using var cmd = _dbHelper.CreateCommand("USP_AuditLogs_AL", conn);
             if (tran != null) cmd.Transaction = tran;
-            cmd.CommandText = @"
-INSERT INTO dbo.AuditLogs_AL (
-    AL_Id, AL_TenantId, AL_UserId, AL_Action, AL_EntityType, AL_EntityId,
-    AL_OldValues, AL_NewValues, AL_IpAddress, AL_UserAgent, AL_CreatedAt
-)
-VALUES (
-    @Id, @TenantId, @UserId, @Action, @EntityType, @EntityId,
-    @OldValues, @NewValues, @Ip, @Ua, SYSUTCDATETIME()
-);";
-            cmd.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = Guid.NewGuid();
-            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
-            cmd.Parameters.Add("@UserId", SqlDbType.UniqueIdentifier).Value = userId.HasValue && userId.Value != Guid.Empty ? userId.Value : DBNull.Value;
-            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 100).Value = action;
-            cmd.Parameters.Add("@EntityType", SqlDbType.NVarChar, 100).Value = entityType;
-            cmd.Parameters.Add("@EntityId", SqlDbType.UniqueIdentifier).Value = entityId;
+            cmd.Parameters.Add("@Action", SqlDbType.NVarChar, 30).Value = "Insert";
+            cmd.Parameters.Add("@AL_Id", SqlDbType.UniqueIdentifier).Value = Guid.NewGuid();
+            cmd.Parameters.Add("@AL_TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            cmd.Parameters.Add("@AL_UserId", SqlDbType.UniqueIdentifier).Value = userId.HasValue && userId.Value != Guid.Empty ? userId.Value : DBNull.Value;
+            cmd.Parameters.Add("@AL_Action", SqlDbType.NVarChar, 100).Value = action;
+            cmd.Parameters.Add("@AL_EntityType", SqlDbType.NVarChar, 100).Value = entityType;
+            cmd.Parameters.Add("@AL_EntityId", SqlDbType.UniqueIdentifier).Value = entityId;
             var oldJson = string.IsNullOrWhiteSpace(oldValues)
                 ? null
                 : (oldValues.TrimStart().StartsWith("{") || oldValues.TrimStart().StartsWith("[")
@@ -1329,10 +1001,10 @@ VALUES (
                     ? newValues
                     : JsonSerializer.Serialize(new { value = newValues }));
 
-            cmd.Parameters.Add("@OldValues", SqlDbType.NVarChar, -1).Value = (object?)oldJson ?? DBNull.Value;
-            cmd.Parameters.Add("@NewValues", SqlDbType.NVarChar, -1).Value = (object?)newJson ?? DBNull.Value;
-            cmd.Parameters.Add("@Ip", SqlDbType.NVarChar, 64).Value = (object?)ipAddress ?? DBNull.Value;
-            cmd.Parameters.Add("@Ua", SqlDbType.NVarChar, 500).Value = (object?)userAgent ?? DBNull.Value;
+            cmd.Parameters.Add("@AL_OldValues", SqlDbType.NVarChar, -1).Value = (object?)oldJson ?? DBNull.Value;
+            cmd.Parameters.Add("@AL_NewValues", SqlDbType.NVarChar, -1).Value = (object?)newJson ?? DBNull.Value;
+            cmd.Parameters.Add("@AL_IpAddress", SqlDbType.NVarChar, 64).Value = (object?)ipAddress ?? DBNull.Value;
+            cmd.Parameters.Add("@AL_UserAgent", SqlDbType.NVarChar, 500).Value = (object?)userAgent ?? DBNull.Value;
             await cmd.ExecuteNonQueryAsync();
         }
 

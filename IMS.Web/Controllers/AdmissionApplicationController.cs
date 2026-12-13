@@ -379,7 +379,7 @@ namespace IMS.Web.Controllers
                     discountId, admissionType, requiresTransport, requiresHostel, installmentPlan, dueDate);
 
                 if (bd == null)
-                    return this.JsonAlertWarning("No active Fee Structure matches the selected Academic Year / Class / Admission Type.", 404);
+                    return this.JsonAlertWarning("No active Fee Structure matches the selected Academic Year / Course / Admission Type.", StatusCodes.Status200OK);
 
                 return this.JsonAlertSuccess("Fee breakdown calculated from Fee Master.", bd.FeeStructureId, bd);
             }

@@ -87,13 +87,31 @@
                 </select>
             </div>
         </div>
-        <div class="col-md-4">
-            <label class="form-label">Fee Structure / Plan</label>
+        <div class="col-md-3">
+            <label class="form-label">Application #</label>
+            @Html.TextBoxFor(m => m.AA_ApplicationNumber, new { @class = "form-control", placeholder = "Auto-generated if blank" })
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Status</label>
+            <select id="AA_Status" name="AA_Status" class="form-select" data-selected-value="@(Model.AA_Status)"></select>
+        </div>
+    </div>
+</div>
+
+<div class="ims-form-card" id="applicationFeeSection">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h2 class="ims-form-section-title mb-0">Fee Structure &amp; Automatic Fee Calculation</h2>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle" id="applicationFeeMatchedBadge" style="display:none;"></span>
+    </div>
+    <div class="row g-3 mb-3">
+        <div class="col-md-5">
+            <label class="form-label" for="AA_FeeStructureId">Fee Structure / Plan</label>
             <select id="AA_FeeStructureId" name="AA_FeeStructureId" class="form-select" data-selected-value="@(Model.AA_FeeStructureId?.ToString())"></select>
             <span asp-validation-for="AA_FeeStructureId" class="text-danger small d-block"></span>
+            <small class="text-muted">Filtered automatically by Academic Year, Course, Batch &amp; Admission Type.</small>
         </div>
         <div class="col-md-4">
-            <label class="form-label">Concession / Scholarship</label>
+            <label class="form-label" for="AA_DiscountId">Concession / Scholarship</label>
             <select id="AA_DiscountId" name="AA_DiscountId" class="form-select">
                 <option value="">None</option>
                 @foreach (var opt in Model.DiscountOptions)
@@ -102,13 +120,67 @@
                 }
             </select>
         </div>
-        <div class="col-md-2">
-            <label class="form-label">Application #</label>
-            @Html.TextBoxFor(m => m.AA_ApplicationNumber, new { @class = "form-control" })
+        <div class="col-md-3">
+            <label class="form-label" for="AA_InstallmentPlan">Installment Plan</label>
+            <select id="AA_InstallmentPlan" name="AA_InstallmentPlan" class="form-select">
+                <!option value="Full" @(Model.AA_InstallmentPlan != "FirstInstallment" && Model.AA_InstallmentPlan != "AdmissionTimeOnly" ? "selected" : "")>Full Payment</!option>
+                <!option value="FirstInstallment" @(Model.AA_InstallmentPlan == "FirstInstallment" ? "selected" : "")>1st Installment</!option>
+                <!option value="AdmissionTimeOnly" @(Model.AA_InstallmentPlan == "AdmissionTimeOnly" ? "selected" : "")>Admission Heads Only</!option>
+            </select>
         </div>
-        <div class="col-md-2">
-            <label class="form-label">Status</label>
-            <select id="AA_Status" name="AA_Status" class="form-select" data-selected-value="@(Model.AA_Status)"></select>
+    </div>
+
+    <div id="applicationFeeLoading" class="text-muted small py-2" style="display:none;">
+        <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Calculating fee breakdown from Fee Master...
+    </div>
+
+    <div id="applicationFeeEmpty" class="alert alert-warning py-2 px-3 small mb-0" style="display:none;">
+        <i class="fa-solid fa-circle-info me-1"></i> <span id="applicationFeeEmptyMsg">Select an Academic Year, Course, and Admission Type with an active Fee Structure to preview the calculated fees.</span>
+    </div>
+
+    <div id="applicationFeeBreakdownContent" class="border rounded-3 bg-light p-3" style="display:none;">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <div>
+                <span class="fw-bold text-dark small" id="calcFeeStructureTitle">Fee Breakdown</span>
+                <span class="badge bg-secondary-subtle text-dark border ms-1" id="calcAdmissionTypeBadge"></span>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center small">
+                <span class="badge bg-white text-dark border">Gross: <strong id="calcGrossTotal">₹0.00</strong></span>
+                <span class="badge bg-white text-danger border">Concession: <strong id="calcDiscountTotal">-₹0.00</strong></span>
+                <span class="badge bg-white text-dark border">Tax: <strong id="calcTaxTotal">₹0.00</strong></span>
+                <span class="badge bg-primary">Net Total: <strong id="calcNetTotal">₹0.00</strong></span>
+                <span class="badge bg-success">Payable Now: <strong id="calcAdmissionPayable">₹0.00</strong></span>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered bg-white mb-2 small align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Fee Head</th>
+                        <th>Timing / Type</th>
+                        <th class="text-end">Gross</th>
+                        <th class="text-end">Concession</th>
+                        <th class="text-end">Tax</th>
+                        <th class="text-end">Net Amount</th>
+                    </tr>
+                </thead>
+                <tbody id="applicationFeeLinesBody"></tbody>
+                <tfoot class="table-light fw-bold">
+                    <tr>
+                        <td colspan="2" class="text-end">Totals:</td>
+                        <td class="text-end" id="calcFootGross">₹0.00</td>
+                        <td class="text-end text-danger" id="calcFootDiscount">-₹0.00</td>
+                        <td class="text-end" id="calcFootTax">₹0.00</td>
+                        <td class="text-end text-primary" id="calcFootNet">₹0.00</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div id="applicationInstallmentSchedule" class="small text-muted" style="display:none;"></div>
+        <div class="small text-muted mt-1">
+            <i class="fa-solid fa-sliders me-1"></i> Optional Transport &amp; Hostel toggles below automatically update applicable fee heads in real time.
         </div>
     </div>
 </div>
