@@ -1,0 +1,50 @@
+@model IMS.Models.Academic.AdmissionWindowCheckResult?
+@if (Model != null)
+{
+    var isOpen = Model.Allowed;
+    var showOverride = !isOpen && Model.OverrideAvailable && !(ViewData["IsPublicAdmission"] is true);
+    var alertClass = isOpen
+        ? "alert-success border-success-subtle"
+        : (showOverride ? "alert-warning border-warning" : "alert-danger border-danger-subtle");
+    var badgeClass = isOpen ? "bg-success" : (Model.Status == IMS.Models.Academic.AdmissionWindowLiveStatus.Upcoming ? "bg-info text-dark" : (Model.Status == IMS.Models.Academic.AdmissionWindowLiveStatus.Paused ? "bg-warning text-dark" : "bg-danger"));
+
+    <div class="alert @alertClass shadow-sm rounded-3 mb-3" id="admissionWindowBanner" data-allowed="@isOpen.ToString().ToLowerInvariant()" data-override-available="@showOverride.ToString().ToLowerInvariant()">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <i class="fa-solid @(isOpen ? "fa-calendar-check" : "fa-lock") me-2"></i>
+                <strong>@(string.IsNullOrWhiteSpace(Model.DateRangeDisplay) ? Model.AcademicYearName : Model.DateRangeDisplay)</strong>
+                <span class="badge @badgeClass ms-2">@Model.StatusBadgeText</span>
+                @if (!isOpen)
+                {
+                    <div class="small mt-1">@Model.Message</div>
+                    if (Model.NextWindow != null && Model.Status != IMS.Models.Academic.AdmissionWindowLiveStatus.Upcoming)
+                    {
+                        <div class="small text-muted">Next window: <strong>@Model.NextWindow.AW_WindowName</strong> (@Model.NextWindow.AW_StartDate.ToString("dd MMM yyyy") - @Model.NextWindow.AW_EndDate.ToString("dd MMM yyyy"))</div>
+                    }
+                }
+            </div>
+        </div>
+
+        @if (Model.OverrideAvailable && !(ViewData["IsPublicAdmission"] is true))
+        {
+            <div id="windowOverrideBlock" class="@(showOverride ? "" : "d-none") mt-3 pt-2 border-top border-warning-subtle">
+                <div class="fw-bold text-dark small mb-2">
+                    <i class="fa-solid fa-triangle-exclamation text-warning me-1"></i>
+                    Admission window is closed. You are admitting as Admin override.
+                </div>
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-4">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="WindowOverrideRequested" name="WindowOverrideRequested" value="true" />
+                            <label class="form-check-label fw-semibold small" for="WindowOverrideRequested">Proceed with Admin Override</label>
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <input type="text" id="WindowOverrideReason" name="WindowOverrideReason" class="form-control form-control-sm"
+                               placeholder="Mandatory override reason (audit logged)..." />
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

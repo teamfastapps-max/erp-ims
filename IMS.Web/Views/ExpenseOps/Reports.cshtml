@@ -1,0 +1,84 @@
+@model IMS.Models.Operations.OpsWorkspaceViewModel
+@{
+    ViewData["Title"] = "Financial P&L, Vendor Ledger & Inventory Reports";
+    var fromDefault = new DateTime(DateTime.UtcNow.Year, 1, 1).ToString("yyyy-MM-dd");
+    var toDefault = DateTime.UtcNow.ToString("yyyy-MM-dd");
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-chart-pie text-primary me-2"></i>Financial &amp; Inventory Reports</h4>
+            <p class="text-muted small mb-0">Combined Income vs Expense P&amp;L, Budget vs Actual, Vendor Ledger, Stock Valuation &amp; Cash Book.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a id="btnExportExcel" href="/ExpenseOps/ExportExcel" class="btn btn-success btn-sm"><i class="fa-solid fa-file-excel me-1"></i>Export Excel (.xlsx)</a>
+            <a id="btnExportPdf" href="/ExpenseOps/ExportPdf" class="btn btn-danger btn-sm"><i class="fa-solid fa-file-pdf me-1"></i>Export PDF</a>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2 row g-2 align-items-end small">
+            <div class="col-md-3"><label class="form-label fw-semibold mb-1">From Date</label><input type="date" id="repFrom" class="form-control form-control-sm" value="@fromDefault" /></div>
+            <div class="col-md-3"><label class="form-label fw-semibold mb-1">To Date</label><input type="date" id="repTo" class="form-control form-control-sm" value="@toDefault" /></div>
+            <div class="col-md-4"><label class="form-label fw-semibold mb-1">Academic Session</label><select id="repSession" class="form-select form-select-sm"><option value="">All Sessions</option>@foreach (var s in Model.SessionOptions) { <option value="@s.Value">@s.Text</option> }</select></div>
+            <div class="col-md-2"><button type="button" id="btnLoadReport" class="btn btn-primary btn-sm w-100">Refresh Report</button></div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body"><div class="small text-muted">Fee + Store Collections</div><div class="fs-4 fw-bold text-success" id="kpiIncome">₹0.00</div></div></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body"><div class="small text-muted">Counter Store Sales</div><div class="fs-4 fw-bold text-info" id="kpiSales">₹0.00</div></div></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body"><div class="small text-muted">Net Paid Expenses</div><div class="fs-4 fw-bold text-danger" id="kpiExpense">₹0.00</div></div></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body"><div class="small text-muted">Net Profit / Loss</div><div class="fs-4 fw-bold text-dark" id="kpiNet">₹0.00</div></div></div></div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#repTabVal">Stock Valuation</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#repTabVendors">Vendor Ledger</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#repTabCb">Cash &amp; Bank Book</button></li>
+    </ul>
+
+    <div class="tab-content card border-0 shadow-sm">
+        <div class="tab-pane fade show active table-responsive" id="repTabVal">
+            <table class="table table-sm table-hover mb-0 small"><thead class="table-light"><tr><th>SKU</th><th>Item</th><th>Type</th><th class="text-end">Stock</th><th class="text-end">Unit Cost</th><th class="text-end">Valuation</th></tr></thead><tbody id="repStockBody"></tbody></table>
+        </div>
+        <div class="tab-pane fade table-responsive" id="repTabVendors">
+            <table class="table table-sm table-hover mb-0 small"><thead class="table-light"><tr><th>Code</th><th>Vendor</th><th class="text-end">Purchased</th><th class="text-end">Paid</th><th class="text-end">Outstanding</th></tr></thead><tbody id="repVendorBody"></tbody></table>
+        </div>
+        <div class="tab-pane fade table-responsive" id="repTabCb">
+            <table class="table table-sm table-hover mb-0 small"><thead class="table-light"><tr><th>Date</th><th>Account</th><th>Mode</th><th class="text-end">Debit (+)</th><th class="text-end">Credit (-)</th><th>Description</th></tr></thead><tbody id="repCbBody"></tbody></table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            function refresh() {
+                const q = $.param({ fromDate: $('#repFrom').val(), toDate: $('#repTo').val(), academicYearId: $('#repSession').val() });
+                $('#btnExportExcel').attr('href', '/ExpenseOps/ExportExcel?' + q);
+                $('#btnExportPdf').attr('href', '/ExpenseOps/ExportPdf?' + q);
+
+                $.get('/ExpenseOps/ReportData?' + q).done(res => {
+                    const b = res.bundle;
+                    $('#kpiIncome').text('₹' + Number(b.totalFeeCollections).toFixed(2));
+                    $('#kpiSales').text('₹' + Number(b.totalCounterSales).toFixed(2));
+                    $('#kpiExpense').text('₹' + Number(b.totalExpensesPaid).toFixed(2));
+                    $('#kpiNet').text('₹' + Number(b.netProfitLoss).toFixed(2));
+
+                    const $sb = $('#repStockBody').empty();
+                    (b.stockValuation || []).forEach(it => $sb.append(`<tr><td>${it.iI_Sku}</td><td>${it.iI_Name}</td><td>${it.iI_ItemType}</td><td class="text-end">${Number(it.currentStock).toFixed(2)}</td><td class="text-end">₹${Number(it.iI_PurchasePrice).toFixed(2)}</td><td class="text-end fw-semibold">₹${Number(it.stockValuation).toFixed(2)}</td></tr>`));
+
+                    const $vb = $('#repVendorBody').empty();
+                    (b.vendorLedger || []).forEach(v => $vb.append(`<tr><td>${v.v_Code}</td><td>${v.v_Name}</td><td class="text-end">₹${Number(v.totalPurchased).toFixed(2)}</td><td class="text-end">₹${Number(v.totalPaid).toFixed(2)}</td><td class="text-end fw-bold">₹${Number(v.outstanding).toFixed(2)}</td></tr>`));
+
+                    const $cb = $('#repCbBody').empty();
+                    (b.cashBankBook || []).forEach(c => $cb.append(`<tr><td>${String(c.item1 || c.date).substring(0, 10)}</td><td>${c.item2 || c.account}</td><td>${c.item3 || c.mode}</td><td class="text-end text-success">${Number(c.item4 ?? c.debit).toFixed(2)}</td><td class="text-end text-danger">${Number(c.item5 ?? c.credit).toFixed(2)}</td><td>${c.item6 || c.description}</td></tr>`));
+                });
+            }
+            $('#btnLoadReport').on('click', refresh);
+            refresh();
+        })();
+    </script>
+}

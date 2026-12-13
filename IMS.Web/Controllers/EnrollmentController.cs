@@ -19,12 +19,14 @@ namespace IMS.Web.Controllers
     public class EnrollmentController : Controller
     {
         private readonly IEnrollmentService _service;
+        private readonly IAdmissionWindowService? _windowService;
         private readonly ILogger<EnrollmentController> _logger;
 
-        public EnrollmentController(IEnrollmentService service, ILogger<EnrollmentController> logger)
+        public EnrollmentController(IEnrollmentService service, ILogger<EnrollmentController> logger, IAdmissionWindowService? windowService = null)
         {
             _service = service;
             _logger = logger;
+            _windowService = windowService;
         }
 
         private Guid CurrentTenantId
@@ -46,10 +48,21 @@ namespace IMS.Web.Controllers
         }
 
         [Permission(Permissions.AddEnrollment)]
-        public IActionResult Create()
+        public async Task<IActionResult> Create(Guid? academicYearId = null, string? enrollmentType = null)
         {
-            var vm = new EnrollmentFormViewModel();
+            var vm = new EnrollmentFormViewModel
+            {
+                E_AcademicYearId = academicYearId ?? Guid.Empty,
+                E_EnrollmentType = string.IsNullOrWhiteSpace(enrollmentType) ? "New Admission" : enrollmentType
+            };
             _service.PopulateDropdowns(vm);
+            if (_windowService != null)
+            {
+                var userCtx = User.ToAdmissionWindowUserContext(HttpContext);
+                vm.WindowStatus = await _windowService.CheckAsync(CurrentTenantId, academicYearId, vm.E_EnrollmentType, userCtx);
+                if (!vm.WindowStatus.Allowed && !vm.WindowStatus.OverrideAvailable)
+                    Response.StatusCode = 403;
+            }
             return View(vm);
         }
 
@@ -87,10 +100,19 @@ namespace IMS.Web.Controllers
 
             try
             {
-                var result = await _service.CreateAsync(model, CurrentTenantId);
-                return result.Success
-                    ? this.JsonAlertSuccess(result.Message ?? AlertMessages.Created("Enrollment"), result.Id)
-                    : this.JsonAlertWarning(result.Message ?? "Unable to create enrollment.", 422);
+                var result = await _service.CreateAsync(model, CurrentTenantId, User.ToAdmissionWindowUserContext(HttpContext));
+                if (result.Success)
+                    return this.JsonAlertSuccess(result.Message ?? AlertMessages.Created("Enrollment"), result.Id);
+
+                int status = 422;
+                if (result.Data != null)
+                {
+                    var prop = result.Data.GetType().GetProperty("httpStatusCode");
+                    if (prop?.GetValue(result.Data) is int code) status = code;
+                }
+                return status == 403
+                    ? this.JsonAlertError(result.Message ?? "Admission window is closed.", 403)
+                    : this.JsonAlertWarning(result.Message ?? "Unable to create enrollment.", status);
             }
             catch (SqlException ex)
             {

@@ -3,6 +3,8 @@ using StackExchange.Redis;
 using IMS.Helpers.Options;
 using IMS.Web.Extensions;
 using IMS.Web.HostedServices;
+using IMS.Web.Modules.Admission;
+using IMS.Web.Modules.Hostel;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,12 +27,19 @@ builder.Services.AddIMSDataAccess();
 // Business/service layer
 builder.Services.AddIMSBusinessServices();
 
+// Isolated Hostel Module
+builder.Services.AddHostelModule();
+
+// Clean Architecture Student Admission Module
+builder.Services.AddCleanAdmissionModule();
+
 // Keycloak auth
 builder.Services.AddKeycloakAuth(builder.Configuration);
 builder.Services.AddPermissionAuthorization();
 
 // Startup sync hosted service
 builder.Services.AddHostedService<PermissionSyncStartupService>();
+builder.Services.AddHostedService<IMS.Services.IdCard.IdCardBackgroundWorker>();
 
 builder.Services.AddControllersWithViews();
 

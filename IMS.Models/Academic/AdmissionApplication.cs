@@ -123,6 +123,11 @@ namespace IMS.Models.Entities
         public string? AA_InstallmentPlan { get; set; }
         public string? AA_FeeOverrideReason { get; set; }
         public int? AA_WaitingListPosition { get; set; }
+        public Guid? AA_WindowId { get; set; }
+        public bool AA_WindowOverrideUsed { get; set; }
+        public string? AA_WindowOverrideReason { get; set; }
+        public Guid? AA_WindowOverrideBy { get; set; }
+        public DateTime? AA_WindowOverrideAt { get; set; }
 
         public DateTime AA_CreatedAt { get; set; }
         public DateTime AA_UpdatedAt { get; set; }

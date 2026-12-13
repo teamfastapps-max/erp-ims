@@ -602,6 +602,61 @@
     </div>
 
     <!-- ========================================================================
+         LIVE ADMISSION WINDOW WIDGET
+         ======================================================================== -->
+    @{
+        var admWinDash = ViewBag.AdmissionWindowDashboard as IMS.Models.Academic.AdmissionDashboardSummaryViewModel ?? new IMS.Models.Academic.AdmissionDashboardSummaryViewModel();
+    }
+    <div class="dash-card mb-4">
+        <div class="dash-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="dash-card-title">
+                <i class="fa-solid fa-calendar-check text-success"></i>
+                <span>Admission Activity Windows</span>
+                <span class="badge bg-success ms-2">@admWinDash.OpenWindowsCount Open</span>
+                @if (admWinDash.ClosingWithin7DaysCount > 0)
+                {
+                    <span class="badge bg-warning text-dark ms-1">@admWinDash.ClosingWithin7DaysCount Closing within 7 days</span>
+                }
+                <span class="badge bg-light text-dark border ms-1">@admWinDash.OverrideAdmissionsCount Overrides</span>
+            </div>
+            <div class="d-flex gap-2">
+                <a asp-controller="AdmissionWindow" asp-action="OverridesReport" class="btn btn-sm btn-outline-secondary">Override Report</a>
+                <a asp-controller="AdmissionWindow" asp-action="Index" class="btn btn-sm btn-outline-primary">Manage Windows</a>
+            </div>
+        </div>
+        <div class="card-body">
+            @if (!admWinDash.ActiveWindows.Any())
+            {
+                <div class="text-muted small py-2">
+                    No admission window is currently open as of @admWinDash.LocalNow.ToString("dd MMM yyyy HH:mm") (@admWinDash.TimeZoneId).
+                    <a asp-controller="AdmissionWindow" asp-action="Index" class="ms-1">Configure windows &rarr;</a>
+                </div>
+            }
+            else
+            {
+                <div class="row g-3">
+                    @foreach (var item in admWinDash.ActiveWindows)
+                    {
+                        var w = item.Window;
+                        var isSoon = (item.DaysRemaining ?? 999) <= 7;
+                        <div class="col-md-4">
+                            <div class="p-3 rounded border @(isSoon ? "border-warning bg-warning-subtle" : "bg-light")">
+                                <div class="d-flex justify-content-between align-items-start mb-1">
+                                    <strong>@w.AW_WindowName</strong>
+                                    <span class="badge @(isSoon ? "bg-warning text-dark" : "bg-success")">@item.StatusBadgeText</span>
+                                </div>
+                                <div class="small text-muted">@w.AcademicYearName • @(w.AW_AdmissionType == "READMISSION" ? "Re-admission" : "New Admission")</div>
+                                <div class="small mt-1">@w.AW_StartDate.ToString("dd MMM yyyy") - @w.AW_EndDate.ToString("dd MMM yyyy")</div>
+                                <div class="small fw-semibold mt-1 text-primary">@w.LinkedAdmissionsCount admission(s)</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- ========================================================================
          LIVE EXAMINATION DASHBOARD WIDGETS
          ======================================================================== -->
     @{

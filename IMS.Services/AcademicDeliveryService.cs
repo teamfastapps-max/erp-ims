@@ -126,7 +126,7 @@ namespace IMS.Services
                 return ServiceResult.Fail("Batch, Subject, and Substitute Teacher are required.");
             if (m.TSB_OriginalTeacherId.HasValue && m.TSB_OriginalTeacherId.Value == m.TSB_SubstituteTeacherId)
                 return ServiceResult.Fail("Substitute teacher cannot be the same as the regular teacher.");
-            if (m.TSB_SubstitutionDate.Date < DateTime.Today)
+            if (m.TSB_SubstitutionDate.Date < DateTime.UtcNow.Date)
                 return ServiceResult.Fail("Substitution date cannot be in the past.");
 
             var holiday = await _dal.CheckHolidayOnDateAsync(tenantId, m.TSB_SubstitutionDate);

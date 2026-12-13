@@ -22,9 +22,16 @@ namespace IMS.Web.Extensions
             services.AddScoped<IEnrollmentService, EnrollmentService>();
             services.AddScoped<ITimetableService, TimetableService>();
             services.AddScoped<IAcademicDeliveryService, AcademicDeliveryService>();
+            services.AddSingleton<IAppTimeProvider, IMS.Services.Common.SystemAppTimeProvider>();
+            services.AddScoped<IAdmissionWindowService, AdmissionWindowService>();
+            services.AddSingleton<IMS.Services.IdCard.IdCardPdfRenderer>();
+            services.AddSingleton<IMS.Services.IdCard.IIdCardBackgroundQueue, IMS.Services.IdCard.IdCardBackgroundQueue>();
+            services.AddScoped<IIdCardService, IdCardService>();
             services.AddScoped<IAdmissionApplicationService, AdmissionApplicationService>();
             services.AddScoped<ITeacherService, TeacherService>();
             services.AddScoped<IExpenseService, ExpenseService>();
+            services.AddScoped<IExpenseOpsService, ExpenseOpsService>();
+            services.AddScoped<IInventoryOpsService, InventoryOpsService>();
             services.AddScoped<IStaffService, StaffService>();
             services.AddScoped<IAttendanceService, AttendanceService>();
             services.AddScoped<IExamService, ExamService>();

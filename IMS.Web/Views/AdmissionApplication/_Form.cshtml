@@ -3,6 +3,10 @@
 @if (Model.AA_Id.HasValue) { @Html.HiddenFor(m => m.AA_Id) }
 @Html.HiddenFor(m => m.AA_ExistingStudentId)
 
+<div id="windowBannerContainer">
+    @await Html.PartialAsync("_AdmissionWindowBanner", Model.WindowStatus)
+</div>
+
 @if (Model.AA_AdmissionType == "Readmission")
 {
     <div class="alert alert-primary border-0 shadow-sm rounded-3 mb-3 d-flex align-items-center justify-content-between">

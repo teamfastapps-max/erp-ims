@@ -43,12 +43,12 @@ namespace IMS.DAL.Repositories
                 // Fallback direct lookup (resolves multi-tenant or direct ID lookup)
                 using var fbCmd = conn.CreateCommand();
                 fbCmd.CommandText = @"SELECT s.*,
-                       (SELECT TOP 1 bs.BS_BatchId 
+                       ISNULL(s.S_BatchId, (SELECT TOP 1 bs.BS_BatchId 
                         FROM dbo.BatchStudents_BS bs 
                         WHERE bs.BS_StudentId = s.S_Id 
-                          AND bs.BS_LeftAt IS NULL) AS S_BatchId
+                          AND bs.BS_LeftAt IS NULL)) AS ResolvedBatchId
                 FROM dbo.Students_S s
-                WHERE s.S_Id = @S_Id AND s.S_DeletedAt IS NULL";
+                WHERE s.S_Id = @S_Id AND ISNULL(s.S_IsDeleted, 0) = 0";
                 fbCmd.Parameters.Add("@S_Id", SqlDbType.UniqueIdentifier).Value = id;
 
                 using var fbReader = await fbCmd.ExecuteReaderAsync();
@@ -92,12 +92,33 @@ namespace IMS.DAL.Repositories
                 totalCount = 0;
             }
 
-            // Fallback if SP returned 0 items but students exist (e.g. tenant id variation)
-            if (totalCount == 0 && string.IsNullOrWhiteSpace(searchTerm) && !branchId.HasValue && string.IsNullOrWhiteSpace(status))
+            // Fallback using recreated Students_S schema (S_IsDeleted=0, supports search/status/branch/class filters)
+            if (totalCount == 0)
             {
                 using var fbCmd = conn.CreateCommand();
-                fbCmd.CommandText = @"SELECT COUNT(*) FROM dbo.Students_S WHERE S_DeletedAt IS NULL;
-                    SELECT * FROM dbo.Students_S WHERE S_DeletedAt IS NULL ORDER BY S_CreatedAt DESC;";
+                fbCmd.CommandText = @"
+SELECT COUNT(*) FROM dbo.Students_S s
+WHERE s.S_TenantId = @T AND ISNULL(s.S_IsDeleted, 0) = 0
+  AND (@Search IS NULL OR s.S_AdmissionNumber LIKE N'%' + @Search + N'%' OR (s.S_FirstName + N' ' + ISNULL(s.S_LastName,N'')) LIKE N'%' + @Search + N'%' OR s.S_Phone LIKE N'%' + @Search + N'%')
+  AND (@St IS NULL OR LOWER(s.S_Status) = LOWER(@St))
+  AND (@Branch IS NULL OR s.S_BranchId = @Branch)
+  AND (@Cls IS NULL OR s.S_ClassId = @Cls);
+
+SELECT s.* FROM dbo.Students_S s
+WHERE s.S_TenantId = @T AND ISNULL(s.S_IsDeleted, 0) = 0
+  AND (@Search IS NULL OR s.S_AdmissionNumber LIKE N'%' + @Search + N'%' OR (s.S_FirstName + N' ' + ISNULL(s.S_LastName,N'')) LIKE N'%' + @Search + N'%' OR s.S_Phone LIKE N'%' + @Search + N'%')
+  AND (@St IS NULL OR LOWER(s.S_Status) = LOWER(@St))
+  AND (@Branch IS NULL OR s.S_BranchId = @Branch)
+  AND (@Cls IS NULL OR s.S_ClassId = @Cls)
+ORDER BY s.S_CreatedAt DESC
+OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY;";
+                fbCmd.Parameters.Add("@T", SqlDbType.UniqueIdentifier).Value = tenantId;
+                fbCmd.Parameters.Add("@Search", SqlDbType.NVarChar, 255).Value = string.IsNullOrWhiteSpace(searchTerm) ? DBNull.Value : searchTerm.Trim();
+                fbCmd.Parameters.Add("@St", SqlDbType.NVarChar, 30).Value = string.IsNullOrWhiteSpace(status) ? DBNull.Value : status.Trim();
+                fbCmd.Parameters.Add("@Branch", SqlDbType.UniqueIdentifier).Value = (object)branchId ?? DBNull.Value;
+                fbCmd.Parameters.Add("@Cls", SqlDbType.UniqueIdentifier).Value = (object)classId ?? DBNull.Value;
+                fbCmd.Parameters.Add("@Skip", SqlDbType.Int).Value = Math.Max(0, (pageNumber - 1) * pageSize);
+                fbCmd.Parameters.Add("@Take", SqlDbType.Int).Value = Math.Max(1, pageSize);
                 using var fbReader = await fbCmd.ExecuteReaderAsync();
                 if (await fbReader.ReadAsync())
                     totalCount = fbReader.GetInt32(0);
@@ -159,30 +180,66 @@ namespace IMS.DAL.Repositories
 
         public async Task<List<StudentGuardianRecord>> GetGuardiansByStudentIdAsync(Guid studentId)
         {
-            using var conn = _dbHelper.GetConnection();
-            using var cmd = _dbHelper.CreateCommand("SP_StudentGuardians_GetByStudentId", conn);
-            cmd.Parameters.Add("@SG_StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
-
-            await conn.OpenAsync();
-            using var reader = await cmd.ExecuteReaderAsync();
-
             var list = new List<StudentGuardianRecord>();
-            while (await reader.ReadAsync())
+            using var conn = _dbHelper.GetConnection();
+            await conn.OpenAsync();
+
+            try
             {
-                list.Add(new StudentGuardianRecord
+                using var cmd = _dbHelper.CreateCommand("SP_StudentGuardians_GetByStudentId", conn);
+                cmd.Parameters.Add("@SG_StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
                 {
-                    SG_Id = reader.GetGuid(reader.GetOrdinal("SG_Id")),
-                    SG_StudentId = reader.GetGuid(reader.GetOrdinal("SG_StudentId")),
-                    SG_GuardianId = reader.GetGuid(reader.GetOrdinal("SG_GuardianId")),
-                    SG_Relation = reader["SG_Relation"] as string,
-                    SG_IsPrimary = reader.GetBoolean(reader.GetOrdinal("SG_IsPrimary")),
-                    G_FirstName = reader["G_FirstName"] as string,
-                    G_LastName = reader["G_LastName"] as string,
-                    G_Phone = reader["G_Phone"] as string,
-                    G_Email = reader["G_Email"] as string,
-                    G_Occupation = reader["G_Occupation"] as string
-                });
+                    list.Add(new StudentGuardianRecord
+                    {
+                        SG_Id = reader.GetGuid(reader.GetOrdinal("SG_Id")),
+                        SG_StudentId = reader.GetGuid(reader.GetOrdinal("SG_StudentId")),
+                        SG_GuardianId = reader.GetGuid(reader.GetOrdinal("SG_GuardianId")),
+                        SG_Relation = reader["SG_Relation"] as string,
+                        SG_IsPrimary = reader.GetBoolean(reader.GetOrdinal("SG_IsPrimary")),
+                        G_FirstName = reader["G_FirstName"] as string,
+                        G_LastName = reader["G_LastName"] as string,
+                        G_Phone = reader["G_Phone"] as string,
+                        G_Email = reader["G_Email"] as string,
+                        G_Occupation = reader["G_Occupation"] as string
+                    });
+                }
             }
+            catch
+            {
+                // Fallback directly against recreated Students_Guardians + Guardians_G
+            }
+
+            if (list.Count == 0)
+            {
+                using var fb = conn.CreateCommand();
+                fb.CommandText = @"
+SELECT sg.SG_Id, sg.SG_StudentId, sg.SG_GuardianId, sg.SG_Relation, sg.SG_IsPrimary,
+       g.G_FirstName, g.G_LastName, g.G_Phone, g.G_Email, g.G_Occupation
+FROM dbo.Students_Guardians sg
+INNER JOIN dbo.Guardians_G g ON g.G_Id = sg.SG_GuardianId
+WHERE sg.SG_StudentId = @S;";
+                fb.Parameters.Add("@S", SqlDbType.UniqueIdentifier).Value = studentId;
+                using var r = await fb.ExecuteReaderAsync();
+                while (await r.ReadAsync())
+                {
+                    list.Add(new StudentGuardianRecord
+                    {
+                        SG_Id = r.GetGuid(0),
+                        SG_StudentId = r.GetGuid(1),
+                        SG_GuardianId = r.GetGuid(2),
+                        SG_Relation = r["SG_Relation"] as string,
+                        SG_IsPrimary = Convert.ToBoolean(r["SG_IsPrimary"]),
+                        G_FirstName = r["G_FirstName"] as string,
+                        G_LastName = r["G_LastName"] as string,
+                        G_Phone = r["G_Phone"] as string,
+                        G_Email = r["G_Email"] as string,
+                        G_Occupation = r["G_Occupation"] as string
+                    });
+                }
+            }
+
             return list;
         }
 
@@ -280,15 +337,41 @@ namespace IMS.DAL.Repositories
 
         private async Task ExecStudentCreateAsync(SqlConnection conn, SqlTransaction tran, Student s)
         {
-            using var cmd = _dbHelper.CreateCommand("SP_Students_Create", conn);
-            cmd.Transaction = tran;
-            AddStudentParameters(cmd, s);
+            try
+            {
+                using var cmd = _dbHelper.CreateCommand("SP_Students_Create", conn);
+                cmd.Transaction = tran;
+                AddStudentParameters(cmd, s);
+                var generatedNumber = (string)await cmd.ExecuteScalarAsync();
+                if (!string.IsNullOrWhiteSpace(generatedNumber))
+                    s.S_AdmissionNumber = generatedNumber;
+                return;
+            }
+            catch
+            {
+                // Fallback direct insert matching recreated script_qwer.sql Students_S schema
+            }
 
-            // SP_Students_Create returns the (possibly auto-generated) admission
-            // number as a single-row result set - capture it back onto the entity.
-            var generatedNumber = (string)await cmd.ExecuteScalarAsync();
-            if (!string.IsNullOrWhiteSpace(generatedNumber))
-                s.S_AdmissionNumber = generatedNumber;
+            if (string.IsNullOrWhiteSpace(s.S_AdmissionNumber))
+                s.S_AdmissionNumber = $"ADM-{DateTime.UtcNow.Year}-{Random.Shared.Next(1000, 9999)}";
+            if (string.IsNullOrWhiteSpace(s.S_StudentCode))
+                s.S_StudentCode = "STU-" + s.S_AdmissionNumber;
+
+            using var ins = conn.CreateCommand();
+            ins.Transaction = tran;
+            ins.CommandText = @"
+INSERT INTO dbo.Students_S
+    (S_Id, S_TenantId, S_BranchId, S_UserId, S_StudentCode, S_AdmissionNumber, S_AdmissionDate, S_Status, S_IsActive,
+     S_FirstName, S_MiddleName, S_LastName, S_DateOfBirth, S_Gender, S_Email, S_Phone, S_BloodGroup,
+     S_CurrentAddress, S_CurrentCity, S_CurrentDistrict, S_CurrentState, S_CurrentPinCode, S_CurrentCountry,
+     S_AcademicYearId, S_ClassId, S_SectionId, S_BatchId, S_RollNumber, S_CreatedAt, S_UpdatedAt, S_IsDeleted)
+VALUES
+    (@S_Id, @S_TenantId, @S_BranchId, @S_UserId, @S_StudentCode, @S_AdmissionNumber, ISNULL(@S_AdmissionDate, CAST(SYSUTCDATETIME() AS DATE)), ISNULL(@S_Status, N'ACTIVE'), 1,
+     @S_FirstName, @S_MiddleName, @S_LastName, @S_DateOfBirth, @S_Gender, @S_Email, @S_Phone, @S_BloodGroup,
+     @S_AddressLine1, @S_City, NULL, @S_State, @S_PostalCode, ISNULL(@S_Country, N'India'),
+     NULL, @S_ClassId, @S_SectionId, @S_BatchId, NULL, SYSUTCDATETIME(), SYSUTCDATETIME(), 0);";
+            AddStudentParameters(ins, s);
+            await ins.ExecuteNonQueryAsync();
         }
 
         private async Task<int> ExecStudentUpdateAsync(SqlConnection conn, SqlTransaction tran, Student s)
@@ -309,7 +392,7 @@ namespace IMS.DAL.Repositories
 
             if (rows == 0)
             {
-                // Fallback direct update to guarantee student row updates
+                // Fallback direct update to guarantee student row updates cleanly against script_qwer.sql
                 using var directCmd = conn.CreateCommand();
                 directCmd.Transaction = tran;
                 directCmd.CommandText = @"UPDATE dbo.Students_S SET
@@ -328,15 +411,15 @@ namespace IMS.DAL.Repositories
                     S_Status = @S_Status,
                     S_ClassId = @S_ClassId,
                     S_SectionId = @S_SectionId,
+                    S_BatchId = @S_BatchId,
                     S_BloodGroup = @S_BloodGroup,
-                    S_AddressLine1 = @S_AddressLine1,
-                    S_AddressLine2 = @S_AddressLine2,
-                    S_City = @S_City,
-                    S_State = @S_State,
-                    S_PostalCode = @S_PostalCode,
-                    S_Country = @S_Country,
+                    S_CurrentAddress = @S_AddressLine1,
+                    S_CurrentCity = @S_City,
+                    S_CurrentState = @S_State,
+                    S_CurrentPinCode = @S_PostalCode,
+                    S_CurrentCountry = @S_Country,
                     S_UpdatedAt = SYSUTCDATETIME()
-                    WHERE S_Id = @S_Id AND S_DeletedAt IS NULL";
+                    WHERE S_Id = @S_Id AND ISNULL(S_IsDeleted, 0) = 0";
                 AddStudentParameters(directCmd, s);
                 rows = await directCmd.ExecuteNonQueryAsync();
 
@@ -614,26 +697,34 @@ WHERE G_TenantId = @TenantId AND G_IsActive = 1
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = @"
                     SELECT 
-                        e.E_Id, e.E_TenantId, e.E_BranchId, e.E_StudentId, e.E_AcademicYearId,
-                        e.E_ClassId, e.E_SectionId, e.E_CourseId, e.E_BatchId,
-                        e.E_EnrollmentNumber, e.E_RollNumber, e.E_EnrollmentDate,
-                        e.E_EnrollmentType, e.E_Status, e.E_CompletionDate,
-                        e.E_FeeStructureId, e.E_Remarks, e.E_CreatedAt, e.E_UpdatedAt,
+                        s.S_Id AS E_Id,
+                        ISNULL(s.S_AcademicYearId, NEWID()) AS E_AcademicYearId,
+                        s.S_BranchId AS E_BranchId,
+                        s.S_ClassId AS E_ClassId,
+                        s.S_SectionId AS E_SectionId,
+                        s.S_BatchId AS E_BatchId,
+                        s.S_AdmissionNumber AS E_EnrollmentNumber,
+                        s.S_RollNumber AS E_RollNumber,
+                        s.S_AdmissionDate AS E_EnrollmentDate,
+                        N'Regular' AS E_EnrollmentType,
+                        s.S_Status AS E_Status,
+                        CAST(NULL AS DATE) AS E_CompletionDate,
+                        N'Active Academic Placement' AS E_Remarks,
                         ay.AY_Name AS AcademicYearName,
                         ay.AY_Code AS AcademicYearCode,
                         ay.AY_StartDate,
                         ay.AY_EndDate,
-                        ay.AY_IsCurrent,
-                        b.B_BranchName AS BranchName,
-                        c.C_CourseName AS CourseName,
-                        bt.BT_BatchName AS BatchName
-                    FROM dbo.Enrollments_E e
-                    LEFT JOIN dbo.AcademicYears_AY ay ON ay.AY_Id = e.E_AcademicYearId
-                    LEFT JOIN dbo.Branches_B b ON b.B_Id = e.E_BranchId
-                    LEFT JOIN dbo.Courses_C c ON c.C_Id = e.E_CourseId
-                    LEFT JOIN dbo.Batches_BT bt ON bt.BT_Id = e.E_BatchId
-                    WHERE e.E_StudentId = @StudentId AND e.E_TenantId = @TenantId
-                    ORDER BY ISNULL(ay.AY_StartDate, e.E_EnrollmentDate) DESC, e.E_CreatedAt DESC;";
+                        ISNULL(ay.AY_IsCurrent, 1) AS AY_IsCurrent,
+                        b.B_Name AS BranchName,
+                        c.C_Name AS CourseName,
+                        bt.BT_Name AS BatchName,
+                        bt.BT_SectionName AS SectionName
+                    FROM dbo.Students_S s
+                    LEFT JOIN dbo.AcademicYears_AY ay ON ay.AY_Id = s.S_AcademicYearId
+                    LEFT JOIN dbo.Branches_B b ON b.B_Id = s.S_BranchId
+                    LEFT JOIN dbo.Courses_C c ON c.C_Id = s.S_ClassId
+                    LEFT JOIN dbo.Batches_BT bt ON bt.BT_Id = s.S_BatchId
+                    WHERE s.S_Id = @StudentId AND s.S_TenantId = @TenantId AND ISNULL(s.S_IsDeleted, 0) = 0;";
                 cmd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
                 cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
 
@@ -651,30 +742,24 @@ WHERE G_TenantId = @TenantId AND G_IsActive = 1
                         IsCurrentYear = reader["AY_IsCurrent"] != DBNull.Value && Convert.ToBoolean(reader["AY_IsCurrent"]),
                         BranchName = reader["BranchName"] as string,
                         CourseName = reader["CourseName"] as string,
+                        ClassName = reader["CourseName"] as string ?? "-",
+                        SectionName = reader["SectionName"] as string ?? reader["BatchName"] as string ?? "-",
                         BatchName = reader["BatchName"] as string,
                         EnrollmentNumber = reader["E_EnrollmentNumber"] as string,
                         RollNumber = reader["E_RollNumber"] as string ?? "-",
                         EnrollmentType = reader["E_EnrollmentType"] as string ?? "New Admission",
                         Status = reader["E_Status"] as string ?? "Active",
-                        EnrollmentDate = reader.GetDateTime(reader.GetOrdinal("E_EnrollmentDate")),
+                        EnrollmentDate = reader["E_EnrollmentDate"] != DBNull.Value ? Convert.ToDateTime(reader["E_EnrollmentDate"]) : DateTime.Today,
                         CompletionDate = reader["E_CompletionDate"] as DateTime?,
                         Remarks = reader["E_Remarks"] as string
                     };
 
                     if (reader["E_BranchId"] != DBNull.Value)
                         item.BranchId = (Guid)reader["E_BranchId"];
-
                     if (reader["E_ClassId"] != DBNull.Value)
-                    {
                         item.ClassId = (Guid)reader["E_ClassId"];
-                        item.ClassName = IMS.Helpers.Constants.HardcodedMasterData.GetClassName(item.ClassId);
-                    }
-
                     if (reader["E_SectionId"] != DBNull.Value)
-                    {
                         item.SectionId = (Guid)reader["E_SectionId"];
-                        item.SectionName = IMS.Helpers.Constants.HardcodedMasterData.GetSectionName(item.SectionId);
-                    }
 
                     history.Add(item);
                 }
@@ -722,32 +807,47 @@ WHERE G_TenantId = @TenantId AND G_IsActive = 1
         {
             S_Id = r.GetGuid(r.GetOrdinal("S_Id")),
             S_TenantId = r.GetGuid(r.GetOrdinal("S_TenantId")),
-            S_BranchId = r.GetGuid(r.GetOrdinal("S_BranchId")),
-            S_UserId = r["S_UserId"] as Guid?,
-            S_StudentCode = r["S_StudentCode"] as string,
-            S_AdmissionNumber = r["S_AdmissionNumber"] as string,
-            S_FirstName = r["S_FirstName"] as string,
-            S_MiddleName = r["S_MiddleName"] as string,
-            S_LastName = r["S_LastName"] as string,
-            S_DateOfBirth = r["S_DateOfBirth"] as DateTime?,
-            S_Gender = r["S_Gender"] as string,
-            S_Email = r["S_Email"] as string,
-            S_Phone = r["S_Phone"] as string,
-            S_AdmissionDate = r["S_AdmissionDate"] as DateTime?,
-            S_Status = r["S_Status"] as string,
-            S_ClassId = r["S_ClassId"] as Guid?,
-            S_SectionId = r["S_SectionId"] as Guid?,
-            S_BatchId = HasColumn(r, "S_BatchId") && r["S_BatchId"] != DBNull.Value ? (Guid?)r["S_BatchId"] : null,
-            S_BloodGroup = r["S_BloodGroup"] as string,
-            S_AddressLine1 = r["S_AddressLine1"] as string,
-            S_AddressLine2 = r["S_AddressLine2"] as string,
-            S_City = r["S_City"] as string,
-            S_State = r["S_State"] as string,
-            S_PostalCode = r["S_PostalCode"] as string,
-            S_Country = r["S_Country"] as string,
-            S_CreatedAt = r.GetDateTime(r.GetOrdinal("S_CreatedAt")),
-            S_UpdatedAt = r.GetDateTime(r.GetOrdinal("S_UpdatedAt")),
-            S_DeletedAt = r["S_DeletedAt"] as DateTime?
+            S_BranchId = HasColumn(r, "S_BranchId") && r["S_BranchId"] != DBNull.Value ? (Guid)r["S_BranchId"] : Guid.Empty,
+            S_UserId = HasColumn(r, "S_UserId") ? r["S_UserId"] as Guid? : null,
+            S_StudentCode = HasColumn(r, "S_StudentCode") ? r["S_StudentCode"] as string : null,
+            S_AdmissionNumber = HasColumn(r, "S_AdmissionNumber") ? r["S_AdmissionNumber"] as string : null,
+            S_FirstName = HasColumn(r, "S_FirstName") ? r["S_FirstName"] as string : string.Empty,
+            S_MiddleName = HasColumn(r, "S_MiddleName") ? r["S_MiddleName"] as string : null,
+            S_LastName = HasColumn(r, "S_LastName") ? r["S_LastName"] as string : string.Empty,
+            S_DateOfBirth = HasColumn(r, "S_DateOfBirth") ? r["S_DateOfBirth"] as DateTime? : null,
+            S_Gender = HasColumn(r, "S_Gender") ? r["S_Gender"] as string : null,
+            S_Email = HasColumn(r, "S_Email") ? r["S_Email"] as string : null,
+            S_Phone = HasColumn(r, "S_Phone") ? r["S_Phone"] as string : null,
+            S_AdmissionDate = HasColumn(r, "S_AdmissionDate") ? r["S_AdmissionDate"] as DateTime? : null,
+            S_Status = HasColumn(r, "S_Status") ? r["S_Status"] as string : "ACTIVE",
+            S_AcademicYearId = HasColumn(r, "S_AcademicYearId") ? r["S_AcademicYearId"] as Guid? : null,
+            S_ClassId = HasColumn(r, "S_ClassId") ? r["S_ClassId"] as Guid? : null,
+            S_SectionId = HasColumn(r, "S_SectionId") ? r["S_SectionId"] as Guid? : null,
+            S_BatchId = HasColumn(r, "ResolvedBatchId") && r["ResolvedBatchId"] != DBNull.Value ? (Guid?)r["ResolvedBatchId"]
+                      : (HasColumn(r, "S_BatchId") && r["S_BatchId"] != DBNull.Value ? (Guid?)r["S_BatchId"] : null),
+            S_RollNumber = HasColumn(r, "S_RollNumber") ? r["S_RollNumber"] as string : null,
+            S_PhotoPath = HasColumn(r, "S_PhotoPath") ? r["S_PhotoPath"] as string : null,
+            S_Stream = HasColumn(r, "S_Stream") ? r["S_Stream"] as string : null,
+            S_Medium = HasColumn(r, "S_Medium") ? r["S_Medium"] as string : null,
+            S_BloodGroup = HasColumn(r, "S_BloodGroup") ? r["S_BloodGroup"] as string : null,
+            S_AddressLine1 = HasColumn(r, "S_CurrentAddress") ? r["S_CurrentAddress"] as string
+                           : (HasColumn(r, "S_AddressLine1") ? r["S_AddressLine1"] as string : null),
+            S_AddressLine2 = HasColumn(r, "S_PermanentAddress") ? r["S_PermanentAddress"] as string
+                           : (HasColumn(r, "S_AddressLine2") ? r["S_AddressLine2"] as string : null),
+            S_City = HasColumn(r, "S_CurrentCity") ? r["S_CurrentCity"] as string
+                   : (HasColumn(r, "S_City") ? r["S_City"] as string : null),
+            S_District = HasColumn(r, "S_CurrentDistrict") ? r["S_CurrentDistrict"] as string : null,
+            S_State = HasColumn(r, "S_CurrentState") ? r["S_CurrentState"] as string
+                    : (HasColumn(r, "S_State") ? r["S_State"] as string : null),
+            S_PostalCode = HasColumn(r, "S_CurrentPinCode") ? r["S_CurrentPinCode"] as string
+                         : (HasColumn(r, "S_PostalCode") ? r["S_PostalCode"] as string : null),
+            S_Country = HasColumn(r, "S_CurrentCountry") ? r["S_CurrentCountry"] as string
+                      : (HasColumn(r, "S_Country") ? r["S_Country"] as string : null),
+            S_IsActive = HasColumn(r, "S_IsActive") && r["S_IsActive"] != DBNull.Value ? Convert.ToBoolean(r["S_IsActive"]) : true,
+            S_IsDeleted = HasColumn(r, "S_IsDeleted") && r["S_IsDeleted"] != DBNull.Value && Convert.ToBoolean(r["S_IsDeleted"]),
+            S_CreatedAt = HasColumn(r, "S_CreatedAt") && r["S_CreatedAt"] != DBNull.Value ? Convert.ToDateTime(r["S_CreatedAt"]) : DateTime.UtcNow,
+            S_UpdatedAt = HasColumn(r, "S_UpdatedAt") && r["S_UpdatedAt"] != DBNull.Value ? Convert.ToDateTime(r["S_UpdatedAt"]) : DateTime.UtcNow,
+            S_DeletedAt = HasColumn(r, "S_DeletedAt") ? r["S_DeletedAt"] as DateTime? : null
         };
 
         private static bool HasColumn(SqlDataReader r, string columnName)

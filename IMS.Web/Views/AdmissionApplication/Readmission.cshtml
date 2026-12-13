@@ -11,6 +11,8 @@
     </a>
 </div>
 
+@await Html.PartialAsync("_AdmissionWindowBanner", Model.WindowStatus)
+
 <div class="card border-0 shadow-sm rounded-3 mb-4">
     <div class="card-body p-4">
         <div class="row g-2 align-items-end">

@@ -106,6 +106,17 @@ namespace IMS.Models.Notification
                     EmailEnabled = true,
                     IconClass = "fa-solid fa-triangle-exclamation",
                     ColorClass = "danger"
+                },
+                new NotificationEventSetting
+                {
+                    EventCode = "ADMISSION_WINDOW_CLOSING_SOON",
+                    EventName = "Admission Window Closing Soon",
+                    Category = "Admissions",
+                    Description = "Alerts administrators when an active admission or re-admission window closes within 7 days.",
+                    InAppEnabled = true,
+                    EmailEnabled = false,
+                    IconClass = "fa-solid fa-calendar-check",
+                    ColorClass = "warning"
                 }
             };
         }

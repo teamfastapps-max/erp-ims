@@ -58,6 +58,40 @@ $(function () {
 
     $('#AA_CourseId, #AA_AcademicYearId, #AA_AdmissionType').on('change', refreshDependentFeeAndBatches);
 
+    function syncApplyButtonsFromBanner() {
+        var $b = $('#admissionWindowBanner');
+        if (!$b.length) return;
+        var allowed = $b.data('allowed') === true || $b.attr('data-allowed') === 'true';
+        var ovAvail = $b.data('override-available') === true || $b.attr('data-override-available') === 'true';
+        var disable = !allowed && !ovAvail;
+        $('#btnSaveApplication, #btnSaveDraft').prop('disabled', disable);
+    }
+    syncApplyButtonsFromBanner();
+
+    $('#AA_AcademicYearId, #AA_AdmissionType').on('change', function () {
+        $.get('/AdmissionApplication/CheckWindowStatus', {
+            academicYearId: $('#AA_AcademicYearId').val() || '',
+            admissionType: $('#AA_AdmissionType').val() || 'New Admission'
+        }, function (res) {
+            if (res && res.success && res.data) {
+                var w = res.data;
+                var $b = $('#admissionWindowBanner');
+                if ($b.length) {
+                    $b.attr('data-allowed', w.allowed ? 'true' : 'false')
+                      .attr('data-override-available', w.overrideAvailable ? 'true' : 'false');
+                    $b.removeClass('alert-success alert-warning alert-danger border-success-subtle border-warning border-danger-subtle')
+                      .addClass(w.allowed ? 'alert-success border-success-subtle' : (w.overrideAvailable ? 'alert-warning border-warning' : 'alert-danger border-danger-subtle'));
+                    $b.find('strong').first().text(w.dateRangeDisplay || w.academicYearName || '');
+                    $b.find('.badge').first().text(w.statusBadgeText || '');
+                    if (!w.allowed && w.overrideAvailable) {
+                        $('#windowOverrideBlock').removeClass('d-none');
+                    }
+                }
+                syncApplyButtonsFromBanner();
+            }
+        });
+    });
+
     function submitApplication(asDraft) {
         var form = document.getElementById("aaCreateForm");
         var $form = $(form);

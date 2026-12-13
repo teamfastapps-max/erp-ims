@@ -1,0 +1,141 @@
+@model HostelPageViewModel
+@{
+    ViewData["Title"] = "Hostel Applications Review & Admission";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-file-signature text-primary me-2"></i>Hostel Applications</h4>
+            <p class="text-muted small mb-0">Filter incoming applications, reject with remarks, or admit &amp; auto-generate bed allocation + initial invoice.</p>
+        </div>
+        <a href="/hostel/dashboard" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i>Dashboard</a>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-2 row g-2 align-items-end small">
+            <div class="col-md-2">
+                <label class="form-label mb-1">Status</label>
+                <select id="fltStatus" class="form-select form-select-sm"><option value="">All</option><option value="PENDING" selected>Pending</option><option value="ADMITTED">Admitted</option><option value="REJECTED">Rejected</option></select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label mb-1">Room Type</label>
+                <select id="fltRoomType" class="form-select form-select-sm"><option value="">All</option><option>Single</option><option>Double</option><option>Triple</option><option>Dormitory</option></select>
+            </div>
+            <div class="col-md-2"><label class="form-label mb-1">From</label><input type="date" id="fltFrom" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label mb-1">To</label><input type="date" id="fltTo" class="form-control form-control-sm" /></div>
+            <div class="col-md-3"><label class="form-label mb-1">Search</label><input id="fltSearch" class="form-control form-control-sm" placeholder="Name, email, phone, #..." /></div>
+            <div class="col-md-1"><button id="btnGoApps" class="btn btn-primary btn-sm w-100">Go</button></div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light"><tr><th>App # / Date</th><th>Applicant</th><th>Guardian</th><th>Course &amp; Gender</th><th>Pref Type / Check-In</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+                <tbody id="tblAppsBody"></tbody>
+            </table>
+        </div>
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center small">
+            <span id="appsPagerInfo"></span>
+            <div class="btn-group btn-group-sm"><button id="btnPrevApps" class="btn btn-outline-secondary">Prev</button><button id="btnNextApps" class="btn btn-outline-secondary">Next</button></div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: ADMIT STUDENT -->
+<div class="modal fade" id="modalAdmit" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Admit Applicant &amp; Allocate Bed</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-2 small">
+        <input type="hidden" id="admAppId" />
+        <div class="col-12"><div class="alert alert-info py-2 mb-1" id="admSummary"></div></div>
+        <div class="col-md-6">
+            <label class="form-label fw-semibold">Filter Block</label>
+            <select id="admBlock" class="form-select form-select-sm"><option value="">All Blocks</option>@foreach (var b in Model.Blocks) { <option value="@b.Id">@b.Name (@b.GenderType)</option> }</select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label fw-semibold">Select Available Bed *</label>
+            <select id="admBed" class="form-select form-select-sm"></select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label fw-semibold">Fee Plan *</label>
+            <select id="admPlan" class="form-select form-select-sm">@foreach (var p in Model.FeePlans.Where(x => x.IsActive)) { <option value="@p.Id">@p.Name (Adm ₹@p.AdmissionFee + Dep ₹@p.SecurityDeposit + Rent ₹@p.MonthlyRent)</option> }</select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label fw-semibold">Admission Date *</label>
+            <input type="date" id="admDate" class="form-control form-control-sm" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="col-12"><label class="form-label fw-semibold">Remarks</label><input id="admRemarks" class="form-control form-control-sm" value="Verified & admitted" /></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnConfirmAdmit" class="btn btn-sm btn-success">Admit &amp; Generate First Invoice</button></div>
+</div></div></div>
+
+<!-- MODAL: REJECT APPLICATION -->
+<div class="modal fade" id="modalReject" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Reject Application</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body small"><input type="hidden" id="rejAppId" /><label class="form-label fw-semibold">Rejection Remarks *</label><textarea id="rejRemarks" class="form-control form-control-sm" rows="3"></textarea></div>
+    <div class="modal-footer"><button type="button" id="btnConfirmReject" class="btn btn-sm btn-danger">Confirm Reject</button></div>
+</div></div></div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const admitModal = new bootstrap.Modal(document.getElementById('modalAdmit'));
+            const rejectModal = new bootstrap.Modal(document.getElementById('modalReject'));
+            let page = 1, totalPages = 1;
+
+            function loadApps() {
+                const q = $.param({ status: $('#fltStatus').val(), roomType: $('#fltRoomType').val(), fromDate: $('#fltFrom').val(), toDate: $('#fltTo').val(), search: $('#fltSearch').val(), page, pageSize: 15 });
+                $.get('/api/hostel/applications?' + q).done(res => {
+                    const d = res.data; totalPages = d.totalPages || 1;
+                    $('#appsPagerInfo').text(`Page ${d.page} of ${totalPages} (${d.totalCount} records)`);
+                    const $tb = $('#tblAppsBody').empty();
+                    if (!d.items.length) { $tb.append('<tr><td colspan="7" class="text-center py-4 text-muted">No applications found.</td></tr>'); return; }
+                    d.items.forEach(a => {
+                        const badge = a.status === 'ADMITTED' ? 'success' : (a.status === 'REJECTED' ? 'danger' : 'warning text-dark');
+                        const btns = (a.status === 'PENDING' || a.status === 'APPROVED')
+                            ? `<button class="btn btn-xs btn-success py-0 px-2 me-1 btn-open-admit" data-id="${a.id}" data-name="${a.fullName}" data-type="${a.preferredRoomType}">Admit</button><button class="btn btn-xs btn-outline-danger py-0 px-2 btn-open-rej" data-id="${a.id}">Reject</button>`
+                            : '';
+                        $tb.append(`<tr><td><div class="fw-semibold">${a.applicationNo}</div><div class="text-muted">${a.createdAt.substring(0, 10)}</div></td><td><div class="fw-semibold">${a.fullName}</div><div class="text-muted">${a.phone} | ${a.email}</div></td><td>${a.guardianName}<div class="text-muted">${a.guardianPhone}</div></td><td>${a.courseInstitution}<div class="text-muted">${a.gender}</div></td><td>${a.preferredRoomType}<div class="text-muted">${a.preferredCheckInDate.substring(0, 10)}</div></td><td><span class="badge bg-${badge}">${a.status}</span></td><td class="text-end">${btns}</td></tr>`);
+                    });
+                });
+            }
+
+            function loadAvailableBeds() {
+                const q = $.param({ blockId: $('#admBlock').val(), roomType: '' });
+                $.get('/api/hostel/beds/available?' + q).done(res => {
+                    const $b = $('#admBed').empty();
+                    (res.items || []).forEach(b => $b.append(`<option value="${b.id}">${b.blockName} | Room ${b.roomNo} (${b.roomType}) - Bed ${b.bedNo} (₹${b.roomMonthlyRent})</option>`));
+                    if (!$b.children().length) $b.append('<option value="">No vacant beds available</option>');
+                });
+            }
+
+            $('#btnGoApps').on('click', () => { page = 1; loadApps(); });
+            $('#btnPrevApps').on('click', () => { if (page > 1) { page--; loadApps(); } });
+            $('#btnNextApps').on('click', () => { if (page < totalPages) { page++; loadApps(); } });
+            $('#admBlock').on('change', loadAvailableBeds);
+
+            $(document).on('click', '.btn-open-admit', function () {
+                $('#admAppId').val($(this).data('id'));
+                $('#admSummary').text(`Admitting ${$(this).data('name')} (Preferred: ${$(this).data('type')})`);
+                loadAvailableBeds();
+                admitModal.show();
+            });
+            $('#btnConfirmAdmit').on('click', () => {
+                const id = $('#admAppId').val();
+                $.ajax({
+                    url: `/api/hostel/applications/${id}/admit`, type: 'POST', contentType: 'application/json',
+                    data: JSON.stringify({ BedId: $('#admBed').val(), FeePlanId: $('#admPlan').val(), AdmissionDate: $('#admDate').val(), Remarks: $('#admRemarks').val() })
+                }).done(r => { IMSAlert.success(r.message); admitModal.hide(); loadApps(); })
+                  .fail(x => IMSAlert.error((x.responseJSON && x.responseJSON.message) || 'Admission failed.'));
+            });
+
+            $(document).on('click', '.btn-open-rej', function () { $('#rejAppId').val($(this).data('id')); $('#rejRemarks').val(''); rejectModal.show(); });
+            $('#btnConfirmReject').on('click', () => {
+                const id = $('#rejAppId').val(), remarks = $('#rejRemarks').val().trim();
+                if (!remarks) { IMSAlert.warning('Rejection remarks are required.'); return; }
+                $.ajax({ url: `/api/hostel/applications/${id}/reject`, type: 'POST', contentType: 'application/json', data: JSON.stringify({ Remarks: remarks }) })
+                    .done(r => { IMSAlert.success(r.message); rejectModal.hide(); loadApps(); });
+            });
+
+            loadApps();
+        })();
+    </script>
+}

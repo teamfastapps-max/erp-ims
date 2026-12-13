@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using IMS.DAL.Interfaces;
 using IMS.Helpers.Constants;
+using IMS.Models.Academic;
 using IMS.Models.Entities;
 using IMS.Models.ViewModels;
 using IMS.Services.Admission;
@@ -34,6 +35,7 @@ namespace IMS.Services
         private readonly IFeeStructureItemDAL _feeStructureItemDAL;
         private readonly IFeeInvoiceDAL _feeInvoiceDAL;
         private readonly IPaymentDAL _paymentDAL;
+        private readonly IAdmissionWindowService? _windowService;
         private readonly ILogger<AdmissionApplicationService> _logger;
         private readonly string _webhookSecret;
 
@@ -50,7 +52,8 @@ namespace IMS.Services
             IFeeInvoiceDAL feeInvoiceDAL,
             IPaymentDAL paymentDAL,
             ILogger<AdmissionApplicationService> logger,
-            IConfiguration? configuration = null)
+            IConfiguration? configuration = null,
+            IAdmissionWindowService? windowService = null)
         {
             _repo = repo;
             _masterService = masterService;
@@ -65,6 +68,7 @@ namespace IMS.Services
             _paymentDAL = paymentDAL;
             _logger = logger;
             _webhookSecret = configuration?["PaymentGateway:WebhookSecret"] ?? "IMS-ADMISSION-GATEWAY-SECRET-2026";
+            _windowService = windowService;
         }
 
         private static int GetStatusSortOrder(string? status)
@@ -360,6 +364,9 @@ namespace IMS.Services
                 AA_EnrollmentId = a.AA_EnrollmentId,
                 AdmittedStudentCode = a.AdmittedStudentCode,
                 AdmittedStudentAdmissionNumber = a.AdmittedStudentAdmissionNumber,
+                AA_WindowId = a.AA_WindowId,
+                AA_WindowOverrideUsed = a.AA_WindowOverrideUsed,
+                AA_WindowOverrideReason = a.AA_WindowOverrideReason,
                 DiscountOptions = await GetActiveDiscountOptionsAsync(tenantId),
                 PaymentMethodOptions = await GetActivePaymentMethodOptionsAsync(tenantId)
             };
@@ -469,17 +476,17 @@ namespace IMS.Services
             return vm;
         }
 
-        public async Task<ServiceResult> SaveDraftAsync(AdmissionApplicationFormViewModel model, Guid tenantId, Guid currentUserId = default)
+        public async Task<ServiceResult> SaveDraftAsync(AdmissionApplicationFormViewModel model, Guid tenantId, Guid currentUserId = default, AdmissionWindowUserContext? windowUser = null)
         {
             model.SaveAsDraft = true;
             model.AA_IsDraft = true;
             model.AA_Status = "Draft";
             if (model.AA_Id.HasValue && model.AA_Id.Value != Guid.Empty)
-                return await UpdateAsync(model, tenantId, currentUserId);
-            return await CreateAsync(model, tenantId, currentUserId);
+                return await UpdateAsync(model, tenantId, currentUserId, windowUser);
+            return await CreateAsync(model, tenantId, currentUserId, windowUser);
         }
 
-        public async Task<ServiceResult> CreateAsync(AdmissionApplicationFormViewModel model, Guid tenantId, Guid currentUserId = default)
+        public async Task<ServiceResult> CreateAsync(AdmissionApplicationFormViewModel model, Guid tenantId, Guid currentUserId = default, AdmissionWindowUserContext? windowUser = null)
         {
             tenantId = tenantId != Guid.Empty ? tenantId : HardcodedMasterData.CurrentTenantId;
             bool isDraft = model.SaveAsDraft || string.Equals(model.AA_Status, "Draft", StringComparison.OrdinalIgnoreCase);
@@ -491,7 +498,56 @@ namespace IMS.Services
                 await _repo.IsApplicationNumberTakenAsync(tenantId, model.AA_ApplicationNumber, null))
                 return ServiceResult.Fail("This application number is already in use.");
 
+            // Anti-bypass & Admission Window check FIRST before form nitpicks so closed window always blocks immediately
             EnsureDefaultAcademicContext(model);
+            var newAppId = Guid.NewGuid();
+            AdmissionWindowEnforcementOutcome? winOutcome = null;
+            if (_windowService != null)
+            {
+                if (model.AA_AdmissionType != "Readmission")
+                {
+                    bool isExisting = (model.AA_ExistingStudentId.HasValue && model.AA_ExistingStudentId.Value != Guid.Empty)
+                        || await _windowService.IsExistingStudentTryingNewAdmissionAsync(
+                            tenantId, model.AA_FirstName, model.AA_LastName, model.AA_DateOfBirth, model.AA_Phone, model.AA_AadhaarNumber);
+                    if (isExisting)
+                    {
+                        return new ServiceResult
+                        {
+                            Success = false,
+                            Message = "An existing student record matches this applicant. Existing students must apply through the Re-admission flow (cannot use New Admission to bypass the Re-admission window).",
+                            Data = new { httpStatusCode = 422 }
+                        };
+                    }
+                }
+
+                winOutcome = await _windowService.EnforceAsync(
+                    tenantId,
+                    model.AA_AcademicYearId,
+                    model.AA_AdmissionType,
+                    windowUser,
+                    model.WindowOverrideRequested,
+                    model.WindowOverrideReason,
+                    isDraft ? "AdmissionApplication.SaveDraft" : "AdmissionApplication.Create",
+                    newAppId,
+                    null,
+                    model.AA_ExistingStudentId,
+                    $"{model.AA_FirstName} {model.AA_LastName}".Trim(),
+                    isDraftSave: isDraft);
+
+                if (!winOutcome.Allowed)
+                {
+                    return new ServiceResult
+                    {
+                        Success = false,
+                        Message = winOutcome.Message,
+                        Data = new
+                        {
+                            httpStatusCode = winOutcome.HttpStatusCode,
+                            overrideAvailable = winOutcome.CheckResult.OverrideAvailable
+                        }
+                    };
+                }
+            }
 
             // Server-side validation (full rules for submission, minimal/format checks for Draft)
             var validationError = ValidateApplicationForm(model, isDraft);
@@ -541,10 +597,16 @@ namespace IMS.Services
                 model.AA_PermCountry = model.AA_Country;
             }
 
-            var entity = MapToEntity(model, tenantId, Guid.NewGuid());
+            var entity = MapToEntity(model, tenantId, newAppId);
             if (!isDraft) entity.AA_SubmittedAt = DateTime.UtcNow;
 
             var id = await _repo.CreateAsync(entity);
+
+            if (_windowService != null && winOutcome != null)
+            {
+                await _windowService.LinkApplicationWindowAsync(
+                    id, winOutcome.EffectiveWindowId, winOutcome.OverrideUsed, winOutcome.OverrideReason, currentUserId);
+            }
 
             if (model.AA_AdmissionType == "Readmission" && model.OverridePendingDues && !string.IsNullOrWhiteSpace(model.DuesOverrideReason))
             {
@@ -571,7 +633,7 @@ namespace IMS.Services
             };
         }
 
-        public async Task<ServiceResult> UpdateAsync(AdmissionApplicationFormViewModel model, Guid tenantId, Guid currentUserId = default)
+        public async Task<ServiceResult> UpdateAsync(AdmissionApplicationFormViewModel model, Guid tenantId, Guid currentUserId = default, AdmissionWindowUserContext? windowUser = null)
         {
             tenantId = tenantId != Guid.Empty ? tenantId : HardcodedMasterData.CurrentTenantId;
             if (!model.AA_Id.HasValue || model.AA_Id.Value == Guid.Empty) return ServiceResult.Fail("Id required.");
@@ -605,6 +667,60 @@ namespace IMS.Services
 
             var validationError = ValidateApplicationForm(model, isDraft);
             if (validationError != null) return ServiceResult.Fail(validationError);
+
+            AdmissionWindowEnforcementOutcome? winOutcome = null;
+            if (_windowService != null)
+            {
+                if (model.AA_AdmissionType != "Readmission")
+                {
+                    bool isExisting = (model.AA_ExistingStudentId.HasValue && model.AA_ExistingStudentId.Value != Guid.Empty)
+                        || await _windowService.IsExistingStudentTryingNewAdmissionAsync(
+                            tenantId, model.AA_FirstName, model.AA_LastName, model.AA_DateOfBirth, model.AA_Phone, model.AA_AadhaarNumber);
+                    if (isExisting)
+                    {
+                        return new ServiceResult
+                        {
+                            Success = false,
+                            Message = "An existing student record matches this applicant. Existing students must apply through the Re-admission flow.",
+                            Data = new { httpStatusCode = 422 }
+                        };
+                    }
+                }
+
+                bool alreadyApprovedOrEnrolled = string.Equals(existing.AA_Status, "Approved", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(existing.AA_Status, "Enrolled", StringComparison.OrdinalIgnoreCase);
+
+                if (!alreadyApprovedOrEnrolled && !existing.AA_WindowOverrideUsed)
+                {
+                    winOutcome = await _windowService.EnforceAsync(
+                        tenantId,
+                        model.AA_AcademicYearId,
+                        model.AA_AdmissionType,
+                        windowUser,
+                        model.WindowOverrideRequested,
+                        model.WindowOverrideReason,
+                        isDraft ? "AdmissionApplication.UpdateDraft" : "AdmissionApplication.SubmitDraftOrUpdate",
+                        existing.AA_Id,
+                        null,
+                        model.AA_ExistingStudentId,
+                        $"{model.AA_FirstName} {model.AA_LastName}".Trim(),
+                        isDraftSave: isDraft);
+
+                    if (!winOutcome.Allowed)
+                    {
+                        return new ServiceResult
+                        {
+                            Success = false,
+                            Message = winOutcome.Message,
+                            Data = new
+                            {
+                                httpStatusCode = winOutcome.HttpStatusCode,
+                                overrideAvailable = winOutcome.CheckResult.OverrideAvailable
+                            }
+                        };
+                    }
+                }
+            }
 
             if (!isDraft && model.AA_DateOfBirth.HasValue)
             {
@@ -646,6 +762,11 @@ namespace IMS.Services
             entity.AA_SubmittedAt = !isDraft ? (existing.AA_SubmittedAt ?? DateTime.UtcNow) : existing.AA_SubmittedAt;
 
             var success = await _repo.UpdateAsync(entity);
+            if (success && _windowService != null && winOutcome != null)
+            {
+                await _windowService.LinkApplicationWindowAsync(
+                    entity.AA_Id, winOutcome.EffectiveWindowId, winOutcome.OverrideUsed, winOutcome.OverrideReason, currentUserId);
+            }
             if (success && !isDraft && string.Equals(existing.AA_Status, "Draft", StringComparison.OrdinalIgnoreCase))
             {
                 _ = Task.Run(async () =>
@@ -671,7 +792,7 @@ namespace IMS.Services
             return success ? ServiceResult.Ok("Application deleted successfully.") : ServiceResult.Fail("Unable to delete application.");
         }
 
-        public async Task<ServiceResult> ReviewAsync(AdmissionReviewViewModel model, Guid tenantId, Guid reviewedBy)
+        public async Task<ServiceResult> ReviewAsync(AdmissionReviewViewModel model, Guid tenantId, Guid reviewedBy, AdmissionWindowUserContext? windowUser = null)
         {
             tenantId = tenantId != Guid.Empty ? tenantId : HardcodedMasterData.CurrentTenantId;
             var app = await _repo.GetByIdAsync(model.AA_Id, tenantId);
@@ -682,6 +803,38 @@ namespace IMS.Services
 
             if (!IsValidStatusTransition(currentStatus, targetStatus))
                 return ServiceResult.Fail($"Invalid status transition from '{currentStatus}' to '{targetStatus}'.");
+
+            if (_windowService != null && targetStatus == "Approved" && !app.AA_WindowOverrideUsed)
+            {
+                var winOutcome = await _windowService.EnforceAsync(
+                    tenantId,
+                    app.AA_AcademicYearId,
+                    app.AA_AdmissionType,
+                    windowUser,
+                    model.WindowOverrideRequested,
+                    model.WindowOverrideReason,
+                    "AdmissionApplication.Approve",
+                    app.AA_Id,
+                    null,
+                    app.AA_ExistingStudentId,
+                    $"{app.AA_FirstName} {app.AA_LastName}".Trim());
+
+                if (!winOutcome.Allowed)
+                {
+                    return new ServiceResult
+                    {
+                        Success = false,
+                        Message = winOutcome.Message,
+                        Data = new { httpStatusCode = winOutcome.HttpStatusCode, overrideAvailable = winOutcome.CheckResult.OverrideAvailable }
+                    };
+                }
+
+                if (winOutcome.OverrideUsed)
+                {
+                    await _windowService.LinkApplicationWindowAsync(
+                        app.AA_Id, winOutcome.EffectiveWindowId, true, winOutcome.OverrideReason, reviewedBy);
+                }
+            }
 
             // Check seat capacity if approving & batch is assigned
             int? waitlistPos = null;
@@ -739,7 +892,7 @@ namespace IMS.Services
             return success ? ServiceResult.Ok(msg, new { status = targetStatus, waitlistPosition = waitlistPos, feeStructureId = feeStructId }) : ServiceResult.Fail("Failed to update status.");
         }
 
-        public async Task<ServiceResult> EnrollStudentAsync(AdmissionEnrollViewModel model, Guid tenantId, Guid currentUserId)
+        public async Task<ServiceResult> EnrollStudentAsync(AdmissionEnrollViewModel model, Guid tenantId, Guid currentUserId, AdmissionWindowUserContext? windowUser = null)
         {
             tenantId = tenantId != Guid.Empty ? tenantId : HardcodedMasterData.CurrentTenantId;
             var app = await _repo.GetByIdAsync(model.AA_Id, tenantId);
@@ -763,6 +916,36 @@ namespace IMS.Services
             var targetYearId = model.AcademicYearId ?? app.AA_AcademicYearId;
             var targetFeeStructureId = model.FeeStructureId ?? app.AA_FeeStructureId;
             var targetDiscountId = model.DiscountId ?? app.AA_DiscountId;
+
+            AdmissionWindowEnforcementOutcome? enrollWindowOutcome = null;
+            if (_windowService != null && !app.AA_WindowOverrideUsed)
+            {
+                bool isCompletingPaidGateway = model.GatewayOrderId.HasValue && model.GatewayOrderId.Value != Guid.Empty;
+                enrollWindowOutcome = await _windowService.EnforceAsync(
+                    tenantId,
+                    targetYearId,
+                    app.AA_AdmissionType,
+                    windowUser,
+                    model.WindowOverrideRequested,
+                    model.WindowOverrideReason,
+                    "AdmissionApplication.Enroll",
+                    app.AA_Id,
+                    null,
+                    app.AA_ExistingStudentId,
+                    $"{app.AA_FirstName} {app.AA_LastName}".Trim(),
+                    isDraftSave: false,
+                    isPaymentCallback: isCompletingPaidGateway);
+
+                if (!enrollWindowOutcome.Allowed)
+                {
+                    return new ServiceResult
+                    {
+                        Success = false,
+                        Message = enrollWindowOutcome.Message,
+                        Data = new { httpStatusCode = enrollWindowOutcome.HttpStatusCode, overrideAvailable = enrollWindowOutcome.CheckResult.OverrideAvailable }
+                    };
+                }
+            }
 
             // 1. Check Batch seat capacity before starting transaction
             if (targetBatchId.HasValue && targetBatchId.Value != Guid.Empty && !model.AllowCapacityOverride)
@@ -870,6 +1053,16 @@ namespace IMS.Services
             try
             {
                 var res = await _repo.ExecuteAtomicAdmissionEnrollmentAsync(atomicReq);
+
+                if (_windowService != null)
+                {
+                    var effWinId = enrollWindowOutcome?.EffectiveWindowId ?? app.AA_WindowId;
+                    var ovUsed = app.AA_WindowOverrideUsed || (enrollWindowOutcome?.OverrideUsed ?? false);
+                    var ovReason = enrollWindowOutcome?.OverrideReason ?? app.AA_WindowOverrideReason;
+                    await _windowService.LinkEnrollmentWindowAsync(res.EnrollmentId, effWinId, ovUsed, ovReason);
+                    if (enrollWindowOutcome?.OverrideUsed == true)
+                        await _windowService.LinkApplicationWindowAsync(app.AA_Id, effWinId, true, ovReason, currentUserId);
+                }
 
                 // Non-blocking welcome & credentials email (Step 3)
                 var enrollmentInfo = new Enrollment
@@ -1122,13 +1315,26 @@ namespace IMS.Services
             return Task.FromResult(GetMasterSelectList("PaymentMethod", null));
         }
 
-        public async Task<ServiceResult> CreateGatewayCheckoutAsync(PaymentGatewayCheckoutRequest request, Guid tenantId)
+        public async Task<ServiceResult> CreateGatewayCheckoutAsync(PaymentGatewayCheckoutRequest request, Guid tenantId, AdmissionWindowUserContext? windowUser = null)
         {
             tenantId = tenantId != Guid.Empty ? tenantId : HardcodedMasterData.CurrentTenantId;
             decimal expectedAmount = request.Amount;
 
             if (request.ApplicationId.HasValue && request.ApplicationId.Value != Guid.Empty)
             {
+                if (_windowService != null)
+                {
+                    var app = await _repo.GetByIdAsync(request.ApplicationId.Value, tenantId);
+                    if (app != null && !app.AA_WindowOverrideUsed)
+                    {
+                        var check = await _windowService.CheckAsync(tenantId, app.AA_AcademicYearId, app.AA_AdmissionType, windowUser, applicationId: app.AA_Id);
+                        if (!check.Allowed && !check.OverrideAvailable)
+                            return new ServiceResult { Success = false, Message = check.Message, Data = new { httpStatusCode = 403 } };
+                        if (!check.Allowed && check.OverrideAvailable)
+                            return new ServiceResult { Success = false, Message = $"{check.Message} Use Enrollment form with Admin override to proceed.", Data = new { httpStatusCode = 422 } };
+                    }
+                }
+
                 var breakdown = await CalculateAdmissionFeeAsync(
                     tenantId, request.ApplicationId, request.FeeStructureId, null, null, null,
                     request.DiscountId, null, false, false, request.InstallmentPlan);
@@ -1166,6 +1372,20 @@ namespace IMS.Services
             var order = await _repo.GetGatewayOrderByNumberAsync(tenantId, callback.OrderNumber);
             if (order == null)
                 return ServiceResult.Fail("Payment gateway order not found.");
+
+            // Edge Case 2: If window closed while payment was in-flight, permit completion ONLY when application was submitted inside window
+            if (_windowService != null && order.PGO_ApplicationId.HasValue && order.PGO_ApplicationId.Value != Guid.Empty)
+            {
+                var linkedApp = await _repo.GetByIdAsync(order.PGO_ApplicationId.Value, order.PGO_TenantId);
+                if (linkedApp != null && !linkedApp.AA_WindowOverrideUsed)
+                {
+                    var cbCheck = await _windowService.CheckAsync(
+                        order.PGO_TenantId, linkedApp.AA_AcademicYearId, linkedApp.AA_AdmissionType, null,
+                        applicationId: linkedApp.AA_Id, isPaymentCallback: true);
+                    if (!cbCheck.Allowed)
+                        return new ServiceResult { Success = false, Message = cbCheck.Message, Data = new { httpStatusCode = 403 } };
+                }
+            }
 
             var normStatus = (callback.Status ?? "").Trim().ToLowerInvariant();
             if (normStatus is not ("paid" or "failed" or "cancelled" or "timed_out" or "pending"))
@@ -1245,7 +1465,7 @@ namespace IMS.Services
             vm.BatchOptions = GetMasterSelectList("Batch", vm.AA_BatchId?.ToString());
             vm.AcademicYearOptions = GetMasterSelectList("AcademicYear", vm.AA_AcademicYearId?.ToString());
             vm.FeeStructureOptions = GetMasterSelectList("FeeStructure", vm.AA_FeeStructureId?.ToString());
-            vm.DiscountOptions = _feeStructureDAL.GetActiveDiscountsAsync(HardcodedMasterData.CurrentTenantId).GetAwaiter().GetResult()
+            vm.DiscountOptions = (_feeStructureDAL.GetActiveDiscountsAsync(HardcodedMasterData.CurrentTenantId).GetAwaiter().GetResult() ?? new())
                 .Select(d => new SelectListItem(d.DIS_Name, d.DIS_Id.ToString(), d.DIS_Id == vm.AA_DiscountId)).ToList();
 
             vm.AdmissionTypeOptions = GetAdmissionTypeSelectList(vm.AA_AdmissionType);
@@ -1916,8 +2136,8 @@ namespace IMS.Services
                     ?? years?.FirstOrDefault();
                 if (activeYear != null && activeYear.TryGetValue("AY_Id", out var yId) && Guid.TryParse(yId?.ToString(), out var gYear))
                     model.AA_AcademicYearId = gYear;
-                else
-                    model.AA_AcademicYearId = new Guid("33333333-3333-3333-3333-333333333303");
+                else if (_windowService != null)
+                    model.AA_AcademicYearId = _windowService.ResolveDefaultAcademicYearIdAsync(HardcodedMasterData.CurrentTenantId).GetAwaiter().GetResult();
             }
 
             if (!model.AA_BranchId.HasValue || model.AA_BranchId == Guid.Empty)

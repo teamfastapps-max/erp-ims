@@ -15,7 +15,7 @@
         if (string.IsNullOrEmpty(controller)) return "";
         var matchArea = string.Equals(currentArea, area ?? "", StringComparison.OrdinalIgnoreCase);
         var matchCtrl = string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase) ||
-                       (string.Equals(controller, "AdmissionApplication", StringComparison.OrdinalIgnoreCase) && string.Equals(currentController, "Admission", StringComparison.OrdinalIgnoreCase)) ||
+                       (string.Equals(controller, "AdmissionApplication", StringComparison.OrdinalIgnoreCase) && (string.Equals(currentController, "Admission", StringComparison.OrdinalIgnoreCase) || string.Equals(currentController, "Admissions", StringComparison.OrdinalIgnoreCase))) ||
                        (string.Equals(controller, "Students", StringComparison.OrdinalIgnoreCase) && string.Equals(currentController, "Student", StringComparison.OrdinalIgnoreCase));
         return matchArea && matchCtrl ? "active" : "";
     };

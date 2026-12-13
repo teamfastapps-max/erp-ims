@@ -1,6 +1,8 @@
 @model IMS.Models.Portal.StudentIdCardViewModel
 @{
     ViewData["Title"] = "Student Identity Card";
+    bool portalDisabled = ViewBag.PortalIdCardDisabled is bool d && d;
+    var issuedCard = ViewBag.IssuedCard as IMS.Models.IdCard.IdCardPrintRecord;
 }
 
 <div class="d-flex align-items-center justify-content-between mb-4 no-print">
@@ -8,10 +10,29 @@
         <h4 class="fw-bold mb-1"><i class="fa-solid fa-address-card text-primary me-2"></i>Student Identity Card</h4>
         <p class="text-muted small mb-0">Official institutional digital identity card for verification and printing</p>
     </div>
-    <button onclick="window.print()" class="btn btn-primary rounded-pill px-4 shadow-sm">
-        <i class="fa-solid fa-print me-2"></i>Print I-Card
-    </button>
+    @if (!portalDisabled)
+    {
+        <div class="d-flex gap-2">
+            @if (issuedCard != null)
+            {
+                <a asp-action="DownloadIdCardPdf" class="btn btn-outline-primary rounded-pill px-4 shadow-sm">
+                    <i class="fa-solid fa-file-pdf me-2"></i>Download PDF
+                </a>
+            }
+            <button onclick="window.print()" class="btn btn-primary rounded-pill px-4 shadow-sm">
+                <i class="fa-solid fa-print me-2"></i>Print I-Card
+            </button>
+        </div>
+    }
 </div>
+
+@if (portalDisabled)
+{
+    <div class="alert alert-warning border-0 shadow-sm rounded-3">
+        <i class="fa-solid fa-lock me-2"></i>Self-service ID card viewing & download is currently disabled by the School Administrator.
+    </div>
+    return;
+}
 
 <!-- Digital I-Card Container -->
 <div class="id-card-wrapper">

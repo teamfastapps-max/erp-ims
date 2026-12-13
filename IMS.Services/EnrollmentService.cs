@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using IMS.DAL.Interfaces;
 using IMS.Helpers.Constants;
+using IMS.Models.Academic;
 using IMS.Models.Common.Dropdown;
 using IMS.Models.Entities;
 using IMS.Models.ViewModels;
@@ -20,6 +21,7 @@ namespace IMS.Services
         private readonly IStudentDAL _studentDal;
         private readonly IFeeStructureDAL? _feeStructureDAL;
         private readonly IFeeStructureItemDAL? _feeStructureItemDAL;
+        private readonly IAdmissionWindowService? _windowService;
 
         public EnrollmentService(
             IEnrollmentDAL repo,
@@ -27,7 +29,8 @@ namespace IMS.Services
             IDropdownService dropdownService,
             IStudentDAL studentDal,
             IFeeStructureDAL? feeStructureDAL = null,
-            IFeeStructureItemDAL? feeStructureItemDAL = null)
+            IFeeStructureItemDAL? feeStructureItemDAL = null,
+            IAdmissionWindowService? windowService = null)
         {
             _repo = repo;
             _masterService = masterService;
@@ -35,6 +38,7 @@ namespace IMS.Services
             _studentDal = studentDal;
             _feeStructureDAL = feeStructureDAL;
             _feeStructureItemDAL = feeStructureItemDAL;
+            _windowService = windowService;
         }
 
         public async Task<EnrollmentIndexViewModel> GetListAsync(Guid tenantId, string? searchTerm, Guid? academicYearId,
@@ -159,13 +163,41 @@ namespace IMS.Services
             return vm;
         }
 
-        public async Task<ServiceResult> CreateAsync(EnrollmentFormViewModel model, Guid tenantId)
+        public async Task<ServiceResult> CreateAsync(EnrollmentFormViewModel model, Guid tenantId, AdmissionWindowUserContext? windowUser = null)
         {
             if (model.E_StudentId == Guid.Empty)
                 return ServiceResult.Fail("Please select a student.");
 
             if (model.E_AcademicYearId == Guid.Empty)
                 return ServiceResult.Fail("Please select an academic year.");
+
+            var entity = MapToEntity(model, tenantId, Guid.NewGuid());
+            AdmissionWindowEnforcementOutcome? winOutcome = null;
+            if (_windowService != null)
+            {
+                winOutcome = await _windowService.EnforceAsync(
+                    tenantId,
+                    model.E_AcademicYearId,
+                    model.E_EnrollmentType,
+                    windowUser,
+                    model.WindowOverrideRequested,
+                    model.WindowOverrideReason,
+                    "Enrollment.Create",
+                    null,
+                    entity.E_Id,
+                    model.E_StudentId,
+                    null);
+
+                if (!winOutcome.Allowed)
+                {
+                    return new ServiceResult
+                    {
+                        Success = false,
+                        Message = winOutcome.Message,
+                        Data = new { httpStatusCode = winOutcome.HttpStatusCode, overrideAvailable = winOutcome.CheckResult.OverrideAvailable }
+                    };
+                }
+            }
 
             if (await _repo.IsDuplicateAsync(tenantId, model.E_StudentId, model.E_AcademicYearId, model.E_ClassId, model.E_BatchId, model.E_CourseId, null))
                 return ServiceResult.Fail("This student already has an active enrollment in this academic year.");
@@ -177,8 +209,9 @@ namespace IMS.Services
                     return ServiceResult.Fail($"Batch '{cap.BatchName}' is at full seat capacity ({cap.EnrolledCount}/{cap.Capacity}).");
             }
 
-            var entity = MapToEntity(model, tenantId, Guid.NewGuid());
             var id = await _repo.CreateAsync(entity);
+            if (_windowService != null && winOutcome != null)
+                await _windowService.LinkEnrollmentWindowAsync(id, winOutcome.EffectiveWindowId, winOutcome.OverrideUsed, winOutcome.OverrideReason);
 
             // Create initial Fee Invoice & Assignment when a Fee Structure is linked
             if (entity.E_FeeStructureId.HasValue && entity.E_FeeStructureId.Value != Guid.Empty)
