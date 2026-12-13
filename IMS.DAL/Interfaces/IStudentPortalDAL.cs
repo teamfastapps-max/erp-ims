@@ -11,6 +11,7 @@ namespace IMS.DAL.Interfaces
         Task<PortalDashboardViewModel> GetDashboardAsync(Guid studentId, Guid tenantId);
         Task<StudentProfileViewModel> GetStudentProfileAsync(Guid studentId, Guid tenantId);
         Task<StudentIdCardViewModel> GetStudentIdCardDataAsync(Guid studentId, Guid tenantId);
+        Task<bool> UpdateStudentPhotoAsync(Guid studentId, Guid tenantId, string photoUrl);
         Task<GuardianIdCardViewModel> GetGuardianIdCardDataAsync(Guid? guardianId, Guid? studentId, Guid tenantId);
         Task<PortalAttendanceViewModel> GetAttendanceCalendarAsync(Guid studentId, Guid tenantId, int month, int year);
         Task<PortalTimetableViewModel> GetTimetableAsync(Guid studentId, Guid tenantId);

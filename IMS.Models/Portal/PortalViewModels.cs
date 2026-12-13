@@ -145,10 +145,12 @@ namespace IMS.Models.Portal
         public string? BloodGroup { get; set; }
         public string? StudentPhone { get; set; }
         public string? StudentEmail { get; set; }
+        public string? StudentPhotoUrl { get; set; }
         public string? Address { get; set; }
         public string? City { get; set; }
         public string? CourseName { get; set; }
         public string? BatchName { get; set; }
+        public string? SectionName { get; set; }
         public string? AcademicYearName { get; set; }
         public string? BranchName { get; set; }
         public string? BranchPhone { get; set; }

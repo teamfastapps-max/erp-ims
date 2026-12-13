@@ -21,9 +21,19 @@
                 <form asp-area="StudentPortal" asp-controller="Requests" asp-action="LeaveApply" method="post">
                     @Html.AntiForgeryToken()
 
+                    @if (!ViewData.ModelState.IsValid)
+                    {
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 px-3 small mb-3"></div>
+                    }
+
                     <div class="mb-3">
                         <label asp-for="LeaveType" class="form-label small fw-semibold">Leave Type</label>
-                        <select asp-for="LeaveType" id="LeaveType" class="form-select rounded-3">
+                        <select asp-for="LeaveType" id="LeaveType" data-selected-value="@Model.LeaveType" class="form-select rounded-3" required>
+                            <option value="Sick">Sick Leave</option>
+                            <option value="Casual">Casual Leave</option>
+                            <option value="Medical">Medical Emergency</option>
+                            <option value="FamilyFunction">Family Function</option>
+                            <option value="Other">Other</option>
                         </select>
                         <span asp-validation-for="LeaveType" class="text-danger small"></span>
                     </div>
@@ -135,7 +145,40 @@
 @section Scripts {
 <script>
     $(function () {
-        Dropdown.load({ element: '#LeaveType', entityType: 'StudentLeaveType', defaultText: '-- Select Type --', includeDefault: true });
+        var selectedLeaveType = $('#LeaveType').attr('data-selected-value') || 'Sick';
+        var fallbackOptions = [
+            { value: 'Sick', text: 'Sick Leave' },
+            { value: 'Casual', text: 'Casual Leave' },
+            { value: 'Medical', text: 'Medical Emergency' },
+            { value: 'FamilyFunction', text: 'Family Function' },
+            { value: 'Other', text: 'Other' }
+        ];
+
+        Dropdown.load({
+            element: '#LeaveType',
+            entityType: 'StudentLeaveType',
+            defaultText: '-- Select Type --',
+            includeDefault: true,
+            selectedValue: selectedLeaveType,
+            success: function (data) {
+                var $ddl = $('#LeaveType');
+                if ($ddl.find('option').length <= 1) {
+                    $ddl.empty().append($('<option>').val('').text('-- Select Type --'));
+                    fallbackOptions.forEach(function (o) {
+                        $ddl.append($('<option>').val(o.value).text(o.text));
+                    });
+                    $ddl.val(selectedLeaveType);
+                }
+            },
+            error: function () {
+                var $ddl = $('#LeaveType');
+                $ddl.empty().append($('<option>').val('').text('-- Select Type --'));
+                fallbackOptions.forEach(function (o) {
+                    $ddl.append($('<option>').val(o.value).text(o.text));
+                });
+                $ddl.val(selectedLeaveType);
+            }
+        });
     });
 
     function cancelPortalLeave(leaveId) {
@@ -143,8 +186,8 @@
             title: "Cancel Leave Application",
             message: "Are you sure you want to cancel this leave application?",
             confirmText: "Yes, Cancel",
-            confirmBtnClass: "btn-confirm btn-danger",
-            iconClass: "fas fa-ban",
+            confirmStyle: "danger",
+            type: "danger",
             onConfirm: function () {
                 const token = $('input[name="__RequestVerificationToken"]').val();
                 $.ajax({
@@ -153,7 +196,10 @@
                     data: { leaveId: leaveId, __RequestVerificationToken: token },
                     success: function (res) {
                         if (IMSAlert.handleResponse(res, "Leave application cancelled.")) {
-                            $(`#portal-leave-row-${leaveId}`).fadeOut(300, function() { $(this).remove(); });
+                            $(`#portal-leave-row-${leaveId}`).fadeOut(300, function() {
+                                $(this).remove();
+                                setTimeout(function () { location.reload(); }, 350);
+                            });
                         }
                     },
                     error: function (xhr) {
