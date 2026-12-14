@@ -121,3 +121,9 @@ docs
 docs/
 IMS.Tests
 IMS.Tests/
+
+####################################################
+# User Uploaded Files
+####################################################
+
+IMS.Web/wwwroot/uploads/
