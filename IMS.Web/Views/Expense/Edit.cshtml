@@ -1,8 +1,11 @@
 @model IMS.Models.ViewModels.ExpenseFormViewModel
 @{ ViewData["Title"] = "Edit Expense"; }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="mb-0"><i class="fa-solid fa-receipt me-2"></i>Edit Expense</h3>
+<div class="ims-header">
+    <h1 class="ims-title">Edit expense</h1>
+    <div class="ims-header-actions">
+        <a asp-controller="Expense" asp-action="Index" class="ims-btn">Back to list</a>
+    </div>
 </div>
 
 <div class="card shadow-sm">

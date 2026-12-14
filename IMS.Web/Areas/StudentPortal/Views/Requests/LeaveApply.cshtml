@@ -21,9 +21,19 @@
                 <form asp-area="StudentPortal" asp-controller="Requests" asp-action="LeaveApply" method="post">
                     @Html.AntiForgeryToken()
 
+                    @if (!ViewData.ModelState.IsValid)
+                    {
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 px-3 small mb-3"></div>
+                    }
+
                     <div class="mb-3">
                         <label asp-for="LeaveType" class="form-label small fw-semibold">Leave Type</label>
-                        <select asp-for="LeaveType" id="LeaveType" class="form-select rounded-3">
+                        <select asp-for="LeaveType" id="LeaveType" data-selected-value="@Model.LeaveType" class="form-select rounded-3" required>
+                            <option value="Sick">Sick Leave</option>
+                            <option value="Casual">Casual Leave</option>
+                            <option value="Medical">Medical Emergency</option>
+                            <option value="FamilyFunction">Family Function</option>
+                            <option value="Other">Other</option>
                         </select>
                         <span asp-validation-for="LeaveType" class="text-danger small"></span>
                     </div>
@@ -112,8 +122,8 @@
                                         <td class="text-end pe-3">
                                             @if (string.Equals(l.Status, "Pending", StringComparison.OrdinalIgnoreCase))
                                             {
-                                                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-1" onclick="cancelPortalLeave('@l.LeaveId')" title="Cancel/Delete Leave Request">
-                                                    <i class="fa-solid fa-trash-can"></i>
+                                                <button type="button" class="ims-icon-btn danger" onclick="cancelPortalLeave('@l.LeaveId')" title="Cancel/Delete Leave Request">
+                                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
                                                 </button>
                                             }
                                             else
@@ -135,7 +145,40 @@
 @section Scripts {
 <script>
     $(function () {
-        Dropdown.load({ element: '#LeaveType', entityType: 'StudentLeaveType', defaultText: '-- Select Type --', includeDefault: true });
+        var selectedLeaveType = $('#LeaveType').attr('data-selected-value') || 'Sick';
+        var fallbackOptions = [
+            { value: 'Sick', text: 'Sick Leave' },
+            { value: 'Casual', text: 'Casual Leave' },
+            { value: 'Medical', text: 'Medical Emergency' },
+            { value: 'FamilyFunction', text: 'Family Function' },
+            { value: 'Other', text: 'Other' }
+        ];
+
+        Dropdown.load({
+            element: '#LeaveType',
+            entityType: 'StudentLeaveType',
+            defaultText: '-- Select Type --',
+            includeDefault: true,
+            selectedValue: selectedLeaveType,
+            success: function (data) {
+                var $ddl = $('#LeaveType');
+                if ($ddl.find('option').length <= 1) {
+                    $ddl.empty().append($('<option>').val('').text('-- Select Type --'));
+                    fallbackOptions.forEach(function (o) {
+                        $ddl.append($('<option>').val(o.value).text(o.text));
+                    });
+                    $ddl.val(selectedLeaveType);
+                }
+            },
+            error: function () {
+                var $ddl = $('#LeaveType');
+                $ddl.empty().append($('<option>').val('').text('-- Select Type --'));
+                fallbackOptions.forEach(function (o) {
+                    $ddl.append($('<option>').val(o.value).text(o.text));
+                });
+                $ddl.val(selectedLeaveType);
+            }
+        });
     });
 
     function cancelPortalLeave(leaveId) {
@@ -143,8 +186,8 @@
             title: "Cancel Leave Application",
             message: "Are you sure you want to cancel this leave application?",
             confirmText: "Yes, Cancel",
-            confirmBtnClass: "btn-confirm btn-danger",
-            iconClass: "fas fa-ban",
+            confirmStyle: "danger",
+            type: "danger",
             onConfirm: function () {
                 const token = $('input[name="__RequestVerificationToken"]').val();
                 $.ajax({
@@ -152,17 +195,15 @@
                     type: 'POST',
                     data: { leaveId: leaveId, __RequestVerificationToken: token },
                     success: function (res) {
-                        if (res.success) {
-                            if (window.toastr) toastr.success(res.message || "Leave application cancelled.");
-                            $(`#portal-leave-row-${leaveId}`).fadeOut(300, function() { $(this).remove(); });
-                        } else {
-                            if (window.toastr) toastr.error(res.message || "Failed to cancel leave.");
-                            else alert(res.message || "Failed to cancel leave.");
+                        if (IMSAlert.handleResponse(res, "Leave application cancelled.")) {
+                            $(`#portal-leave-row-${leaveId}`).fadeOut(300, function() {
+                                $(this).remove();
+                                setTimeout(function () { location.reload(); }, 350);
+                            });
                         }
                     },
-                    error: function () {
-                        if (window.toastr) toastr.error("Request failed. Please try again.");
-                        else alert("Request failed. Please try again.");
+                    error: function (xhr) {
+                        IMSAlert.handleAjaxError(xhr);
                     }
                 });
             }

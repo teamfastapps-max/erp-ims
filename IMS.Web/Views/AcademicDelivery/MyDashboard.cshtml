@@ -1,0 +1,233 @@
+@model IMS.Models.Academic.TeacherWorkspaceViewModel
+@using IMS.Helpers.Constants
+@{
+    ViewData["Title"] = "Academic Workspace";
+}
+
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">@(Model.IsAdmin ? "Academic Operations Workspace" : $"Welcome, {Model.TeacherName}")</h1>
+        <div class="ims-header-actions">
+            <permission-check code="@Permissions.AddHomeTasks">
+                <a asp-controller="HomeTasks" asp-action="Create" class="ims-btn ims-btn-primary ims-btn-sm">+ Assign Homework</a>
+            </permission-check>
+            <permission-check code="@Permissions.ViewLearningHub">
+                <a asp-controller="AcademicDelivery" asp-action="LearningHub" class="ims-btn ims-btn-sm">Learning Hub</a>
+            </permission-check>
+            <permission-check code="@Permissions.ViewAttendance">
+                <a asp-controller="Attendance" asp-action="Index" class="ims-btn ims-btn-sm">Mark Attendance</a>
+            </permission-check>
+            @if (Model.IsAdmin)
+            {
+                <a asp-controller="AcademicDelivery" asp-action="TeacherAllocations" class="ims-btn ims-btn-sm">Allocations</a>
+                <a asp-controller="AcademicDelivery" asp-action="Reports" class="ims-btn ims-btn-sm">Reports</a>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.TodayHolidayName))
+    {
+        <div class="ims-card ims-card-pad" style="border-left: 3px solid var(--ims-off) !important;">
+            <span class="ims-pill ims-pill-warn me-2">Holiday Today</span>
+            <span>@Model.TodayHolidayName — Regular timetable classes are paused today.</span>
+        </div>
+    }
+
+    <div class="ims-kpis">
+        <div class="ims-kpi">
+            <div class="ims-kpi-label">Assigned Subjects</div>
+            <div class="ims-kpi-value">@Model.MyAllocations.Count</div>
+            <div class="ims-kpi-sub">Active allocations</div>
+        </div>
+        <div class="ims-kpi">
+            <div class="ims-kpi-label">Today's Periods</div>
+            <div class="ims-kpi-value">@Model.TodayPeriods.Count</div>
+            <div class="ims-kpi-sub">@DateTime.Today.DayOfWeek</div>
+        </div>
+        <div class="ims-kpi">
+            <div class="ims-kpi-label">Pending Reviews</div>
+            <div class="ims-kpi-value">@Model.PendingSubmissionsToReview</div>
+            <div class="ims-kpi-sub">Ungraded submissions</div>
+        </div>
+        <div class="ims-kpi">
+            <div class="ims-kpi-label">Upcoming Deadlines</div>
+            <div class="ims-kpi-value">@Model.UpcomingDeadlinesCount</div>
+            <div class="ims-kpi-sub">Scheduled homework</div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="ims-card h-100">
+                <div class="ims-card-head">
+                    <h2 class="ims-card-title">Today's Classes</h2>
+                    <a asp-controller="Timetable" asp-action="Index" style="color:var(--ims-brand);font-size:13px;font-weight:600;text-decoration:none;">Full Timetable</a>
+                </div>
+                <div class="ims-table-wrap">
+                    <table class="ims-table">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Batch</th>
+                                <th>Subject</th>
+                                <th>Room</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.TodayPeriods.Any())
+                            {
+                                <tr><td colspan="4" class="ims-empty">No scheduled periods today.</td></tr>
+                            }
+                            else
+                            {
+                                foreach (var p in Model.TodayPeriods)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="ims-cell-main">@p.TT_StartTime.ToString(@"hh\:mm") – @p.TT_EndTime.ToString(@"hh\:mm")</div>
+                                            @if (!string.IsNullOrWhiteSpace(p.PeriodSlotName))
+                                            {
+                                                <div class="ims-cell-sub">@p.PeriodSlotName</div>
+                                            }
+                                        </td>
+                                        <td>@p.BatchName</td>
+                                        <td><span class="ims-pill ims-pill-brand">@p.SubjectName</span></td>
+                                        <td>@p.ClassroomName</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                @if (Model.TodaySubstitutions.Any())
+                {
+                    <div class="ims-card-head" style="border-top:1px solid var(--ims-line);">
+                        <h3 class="ims-card-title">Today's Substitutions</h3>
+                    </div>
+                    <div class="ims-table-wrap">
+                        <table class="ims-table">
+                            <tbody>
+                                @foreach (var sub in Model.TodaySubstitutions)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="ims-cell-main">@sub.BatchName — @sub.SubjectName</div>
+                                            <div class="ims-cell-sub">
+                                                Covering for @sub.OriginalTeacherName
+                                                @(sub.TSB_StartTime.HasValue && sub.TSB_EndTime.HasValue ? $" • {sub.TSB_StartTime.Value:hh\\:mm}–{sub.TSB_EndTime.Value:hh\\:mm}" : "")
+                                                @(!string.IsNullOrWhiteSpace(sub.TSB_Reason) ? $" • {sub.TSB_Reason}" : "")
+                                            </div>
+                                        </td>
+                                        <td class="text-end"><span class="ims-pill ims-pill-warn">@sub.SubstituteTeacherName</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="ims-card h-100">
+                <div class="ims-card-head">
+                    <h2 class="ims-card-title">Upcoming Homework &amp; Online Classes</h2>
+                    <a asp-controller="HomeTasks" asp-action="Index" style="color:var(--ims-brand);font-size:13px;font-weight:600;text-decoration:none;">All Tasks</a>
+                </div>
+                <div class="ims-table-wrap">
+                    <table class="ims-table">
+                        <tbody>
+                            @if (!Model.UpcomingTasks.Any() && !Model.UpcomingOnlineClasses.Any())
+                            {
+                                <tr><td class="ims-empty">No upcoming deadlines or live sessions.</td></tr>
+                            }
+                            else
+                            {
+                                foreach (var t in Model.UpcomingTasks)
+                                {
+                                    <tr>
+                                        <td>
+                                            <a asp-controller="HomeTasks" asp-action="Details" asp-route-id="@t.HT_Id" style="color:var(--ims-text);text-decoration:none;">
+                                                <div class="ims-cell-main">@t.HT_Title</div>
+                                            </a>
+                                            <div class="ims-cell-sub">@t.BatchName • @t.SubjectName • @t.SubmissionCount submission(s)</div>
+                                        </td>
+                                        <td class="text-end"><span class="ims-pill ims-pill-neutral">Due @t.HT_DueDate.ToString("dd MMM")</span></td>
+                                    </tr>
+                                }
+                                foreach (var oc in Model.UpcomingOnlineClasses)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="ims-cell-main">
+                                                <span class="ims-pill ims-pill-ok me-1">Live</span>
+                                                @oc.OC_Title
+                                            </div>
+                                            <div class="ims-cell-sub">@oc.BatchName • @oc.SubjectName • @oc.OC_ScheduledDate.ToString("dd MMM") @oc.OC_StartTime.ToString(@"hh\:mm")</div>
+                                        </td>
+                                        <td class="text-end">
+                                            @if (!string.IsNullOrWhiteSpace(oc.OC_MeetingUrl))
+                                            {
+                                                <a href="@oc.OC_MeetingUrl" target="_blank" class="ims-btn ims-btn-sm">Join</a>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="ims-card">
+                <div class="ims-card-head">
+                    <h2 class="ims-card-title">Subject Allocations</h2>
+                </div>
+                <div class="ims-table-wrap">
+                    <table class="ims-table">
+                        <thead>
+                            <tr>
+                                <th>Academic Year</th>
+                                <th>Course</th>
+                                <th>Batch / Section</th>
+                                <th>Subject</th>
+                                <th>Role</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.MyAllocations.Any())
+                            {
+                                <tr><td colspan="5" class="ims-empty">No subject allocations assigned yet.</td></tr>
+                            }
+                            else
+                            {
+                                foreach (var a in Model.MyAllocations)
+                                {
+                                    <tr>
+                                        <td>@a.AcademicYearName</td>
+                                        <td>@a.CourseName</td>
+                                        <td>@a.BatchName</td>
+                                        <td>@a.SubjectName</td>
+                                        <td>
+                                            @if (a.TSA_IsClassTeacher)
+                                            {
+                                                <span class="ims-pill ims-pill-ok">Class Teacher</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="ims-pill ims-pill-neutral">Subject Teacher</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

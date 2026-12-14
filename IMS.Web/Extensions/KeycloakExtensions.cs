@@ -25,11 +25,31 @@ namespace IMS.Web.Extensions
                 options.AccessDeniedPath = "/Home/AccessDenied";
                 options.Events = new CookieAuthenticationEvents
                 {
-                    // Runs on every authenticated request, before the controller executes.
-                    // If the access token stored in the cookie is at/near expiry, silently
-                    // exchange the refresh_token for a new pair via Keycloak's token
-                    // endpoint and re-issue the cookie - no redirect, no visible re-login.
-                    OnValidatePrincipal = async context => await TryRefreshTokenAsync(context, keycloak)
+                    OnValidatePrincipal = async context => await TryRefreshTokenAsync(context, keycloak),
+                    OnRedirectToLogin = async context =>
+                    {
+                        if (ControllerAlertExtensions.IsAjaxOrJsonRequest(context.Request))
+                        {
+                            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                            context.Response.ContentType = "application/json; charset=utf-8";
+                            await context.Response.WriteAsync(JsonSerializer.Serialize(
+                                IMS.Models.Common.ApiAlertResponse.Fail(IMS.Models.Common.AlertMessages.SessionExpired)));
+                            return;
+                        }
+                        context.Response.Redirect(context.RedirectUri);
+                    },
+                    OnRedirectToAccessDenied = async context =>
+                    {
+                        if (ControllerAlertExtensions.IsAjaxOrJsonRequest(context.Request))
+                        {
+                            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                            context.Response.ContentType = "application/json; charset=utf-8";
+                            await context.Response.WriteAsync(JsonSerializer.Serialize(
+                                IMS.Models.Common.ApiAlertResponse.Warn(IMS.Models.Common.AlertMessages.Forbidden)));
+                            return;
+                        }
+                        context.Response.Redirect(context.RedirectUri);
+                    }
                 };
             })
             .AddOpenIdConnect(options =>
@@ -65,13 +85,19 @@ namespace IMS.Web.Extensions
 
                 options.Events = new OpenIdConnectEvents
                 {
-                    // STORE USER + ROLES IN REDIS
+                    // STORE USER + ROLES IN REDIS (and verify tenant match)
                     OnTokenValidated = async context =>
                     {
                         var sessionService = context.HttpContext.RequestServices.GetRequiredService<IUserSessionService>();
                         var accessToken = context.TokenEndpointResponse?.AccessToken;
                         await sessionService.StoreUserSessionAsync(context.Principal, accessToken);
 
+                        if (context.Principal?.HasClaim("tenant_mismatch", "true") == true)
+                        {
+                            context.Response.Redirect("/Home/AccessDenied?reason=tenant_mismatch");
+                            context.HandleResponse();
+                            return;
+                        }
                     },
 
                     // FIXED LOGOUT 
@@ -105,7 +131,7 @@ namespace IMS.Web.Extensions
             .AddCookie("StudentPortalAuth", options =>
             {
                 options.LoginPath = "/Student/Login";
-                options.LogoutPath = "/StudentPortal/Auth/Logout";
+                options.LogoutPath = "/StudentPortal/Auth/LogoutGet";
                 options.AccessDeniedPath = "/StudentPortal/Auth/AccessDenied";
                 options.Cookie.Name = "IMS.StudentPortalAuth";
                 options.ExpireTimeSpan = TimeSpan.FromDays(7);
@@ -114,7 +140,7 @@ namespace IMS.Web.Extensions
             .AddCookie("PortalAuth", options =>
             {
                 options.LoginPath = "/Student/Login";
-                options.LogoutPath = "/StudentPortal/Auth/Logout";
+                options.LogoutPath = "/StudentPortal/Auth/LogoutGet";
                 options.AccessDeniedPath = "/StudentPortal/Auth/AccessDenied";
                 options.Cookie.Name = "IMS.StudentPortalAuth";
                 options.ExpireTimeSpan = TimeSpan.FromDays(7);

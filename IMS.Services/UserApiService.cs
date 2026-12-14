@@ -1,4 +1,4 @@
-﻿//using Microsoft.Extensions.Logging;
+//using Microsoft.Extensions.Logging;
 //using Microsoft.Extensions.Options;
 //using System;
 //using System.Collections.Generic;
@@ -68,13 +68,18 @@
 //    }
 //}
 
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
 using System;
+using System.Collections.Concurrent;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using IMS.Helpers.Options;
 using IMS.Models.Auth;
@@ -89,6 +94,9 @@ namespace IMS.Services
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<UserApiService> _logger;
         private readonly UserApiSettings _userApiSettings;
+        private readonly IMemoryCache? _cache;
+        private static readonly TimeSpan ApiCacheTtl = TimeSpan.FromMinutes(3);
+        private static readonly ConcurrentDictionary<string, CancellationTokenSource> TenantResetTokens = new();
 
         // camelCase so outgoing JSON matches the API's expected body shape
         // (email, firstName, customRoleId, ... not Email, FirstName, ...)
@@ -102,11 +110,16 @@ namespace IMS.Services
             PropertyNameCaseInsensitive = true
         };
 
-        public UserApiService(IHttpClientFactory httpClientFactory, IOptions<ApiOptions> apiOptions, ILogger<UserApiService> logger)
+        public UserApiService(
+            IHttpClientFactory httpClientFactory,
+            IOptions<ApiOptions> apiOptions,
+            ILogger<UserApiService> logger,
+            IMemoryCache? cache = null)
         {
             _httpClientFactory = httpClientFactory;
             _userApiSettings = apiOptions.Value.UserApi;
             _logger = logger;
+            _cache = cache;
         }
 
         public async Task<UserProfileModel> GetMyProfileAsync(string accessToken)
@@ -158,6 +171,13 @@ namespace IMS.Services
                 return new PagedResult<TenantUserModel>();
             }
 
+            var tenantScope = ExtractTenantScope(accessToken);
+            var cacheKey = $"ims:userapi:users:{tenantScope}:{page}:{limit}";
+            if (_cache != null && _cache.TryGetValue(cacheKey, out PagedResult<TenantUserModel>? cached) && cached != null)
+            {
+                return cached;
+            }
+
             var url = $"{_userApiSettings.BaseUrl}{_userApiSettings.Endpoints.TenantUsers}?page={page}&limit={limit}";
             try
             {
@@ -172,7 +192,24 @@ namespace IMS.Services
                 }
 
                 var parsed = JsonSerializer.Deserialize<ApiResponseModel<PagedResult<TenantUserModel>>>(body, DeserializeOptions);
-                return parsed?.Data ?? new PagedResult<TenantUserModel>();
+                var result = parsed?.Data ?? new PagedResult<TenantUserModel>();
+
+                if (_cache != null && response.IsSuccessStatusCode)
+                {
+                    _cache.Set(cacheKey, result, CreateTenantCacheOptions(tenantScope));
+                    if (result.Docs != null)
+                    {
+                        foreach (var user in result.Docs)
+                        {
+                            if (!string.IsNullOrEmpty(user?.Id))
+                            {
+                                _cache.Set($"ims:userapi:user:{tenantScope}:{user.Id}", user, CreateTenantCacheOptions(tenantScope));
+                            }
+                        }
+                    }
+                }
+
+                return result;
             }
             catch (Exception ex)
             {
@@ -185,6 +222,13 @@ namespace IMS.Services
         {
             if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(accessToken))
                 return null;
+
+            var tenantScope = ExtractTenantScope(accessToken);
+            var cacheKey = $"ims:userapi:user:{tenantScope}:{id}";
+            if (_cache != null && _cache.TryGetValue(cacheKey, out TenantUserModel? cached) && cached != null)
+            {
+                return cached;
+            }
 
             var path = _userApiSettings.Endpoints.TenantUserById.Replace("{id}", id);
             var url = $"{_userApiSettings.BaseUrl}{path}";
@@ -201,6 +245,11 @@ namespace IMS.Services
                 }
 
                 var parsed = JsonSerializer.Deserialize<ApiResponseModel<TenantUserModel>>(body, DeserializeOptions);
+                if (_cache != null && parsed?.Data != null)
+                {
+                    _cache.Set(cacheKey, parsed.Data, CreateTenantCacheOptions(tenantScope));
+                }
+
                 return parsed?.Data;
             }
             catch (Exception ex)
@@ -232,6 +281,7 @@ namespace IMS.Services
                 }
 
                 var parsed = JsonSerializer.Deserialize<ApiResponseModel<TenantUserModel>>(body, DeserializeOptions);
+                InvalidateTenantCache(ExtractTenantScope(accessToken));
                 return ApiResult<TenantUserModel>.Ok(parsed?.Data);
             }
             catch (Exception ex)
@@ -265,6 +315,7 @@ namespace IMS.Services
                 }
 
                 var parsed = JsonSerializer.Deserialize<ApiResponseModel<TenantUserModel>>(body, DeserializeOptions);
+                InvalidateTenantCache(ExtractTenantScope(accessToken));
                 return ApiResult<TenantUserModel>.Ok(parsed?.Data);
             }
             catch (Exception ex)
@@ -292,6 +343,7 @@ namespace IMS.Services
                     return false;
                 }
 
+                InvalidateTenantCache(ExtractTenantScope(accessToken));
                 return true;
             }
             catch (Exception ex)
@@ -334,8 +386,53 @@ namespace IMS.Services
         private HttpClient CreateAuthorizedClient(string accessToken)
         {
             var httpClient = _httpClientFactory.CreateClient();
+            httpClient.Timeout = TimeSpan.FromSeconds(10);
             httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
             return httpClient;
+        }
+
+        private static MemoryCacheEntryOptions CreateTenantCacheOptions(string tenantScope)
+        {
+            var cts = TenantResetTokens.GetOrAdd(tenantScope, _ => new CancellationTokenSource());
+            return new MemoryCacheEntryOptions()
+                .SetAbsoluteExpiration(ApiCacheTtl)
+                .AddExpirationToken(new CancellationChangeToken(cts.Token));
+        }
+
+        private static void InvalidateTenantCache(string tenantScope)
+        {
+            if (TenantResetTokens.TryRemove(tenantScope, out var oldCts))
+            {
+                try { oldCts.Cancel(); oldCts.Dispose(); } catch { }
+            }
+        }
+
+        private static string ExtractTenantScope(string accessToken)
+        {
+            try
+            {
+                var parts = accessToken.Split('.');
+                if (parts.Length >= 2)
+                {
+                    var payload = parts[1].Replace('-', '+').Replace('_', '/');
+                    switch (payload.Length % 4)
+                    {
+                        case 2: payload += "=="; break;
+                        case 3: payload += "="; break;
+                    }
+                    var bytes = Convert.FromBase64String(payload);
+                    using var doc = JsonDocument.Parse(bytes);
+                    if (doc.RootElement.TryGetProperty("tenant_id", out var tid))
+                    {
+                        var val = tid.GetString();
+                        if (!string.IsNullOrWhiteSpace(val)) return val;
+                    }
+                }
+            }
+            catch { }
+
+            var hash = SHA256.HashData(Encoding.UTF8.GetBytes(accessToken));
+            return Convert.ToHexString(hash)[..16];
         }
         private static string ExtractFriendlyErrorMessage(string body, System.Net.HttpStatusCode statusCode)
         {

@@ -1,5 +1,11 @@
 // IMS.DAL/Common/MasterDAL.cs
+using System;
+using System.Collections.Generic;
 using System.Data;
+using System.Data.SqlClient;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
 using IMS.DAL.Interfaces;
 using IMS.Models.Common.Master;
 
@@ -7,9 +13,8 @@ namespace IMS.DAL.Common
 {
     /// <summary>
     /// Generic DAL for all master/lookup tables. Each entity has ONE
-    /// multi-action stored procedure (USP_{EntityName}) that internally
-    /// handles GetAll/GetById/Insert/Update/Deactivate/Delete/ExistsByField
-    /// with transaction + rollback safety for write actions.
+    /// multi-action stored procedure (USP_{EntityName}) handling
+    /// GetAll/GetById/Insert/Update/ToggleActive/Delete/Deactivate.
     /// </summary>
     public class MasterDAL : IMasterDAL
     {
@@ -20,21 +25,25 @@ namespace IMS.DAL.Common
             _dbHelper = dbHelper;
         }
 
-        public List<Dictionary<string, object>> GetAll(MasterConfig config)
-        
+        public List<Dictionary<string, object>> GetAll(MasterConfig config, Guid? tenantId = null)
         {
             var parameters = new Dictionary<string, object> { { "@Action", "GetAll" } };
+            if (config.HasAuditColumns && tenantId.HasValue && tenantId.Value != Guid.Empty)
+                parameters["@TenantId"] = tenantId.Value;
+
             var table = _dbHelper.ExecuteStoredProcedure(config.SpName, parameters);
             return ToDictionaryList(table);
         }
 
-        public Dictionary<string, object> GetById(MasterConfig config, Guid id)
+        public Dictionary<string, object>? GetById(MasterConfig config, Guid id, Guid? tenantId = null)
         {
             var parameters = new Dictionary<string, object>
             {
                 { "@Action", "GetById" },
-                { "@" + config.KeyColumn, id }      // was: { "@Id", id }
+                { "@" + config.KeyColumn, id }
             };
+            if (config.HasAuditColumns && tenantId.HasValue && tenantId.Value != Guid.Empty)
+                parameters["@TenantId"] = tenantId.Value;
 
             var table = _dbHelper.ExecuteStoredProcedure(config.SpName, parameters);
             return ToDictionaryList(table).FirstOrDefault();
@@ -43,7 +52,6 @@ namespace IMS.DAL.Common
         public bool Update(MasterConfig config, Guid id, Dictionary<string, object> values, Guid tenantId, Guid updatedBy)
         {
             var parameters = BuildFieldParameters(config, values);
-
             parameters["@Action"] = "Update";
             parameters["@" + config.KeyColumn] = id;
 
@@ -53,28 +61,40 @@ namespace IMS.DAL.Common
                 parameters["@UpdatedBy"] = updatedBy;
             }
 
-            return _dbHelper.ExecuteStoredProcedureNonQuery(
-                config.SpName,
-                parameters) != 0;
+            return _dbHelper.ExecuteStoredProcedureNonQuery(config.SpName, parameters) != 0;
         }
 
-        public bool Delete(MasterConfig config, Guid id)
+        public bool Delete(MasterConfig config, Guid id, Guid? tenantId = null)
         {
             var parameters = new Dictionary<string, object>
-        {
-            { "@Action", config.SoftDelete ? "Deactivate" : "Delete" },
-            { "@" + config.KeyColumn, id }
-            //{ "@ModifiedBy", modifiedBy }
-        };
+            {
+                { "@Action", config.SoftDelete ? "Deactivate" : "Delete" },
+                { "@" + config.KeyColumn, id }
+            };
+            if (config.HasAuditColumns && tenantId.HasValue && tenantId.Value != Guid.Empty)
+                parameters["@TenantId"] = tenantId.Value;
 
             var rows = _dbHelper.ExecuteStoredProcedureNonQuery(config.SpName, parameters);
-            return rows != 0;   // same fix
+            return rows != 0;
+        }
+
+        public bool ToggleActive(MasterConfig config, Guid id, Guid? tenantId = null)
+        {
+            var parameters = new Dictionary<string, object>
+            {
+                { "@Action", "ToggleActive" },
+                { "@" + config.KeyColumn, id }
+            };
+            if (config.HasAuditColumns && tenantId.HasValue && tenantId.Value != Guid.Empty)
+                parameters["@TenantId"] = tenantId.Value;
+
+            var rows = _dbHelper.ExecuteStoredProcedureNonQuery(config.SpName, parameters);
+            return rows != 0;
         }
 
         public Guid Insert(MasterConfig config, Dictionary<string, object> values, Guid tenantId, Guid createdBy)
         {
             var parameters = BuildFieldParameters(config, values);
-
             parameters["@Action"] = "Insert";
             parameters["@NewId"] = DBNull.Value;
 
@@ -84,36 +104,32 @@ namespace IMS.DAL.Common
                 parameters["@CreatedBy"] = createdBy;
             }
 
-            var outputVal = _dbHelper.ExecuteStoredProcedureWithOutput(
-                config.SpName,
-                parameters,
-                "@NewId");
-
+            var outputVal = _dbHelper.ExecuteStoredProcedureWithOutput(config.SpName, parameters, "@NewId");
             return Guid.TryParse(outputVal?.ToString(), out var newGuid) ? newGuid : Guid.Empty;
         }
 
-        public bool ExistsByField(MasterConfig config, string columnName, object value, Guid? excludeId = null)
+        public bool ExistsByField(MasterConfig config, string columnName, object value, Guid? excludeId = null, Guid? tenantId = null)
         {
-            // Use direct parameterized SQL instead of passing @ColumnName to entity SPs
-            // which don't accept that parameter.
             var sql = $"SELECT COUNT(1) FROM {config.TableName} WHERE [{columnName}] = @Value";
 
-            if (config.SoftDelete)
+            if (config.HasAuditColumns && tenantId.HasValue && tenantId.Value != Guid.Empty && !string.IsNullOrEmpty(config.TenantColumn))
             {
-                if (config.TableName.EndsWith("_C"))
-                    sql += " AND C_DeletedAt IS NULL AND C_Status = 'active'";
-                else if (config.TableName.EndsWith("_P"))
-                    sql += " AND P_Status = 'active'";
-                else if (config.TableName.EndsWith("_B"))
-                    sql += " AND B_Status = 'active'";
-                else if (!string.IsNullOrEmpty(config.IsActiveColumn))
-                    sql += $" AND [{config.IsActiveColumn}] = 1";
+                sql += $" AND [{config.TenantColumn}] = @TenantId";
+            }
+
+            if (config.TableName.EndsWith("_B") || config.TableName.EndsWith("_C"))
+            {
+                var prefix = config.KeyColumn.Split('_')[0];
+                sql += $" AND [{prefix}_DeletedAt] IS NULL";
             }
 
             var parameters = new Dictionary<string, object>
             {
-                { "@Value", value ?? (object)DBNull.Value }
+                { "@Value", UnwrapScalarAsString(value) ?? (object)DBNull.Value }
             };
+
+            if (config.HasAuditColumns && tenantId.HasValue && tenantId.Value != Guid.Empty && !string.IsNullOrEmpty(config.TenantColumn))
+                parameters["@TenantId"] = tenantId.Value;
 
             if (excludeId.HasValue)
             {
@@ -125,7 +141,20 @@ namespace IMS.DAL.Common
             return Convert.ToInt32(result) > 0;
         }
 
-        // ---------- Private helpers ----------
+        private static string? UnwrapScalarAsString(object? raw)
+        {
+            if (raw == null || raw == DBNull.Value) return null;
+            if (raw is JsonElement je)
+            {
+                return je.ValueKind switch
+                {
+                    JsonValueKind.String => je.GetString()?.Trim(),
+                    JsonValueKind.Null or JsonValueKind.Undefined => null,
+                    _ => je.ToString().Trim()
+                };
+            }
+            return raw.ToString()?.Trim();
+        }
 
         private Dictionary<string, object> BuildFieldParameters(MasterConfig config, Dictionary<string, object> values)
         {
@@ -144,13 +173,40 @@ namespace IMS.DAL.Common
         }
 
         /// <summary>
-        /// Converts a raw value (typically from JSON) to the correct .NET type
-        /// based on MasterFieldType. This ensures DBHelper.AddParameters creates
-        /// the correct SqlDbType for SQL Server.
+        /// Converts a raw value (from JSON or .NET dictionary) to the exact CLR type matching MasterFieldType.
+        /// Explicitly preserves Text/TextArea values as strings so numeric codes like "001" or "700001" are never mangled.
         /// </summary>
-        private object ConvertValueForFieldType(MasterFieldConfig field, object rawValue)
+        internal static object ConvertValueForFieldType(MasterFieldConfig field, object? rawValue)
         {
             if (rawValue == null || rawValue == DBNull.Value)
+                return DBNull.Value;
+
+            if (rawValue is JsonElement je)
+            {
+                switch (je.ValueKind)
+                {
+                    case JsonValueKind.Null:
+                    case JsonValueKind.Undefined:
+                        return DBNull.Value;
+                    case JsonValueKind.True:
+                        rawValue = true;
+                        break;
+                    case JsonValueKind.False:
+                        rawValue = false;
+                        break;
+                    case JsonValueKind.Number:
+                        rawValue = je.TryGetDecimal(out var dec) ? dec : je.GetDouble();
+                        break;
+                    case JsonValueKind.String:
+                        rawValue = je.GetString();
+                        break;
+                    default:
+                        rawValue = je.ToString();
+                        break;
+                }
+            }
+
+            if (rawValue == null)
                 return DBNull.Value;
 
             var stringValue = rawValue.ToString();
@@ -159,36 +215,38 @@ namespace IMS.DAL.Common
 
             switch (field.FieldType)
             {
-                case MasterFieldType.Date: 
+                case MasterFieldType.Text:
+                case MasterFieldType.TextArea:
+                    return stringValue.Trim();
+
+                case MasterFieldType.Date:
                 case MasterFieldType.DateTime:
-                    if (DateTime.TryParse(stringValue,
-                        System.Globalization.CultureInfo.InvariantCulture,
-                        System.Globalization.DateTimeStyles.None,
-                        out var dateVal))
-                    {
+                    if (rawValue is DateTime dt) return dt;
+                    if (DateTime.TryParse(stringValue, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateVal))
                         return dateVal;
-                    }
                     return DBNull.Value;
 
                 case MasterFieldType.Number:
-                    if (decimal.TryParse(stringValue, out var numVal))
+                    if (rawValue is decimal d) return d;
+                    if (rawValue is int i) return i;
+                    if (decimal.TryParse(stringValue, NumberStyles.Any, CultureInfo.InvariantCulture, out var numVal))
                         return numVal;
-                    return rawValue;
+                    return DBNull.Value;
 
                 case MasterFieldType.Boolean:
-                    if (bool.TryParse(stringValue, out var boolVal))
-                        return boolVal;
+                    if (rawValue is bool b) return b;
+                    if (bool.TryParse(stringValue, out var boolVal)) return boolVal;
                     if (stringValue == "1") return true;
                     if (stringValue == "0") return false;
-                    return rawValue;
+                    return DBNull.Value;
 
                 case MasterFieldType.Dropdown:
-                    if (Guid.TryParse(stringValue, out var guidVal))
-                        return guidVal;
-                    return stringValue;
+                    if (rawValue is Guid g) return g;
+                    if (Guid.TryParse(stringValue, out var guidVal)) return guidVal;
+                    return stringValue.Trim();
 
                 default:
-                    return rawValue;
+                    return stringValue;
             }
         }
 

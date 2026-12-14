@@ -33,27 +33,23 @@ namespace IMS.Services
             if (string.IsNullOrWhiteSpace(request.EntityType))
                 throw new ArgumentException("EntityType is required.");
 
-            // Special-case Class and Section to return from Master data if DB table is not present
+            // Always resolve Classes and Sections directly from database Masters (Courses_C / Batches_BT)
             if (string.Equals(request.EntityType, "Class", StringComparison.OrdinalIgnoreCase))
             {
-                return HardcodedMasterData.Classes.Select(c => new DropdownItemModel
+                var courseConfig = DropdownConfigRegistry.GetByEntityType("Course");
+                if (courseConfig != null)
                 {
-                    Value = c.Id.ToString(),
-                    Text = c.Name,
-                    Code = c.Name,
-                    IsActive = true
-                }).ToList();
+                    return _dropdownDAL.GetDropdown(courseConfig, request);
+                }
             }
 
             if (string.Equals(request.EntityType, "Section", StringComparison.OrdinalIgnoreCase))
             {
-                return HardcodedMasterData.Sections.Select(s => new DropdownItemModel
+                var batchConfig = DropdownConfigRegistry.GetByEntityType("Batch");
+                if (batchConfig != null)
                 {
-                    Value = s.Id.ToString(),
-                    Text = s.Name,
-                    Code = s.Name,
-                    IsActive = true
-                }).ToList();
+                    return _dropdownDAL.GetDropdown(batchConfig, request);
+                }
             }
 
             if (string.Equals(request.EntityType, "TCStatus", StringComparison.OrdinalIgnoreCase))
@@ -180,6 +176,17 @@ namespace IMS.Services
 
             if (string.Equals(request.EntityType, "DayOfWeek", StringComparison.OrdinalIgnoreCase))
             {
+                try
+                {
+                    var dayConfig = DropdownConfigRegistry.GetByEntityType(request.EntityType);
+                    if (dayConfig != null)
+                    {
+                        var dbDays = _dropdownDAL.GetDropdown(dayConfig, request);
+                        if (dbDays != null && dbDays.Count > 0) return dbDays;
+                    }
+                }
+                catch { }
+
                 return new List<DropdownItemModel>
                 {
                     new() { Value = "1", Text = "Monday", Code = "MON", IsActive = true },

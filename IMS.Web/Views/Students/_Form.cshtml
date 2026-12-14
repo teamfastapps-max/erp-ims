@@ -5,15 +5,9 @@
     @Html.HiddenFor(m => m.S_Id)
 }
 
-<!-- Section 1: Academic & Admission Details -->
-<div class="card mb-4 border-0 shadow-sm">
-    <div class="card-header bg-white border-bottom py-3">
-        <h6 class="mb-0 fw-bold text-primary">
-            <i class="bi bi-mortarboard-fill me-2"></i>Academic & Admission Details
-        </h6>
-    </div>
-    <div class="card-body">
-        <div class="row g-3">
+<div class="ims-form-card">
+    <h2 class="ims-form-section-title">Academic &amp; Admission Details</h2>
+    <div class="row g-3">
             <div class="col-md-4">
                 <label for="S_BranchId" class="form-label fw-semibold">Branch <span class="text-danger">*</span></label>
                 <select id="S_BranchId" name="S_BranchId" class="form-select" data-selected-value="@(Model.S_BranchId == Guid.Empty ? "" : Model.S_BranchId.ToString())">
@@ -29,14 +23,12 @@
                 <div class="text-danger small field-error" data-for="S_BranchId"></div>
             </div>
             <div class="col-md-4">
-                <label for="S_StudentCode" class="form-label fw-semibold">Student Code</label>
-                @Html.TextBoxFor(m => m.S_StudentCode, new { @class = "form-control bg-light", @readonly = "readonly", tabindex = "-1", placeholder = "Auto-generated upon save" })
-                <div class="text-muted small">Generated automatically by system</div>
+                <label for="S_StudentCode" class="form-label">Student Code</label>
+                @Html.TextBoxFor(m => m.S_StudentCode, new { @class = "form-control bg-light", @readonly = "readonly", tabindex = "-1" })
             </div>
             <div class="col-md-4">
-                <label for="S_AdmissionNumber" class="form-label fw-semibold">Admission Number</label>
-                @Html.TextBoxFor(m => m.S_AdmissionNumber, new { @class = "form-control bg-light", @readonly = "readonly", tabindex = "-1", placeholder = "Auto-generated upon save" })
-                <div class="text-muted small">Auto-generated sequential number</div>
+                <label for="S_AdmissionNumber" class="form-label">Admission Number</label>
+                @Html.TextBoxFor(m => m.S_AdmissionNumber, new { @class = "form-control bg-light", @readonly = "readonly", tabindex = "-1" })
             </div>
 
             <div class="col-md-4">
@@ -82,11 +74,8 @@
                 <div class="text-danger small field-error" data-for="S_BatchId"></div>
             </div>
             <div class="col-md-4">
-                <label for="S_AdmissionDate" class="form-label fw-semibold">Admission Date</label>
-                <div class="input-group">
-                    <span class="input-group-text"><i class="bi bi-calendar-event"></i></span>
-                    @Html.TextBoxFor(m => m.S_AdmissionDate, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", placeholder = "YYYY-MM-DD" })
-                </div>
+                <label for="S_AdmissionDate" class="form-label">Admission Date</label>
+                @Html.TextBoxFor(m => m.S_AdmissionDate, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input" })
                 <div class="text-danger small field-error" data-for="S_AdmissionDate"></div>
             </div>
             <div class="col-md-4">
@@ -102,131 +91,116 @@
                 <div class="text-danger small field-error" data-for="S_Status"></div>
             </div>
         </div>
-    </div>
 </div>
 
-<!-- Section 2: Personal Information -->
-<div class="card mb-4 border-0 shadow-sm">
-    <div class="card-header bg-white border-bottom py-3">
-        <h6 class="mb-0 fw-bold text-primary">
-            <i class="bi bi-person-badge-fill me-2"></i>Personal Details
-        </h6>
-    </div>
-    <div class="card-body">
-        <div class="row g-3">
+<div class="ims-form-card">
+    <h2 class="ims-form-section-title">Personal Details</h2>
+    <div class="row g-3">
             <div class="col-md-4">
-                <label for="S_FirstName" class="form-label fw-semibold">First Name <span class="text-danger">*</span></label>
-                @Html.TextBoxFor(m => m.S_FirstName, new { @class = "form-control", placeholder = "e.g. John", maxlength = "100" })
+                <label for="S_FirstName" class="form-label">First Name <span class="text-danger">*</span></label>
+                @Html.TextBoxFor(m => m.S_FirstName, new { @class = "form-control", maxlength = "100" })
                 <div class="text-danger small field-error" data-for="S_FirstName"></div>
             </div>
             <div class="col-md-4">
-                <label for="S_MiddleName" class="form-label fw-semibold">Middle Name</label>
-                @Html.TextBoxFor(m => m.S_MiddleName, new { @class = "form-control", placeholder = "e.g. Robert", maxlength = "100" })
+                <label for="S_MiddleName" class="form-label">Middle Name</label>
+                @Html.TextBoxFor(m => m.S_MiddleName, new { @class = "form-control", maxlength = "100" })
                 <div class="text-danger small field-error" data-for="S_MiddleName"></div>
             </div>
             <div class="col-md-4">
-                <label for="S_LastName" class="form-label fw-semibold">Last Name <span class="text-danger">*</span></label>
-                @Html.TextBoxFor(m => m.S_LastName, new { @class = "form-control", placeholder = "e.g. Doe", maxlength = "100" })
+                <label for="S_LastName" class="form-label">Last Name <span class="text-danger">*</span></label>
+                @Html.TextBoxFor(m => m.S_LastName, new { @class = "form-control", maxlength = "100" })
                 <div class="text-danger small field-error" data-for="S_LastName"></div>
             </div>
 
             <div class="col-md-4">
-                <label for="S_DateOfBirth" class="form-label fw-semibold">Date of Birth</label>
-                <div class="input-group">
-                    <span class="input-group-text"><i class="bi bi-calendar-date"></i></span>
-                    @Html.TextBoxFor(m => m.S_DateOfBirth, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", placeholder = "YYYY-MM-DD" })
-                </div>
+                <label for="S_DateOfBirth" class="form-label">Date of Birth</label>
+                @Html.TextBoxFor(m => m.S_DateOfBirth, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input" })
                 <div class="text-danger small field-error" data-for="S_DateOfBirth"></div>
             </div>
             <div class="col-md-4">
                 <label for="S_Gender" class="form-label fw-semibold">Gender</label>
-                <select id="S_Gender" name="S_Gender" class="form-select" data-selected-value="@(Model.S_Gender)"></select>
+                <select id="S_Gender" name="S_Gender" class="form-select" data-selected-value="@(Model.S_Gender)">
+                    <option value="">Select Gender</option>
+                    @if (Model.GenderOptions != null)
+                    {
+                        foreach (var opt in Model.GenderOptions)
+                        {
+                            <option value="@opt.Value" selected="@(opt.Selected || opt.Value == Model.S_Gender)">@opt.Text</option>
+                        }
+                    }
+                </select>
                 <div class="text-danger small field-error" data-for="S_Gender"></div>
             </div>
             <div class="col-md-4">
                 <label for="S_BloodGroup" class="form-label fw-semibold">Blood Group</label>
-                <select id="S_BloodGroup" name="S_BloodGroup" class="form-select" data-selected-value="@(Model.S_BloodGroup)"></select>
+                <select id="S_BloodGroup" name="S_BloodGroup" class="form-select" data-selected-value="@(Model.S_BloodGroup)">
+                    <option value="">Select Blood Group</option>
+                    @if (Model.BloodGroupOptions != null)
+                    {
+                        foreach (var opt in Model.BloodGroupOptions)
+                        {
+                            <option value="@opt.Value" selected="@(opt.Selected || opt.Value == Model.S_BloodGroup)">@opt.Text</option>
+                        }
+                    }
+                </select>
                 <div class="text-danger small field-error" data-for="S_BloodGroup"></div>
             </div>
         </div>
-    </div>
 </div>
 
-<!-- Section 3: Contact & Address Information -->
-<div class="card mb-4 border-0 shadow-sm">
-    <div class="card-header bg-white border-bottom py-3">
-        <h6 class="mb-0 fw-bold text-primary">
-            <i class="bi bi-telephone-fill me-2"></i>Contact & Address
-        </h6>
-    </div>
-    <div class="card-body">
-        <div class="row g-3">
+<div class="ims-form-card">
+    <h2 class="ims-form-section-title">Contact &amp; Address</h2>
+    <div class="row g-3">
             <div class="col-md-6">
-                <label for="S_Email" class="form-label fw-semibold">Email Address</label>
-                <div class="input-group">
-                    <span class="input-group-text"><i class="bi bi-envelope"></i></span>
-                    @Html.TextBoxFor(m => m.S_Email, new { @class = "form-control", type = "email", placeholder = "student@example.com", maxlength = "255" })
-                </div>
+                <label for="S_Email" class="form-label">Email Address</label>
+                @Html.TextBoxFor(m => m.S_Email, new { @class = "form-control", type = "email", maxlength = "255" })
                 <div class="text-danger small field-error" data-for="S_Email"></div>
             </div>
             <div class="col-md-6">
-                <label for="S_Phone" class="form-label fw-semibold">Phone Number</label>
-                <div class="input-group">
-                    <span class="input-group-text"><i class="bi bi-telephone"></i></span>
-                    @Html.TextBoxFor(m => m.S_Phone, new { @class = "form-control", placeholder = "e.g. +1 234 567 8900", maxlength = "30" })
-                </div>
+                <label for="S_Phone" class="form-label">Phone Number</label>
+                @Html.TextBoxFor(m => m.S_Phone, new { @class = "form-control", maxlength = "30" })
                 <div class="text-danger small field-error" data-for="S_Phone"></div>
             </div>
 
             <div class="col-md-6">
-                <label for="S_AddressLine1" class="form-label fw-semibold">Address Line 1</label>
-                @Html.TextBoxFor(m => m.S_AddressLine1, new { @class = "form-control", placeholder = "Street address, P.O. box", maxlength = "255" })
+                <label for="S_AddressLine1" class="form-label">Address Line 1</label>
+                @Html.TextBoxFor(m => m.S_AddressLine1, new { @class = "form-control", maxlength = "255" })
                 <div class="text-danger small field-error" data-for="S_AddressLine1"></div>
             </div>
             <div class="col-md-6">
-                <label for="S_AddressLine2" class="form-label fw-semibold">Address Line 2</label>
-                @Html.TextBoxFor(m => m.S_AddressLine2, new { @class = "form-control", placeholder = "Apartment, suite, unit, building, floor", maxlength = "255" })
+                <label for="S_AddressLine2" class="form-label">Address Line 2</label>
+                @Html.TextBoxFor(m => m.S_AddressLine2, new { @class = "form-control", maxlength = "255" })
                 <div class="text-danger small field-error" data-for="S_AddressLine2"></div>
             </div>
 
             <div class="col-md-3">
-                <label for="S_City" class="form-label fw-semibold">City</label>
-                @Html.TextBoxFor(m => m.S_City, new { @class = "form-control", placeholder = "City", maxlength = "100" })
+                <label for="S_City" class="form-label">City</label>
+                @Html.TextBoxFor(m => m.S_City, new { @class = "form-control", maxlength = "100" })
                 <div class="text-danger small field-error" data-for="S_City"></div>
             </div>
             <div class="col-md-3">
-                <label for="S_State" class="form-label fw-semibold">State / Province</label>
-                @Html.TextBoxFor(m => m.S_State, new { @class = "form-control", placeholder = "State", maxlength = "100" })
+                <label for="S_State" class="form-label">State / Province</label>
+                @Html.TextBoxFor(m => m.S_State, new { @class = "form-control", maxlength = "100" })
                 <div class="text-danger small field-error" data-for="S_State"></div>
             </div>
             <div class="col-md-3">
-                <label for="S_PostalCode" class="form-label fw-semibold">Postal Code</label>
-                @Html.TextBoxFor(m => m.S_PostalCode, new { @class = "form-control", placeholder = "Postal / Zip Code", maxlength = "20" })
+                <label for="S_PostalCode" class="form-label">Postal Code</label>
+                @Html.TextBoxFor(m => m.S_PostalCode, new { @class = "form-control", maxlength = "20" })
                 <div class="text-danger small field-error" data-for="S_PostalCode"></div>
             </div>
             <div class="col-md-3">
-                <label for="S_Country" class="form-label fw-semibold">Country</label>
-                @Html.TextBoxFor(m => m.S_Country, new { @class = "form-control", placeholder = "Country", maxlength = "100" })
+                <label for="S_Country" class="form-label">Country</label>
+                @Html.TextBoxFor(m => m.S_Country, new { @class = "form-control", maxlength = "100" })
                 <div class="text-danger small field-error" data-for="S_Country"></div>
             </div>
         </div>
-    </div>
 </div>
 
-<!-- Section 4: Guardians -->
-<div class="card mb-4 border-0 shadow-sm">
-    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
-        <div>
-            <h6 class="mb-0 fw-bold text-primary">
-                <i class="bi bi-people-fill me-2"></i>Guardian Information
-            </h6>
-            <small class="text-muted">Link existing guardians or add new guardian details.</small>
-        </div>
-        <button type="button" id="addGuardianBtn" class="btn btn-sm btn-primary">
-            <i class="bi bi-plus-circle me-1"></i> Add Guardian
-        </button>
+<div class="ims-form-card">
+    <div class="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom">
+        <h2 class="ims-form-section-title mb-0 pb-0 border-0">Guardian Information</h2>
+        <button type="button" id="addGuardianBtn" class="ims-btn ims-btn-sm ims-btn-primary">+ Add Guardian</button>
     </div>
-    <div class="card-body">
         <div id="guardiansContainer">
             @{
                 var gIndex = 0;
@@ -239,8 +213,8 @@
                             <h6 class="mb-0 fw-bold text-secondary guardian-title">
                                 <i class="bi bi-person-heart me-1 text-danger"></i>Guardian @(gIndex + 1)
                             </h6>
-                            <button type="button" class="btn btn-sm btn-outline-danger remove-guardian-btn" title="Remove Guardian">
-                                <i class="bi bi-trash3 me-1"></i>Remove
+                            <button type="button" class="ims-icon-btn danger remove-guardian-btn" title="Remove Guardian">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
                             </button>
                         </div>
 
@@ -290,7 +264,27 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label small fw-semibold">Relation <span class="text-danger">*</span></label>
-                                <select name="Guardians[@gIndex].Relation" class="form-select form-select-sm relation-select" data-selected-value="@(g.Relation)"></select>
+                                <select name="Guardians[@gIndex].Relation" class="form-select form-select-sm relation-select" data-selected-value="@(g.Relation)">
+                                    <option value="">Select Relation</option>
+                                    @if (Model.RelationOptions != null && Model.RelationOptions.Any())
+                                    {
+                                        foreach (var opt in Model.RelationOptions)
+                                        {
+                                            <option value="@opt.Value" selected="@(opt.Selected || opt.Value == g.Relation)">@opt.Text</option>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <option value="Father" selected="@(g.Relation == "Father")">Father</option>
+                                        <option value="Mother" selected="@(g.Relation == "Mother")">Mother</option>
+                                        <option value="Guardian" selected="@(g.Relation == "Guardian")">Guardian</option>
+                                        <option value="Brother" selected="@(g.Relation == "Brother")">Brother</option>
+                                        <option value="Sister" selected="@(g.Relation == "Sister")">Sister</option>
+                                        <option value="Uncle" selected="@(g.Relation == "Uncle")">Uncle</option>
+                                        <option value="Aunt" selected="@(g.Relation == "Aunt")">Aunt</option>
+                                        <option value="Other" selected="@(g.Relation == "Other")">Other</option>
+                                    }
+                                </select>
                                 <div class="text-danger small field-error" data-for="Guardians[@gIndex].Relation"></div>
                             </div>
                             <div class="col-md-4 d-flex align-items-center">
@@ -305,18 +299,12 @@
                 gIndex++;
             }
         </div>
-        <div id="noGuardiansNotice" class="text-muted small @(Model.Guardians.Any() ? "d-none" : "")">
-            <i class="bi bi-info-circle me-1"></i>No guardians added. Click "Add Guardian" above to add at least one contact (e.g. Father, Mother, Guardian).
+        <div id="noGuardiansNotice" class="ims-cell-sub @(Model.Guardians.Any() ? "d-none" : "")">
+            No guardians added yet.
         </div>
-    </div>
 </div>
 
-<!-- Form Actions -->
-<div class="d-flex justify-content-end align-items-center gap-2 mt-4 pt-3 border-top">
-    <a asp-controller="Students" asp-action="Index" class="btn btn-outline-secondary px-4">
-        <i class="bi bi-x-circle me-1"></i>Cancel
-    </a>
-    <button type="submit" id="btnSaveStudent" class="btn btn-primary px-4">
-        <i class="bi bi-check2-circle me-1"></i>Save Student
-    </button>
+<div class="ims-form-actions">
+    <a asp-controller="Students" asp-action="Index" class="ims-btn">Cancel</a>
+    <button type="submit" id="btnSaveStudent" class="ims-btn ims-btn-primary">Save Student</button>
 </div>

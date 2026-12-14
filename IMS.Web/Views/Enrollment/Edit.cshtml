@@ -3,28 +3,19 @@
     ViewData["Title"] = "Edit Student Enrollment";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-        <h3 class="mb-0 text-primary fw-bold"><i class="fa-solid fa-pen-to-square me-2"></i>Edit Student Enrollment</h3>
-        <p class="text-muted mb-0 small">Update class placement, roll number, academic year, or enrollment status.</p>
-    </div>
-    <div>
-        <a asp-action="Details" asp-route-id="@Model.E_Id" class="btn btn-outline-info me-1">
-            <i class="fa-solid fa-eye me-1"></i> View Details
-        </a>
-        <a asp-action="Index" class="btn btn-outline-secondary">
-            <i class="fa-solid fa-list me-1"></i> Back to Enrollments
-        </a>
+<div class="ims-header">
+    <h1 class="ims-title">Edit student enrollment</h1>
+    <div class="ims-header-actions">
+        <a asp-action="Details" asp-route-id="@Model.E_Id" class="ims-btn">View details</a>
+        <a asp-action="Index" class="ims-btn">Back to enrollments</a>
     </div>
 </div>
 
-<div class="card shadow-sm border-0">
-    <div class="card-body p-4">
+<div>
         <form id="enrollmentEditForm" asp-controller="Enrollment" asp-action="EditEnrollment" method="post" novalidate>
             @Html.AntiForgeryToken()
             <partial name="_Form" model="Model" />
         </form>
-    </div>
 </div>
 
 @section Scripts {
@@ -65,20 +56,11 @@ $(function () {
             type: "POST",
             data: $form.serialize(),
             success: function (r) {
-                if (r.success) {
-                    if (window.toastr) {
-                        toastr.success(r.message || "Enrollment updated successfully!");
-                    } else {
-                        alert(r.message || "Enrollment updated successfully!");
-                    }
+                if (IMSAlert.handleResponse(r, "Enrollment updated successfully!", "#enrollmentForm")) {
                     setTimeout(function () {
                         window.location.href = "/Enrollment/Index";
                     }, 800);
                 } else {
-                    if (window.toastr) {
-                        toastr.error(r.message || "Failed to update enrollment. Please check the errors.");
-                    }
-
                     if (r.errors) {
                         var firstInvalid = null;
                         $.each(r.errors, function (field, msg) {
@@ -90,32 +72,20 @@ $(function () {
                                     $input.next(".select2-container").find(".select2-selection").addClass("border-danger");
                                 }
                                 var $errDiv = $form.find(".field-error[data-for='" + cleanField + "']");
-                                if ($errDiv.length) {
-                                    $errDiv.html(msg);
-                                } else {
-                                    $input.after('<div class="invalid-feedback d-block">' + msg + '</div>');
-                                }
+                                if ($errDiv.length) $errDiv.text(msg);
                                 if (!firstInvalid) firstInvalid = $input;
                             }
                         });
-
                         if (firstInvalid) {
-                            $('html, body').animate({
-                                scrollTop: firstInvalid.offset().top - 100
-                            }, 300);
+                            $('html, body').animate({ scrollTop: firstInvalid.offset().top - 100 }, 300);
                             firstInvalid.focus();
                         }
                     }
-
                     $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Enrollment');
                 }
             },
             error: function (xhr) {
-                if (window.toastr) {
-                    toastr.error("An unexpected error occurred while communicating with the server.");
-                } else {
-                    alert("An unexpected error occurred.");
-                }
+                IMSAlert.handleAjaxError(xhr, "#enrollmentForm");
                 $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Enrollment');
             }
         });

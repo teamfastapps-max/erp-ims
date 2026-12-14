@@ -1,0 +1,135 @@
+@model IMS.Models.ViewModels.ExamAnalyticsViewModel
+@{
+    ViewData["Title"] = "Exam Analytics";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-chart-line text-primary me-2"></i>Examination Analytics</h4>
+        <p class="text-muted small mb-0">@Model.ExamName &bull; Performance &amp; Grade Distribution Report</p>
+    </div>
+    <div>
+        <a asp-controller="Exam" asp-action="Details" asp-route-id="@Model.ExamId" class="btn btn-outline-secondary btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i> Back
+        </a>
+    </div>
+</div>
+
+<!-- Stat Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-md-3">
+        <div class="card shadow-sm border-0 border-start border-primary border-4">
+            <div class="card-body">
+                <div class="text-muted small">Enrolled Students</div>
+                <div class="fs-4 fw-bold text-dark">@Model.TotalStudents</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+        <div class="card shadow-sm border-0 border-start border-success border-4">
+            <div class="card-body">
+                <div class="text-muted small">Pass Rate</div>
+                <div class="fs-4 fw-bold text-success">@Model.PassPercentage%</div>
+                <div class="small text-muted">@Model.PassCount passed, @Model.FailCount failed</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+        <div class="card shadow-sm border-0 border-start border-info border-4">
+            <div class="card-body">
+                <div class="text-muted small">Average Score</div>
+                <div class="fs-4 fw-bold text-info">@Model.AvgPercentage%</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+        <div class="card shadow-sm border-0 border-start border-warning border-4">
+            <div class="card-body">
+                <div class="text-muted small">Highest / Lowest</div>
+                <div class="fs-4 fw-bold text-warning">@Model.HighestPercentage% <span class="fs-6 text-muted">/ @Model.LowestPercentage%</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- Subject Performance Table -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-bold">
+                <i class="fa-solid fa-book-open text-primary me-2"></i>Subject Performance Analysis
+            </div>
+            <div class="table-responsive p-3">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Subject</th>
+                            <th>Max</th>
+                            <th>Avg Obtained</th>
+                            <th>Highest</th>
+                            <th>Lowest</th>
+                            <th>Pass %</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var sub in Model.SubjectStats)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@sub.SubjectName</td>
+                                <td>@sub.MaxMarks</td>
+                                <td>@sub.AvgMarks</td>
+                                <td class="text-success fw-bold">@sub.MaxObtained</td>
+                                <td class="text-danger">@sub.MinObtained</td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <span class="me-2 small fw-bold">@sub.PassPercentage%</span>
+                                        <div class="progress flex-grow-1" style="height: 6px;">
+                                            <div class="progress-bar bg-success" style="width: @sub.PassPercentage%;"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Grade Distribution -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-bold">
+                <i class="fa-solid fa-pie-chart text-primary me-2"></i>Grade Distribution
+            </div>
+            <div class="card-body">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Grade</th>
+                            <th>Count</th>
+                            <th>Share</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var g in Model.GradeDistribution)
+                        {
+                            <tr>
+                                <td class="fw-bold">@g.Grade</td>
+                                <td>@g.StudentCount</td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <span class="small me-2">@g.Percentage%</span>
+                                        <div class="progress flex-grow-1" style="height: 6px;">
+                                            <div class="progress-bar bg-primary" style="width: @g.Percentage%;"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,101 @@
+@model IMS.Models.Academic.AdmissionWindowOverridesReportViewModel
+@{
+    ViewData["Title"] = "Admission Window Override Report";
+}
+
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">Override admissions report</h1>
+        <div class="ims-header-actions">
+            <a asp-action="ExportOverridesCsv"
+               asp-route-academicYearId="@Model.AcademicYearFilter"
+               asp-route-admissionType="@Model.AdmissionTypeFilter"
+               asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
+               asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
+               class="ims-btn">
+                Export CSV
+            </a>
+            <a asp-action="Index" class="ims-btn ims-btn-primary">Back to windows</a>
+        </div>
+    </div>
+
+    <div class="ims-card">
+        @using (Html.BeginForm("OverridesReport", "AdmissionWindow", FormMethod.Get, new { @class = "ims-toolbar" }))
+        {
+            <div class="ims-toolbar-left">
+                <select name="academicYearId" class="ims-select form-select">
+                    <option value="">All sessions</option>
+                    @foreach (var opt in Model.AcademicYearOptions)
+                    {
+                        <option value="@opt.Value" selected="@opt.Selected">@opt.Text</option>
+                    }
+                </select>
+                <select name="admissionType" class="ims-select form-select">
+                    <option value="">All types</option>
+                    <option value="NEW" selected="@(Model.AdmissionTypeFilter == "NEW")">New admission</option>
+                    <option value="READMISSION" selected="@(Model.AdmissionTypeFilter == "READMISSION")">Re-admission</option>
+                </select>
+                <input type="date" name="fromDate" class="ims-control form-control" style="width:auto;" value="@(Model.FromDate?.ToString("yyyy-MM-dd"))" title="From date" />
+                <input type="date" name="toDate" class="ims-control form-control" style="width:auto;" value="@(Model.ToDate?.ToString("yyyy-MM-dd"))" title="To date" />
+                <button type="submit" class="ims-btn">Filter</button>
+                @if (Model.AcademicYearFilter.HasValue || !string.IsNullOrWhiteSpace(Model.AdmissionTypeFilter) || Model.FromDate.HasValue || Model.ToDate.HasValue)
+                {
+                    <a asp-action="OverridesReport" class="ims-btn ims-btn-ghost">Reset</a>
+                }
+            </div>
+        }
+
+        <div class="ims-table-wrap">
+            <table class="ims-table">
+                <thead>
+                    <tr>
+                        <th>Date &amp; time</th>
+                        <th>Session &amp; type</th>
+                        <th>Applicant / student</th>
+                        <th>Action source</th>
+                        <th>Overridden by</th>
+                        <th>Reason</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Overrides.Any())
+                    {
+                        <tr><td colspan="6" class="ims-empty">No window overrides recorded for the selected filters.</td></tr>
+                    }
+                    else
+                    {
+                        foreach (var o in Model.Overrides)
+                        {
+                            <tr>
+                                <td class="text-nowrap">
+                                    <div class="ims-cell-main">@o.AWO_OverriddenAtUtc.ToString("dd MMM yyyy")</div>
+                                    <div class="ims-cell-sub">@o.AWO_OverriddenAtUtc.ToString("HH:mm") UTC</div>
+                                </td>
+                                <td>
+                                    <div class="ims-cell-main">@o.AcademicYearName</div>
+                                    <div class="ims-cell-sub">
+                                        <span class="ims-pill @(o.AWO_AdmissionType == "READMISSION" ? "ims-pill-warn" : "ims-pill-brand")">
+                                            @(o.AWO_AdmissionType == "READMISSION" ? "Re-admission" : "New admission")
+                                        </span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="ims-cell-main">@(string.IsNullOrWhiteSpace(o.AWO_ApplicantName) ? "-" : o.AWO_ApplicantName)</div>
+                                    @if (!string.IsNullOrWhiteSpace(o.ApplicationNumber))
+                                    {
+                                        <div class="ims-cell-sub">@o.ApplicationNumber</div>
+                                    }
+                                </td>
+                                <td><span class="ims-pill ims-pill-neutral">@o.AWO_ActionSource</span></td>
+                                <td>@(o.AWO_OverriddenByName ?? o.AWO_OverriddenBy?.ToString() ?? "Admin")</td>
+                                <td>
+                                    <div class="ims-truncate" title="@o.AWO_OverrideReason">@o.AWO_OverrideReason</div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

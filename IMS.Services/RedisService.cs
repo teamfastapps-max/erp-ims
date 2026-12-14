@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 using System;
 using System.Collections.Generic;
@@ -12,6 +12,7 @@ namespace IMS.Services
 {
     public class RedisService : IRedisService
     {
+        private readonly IConnectionMultiplexer _mux;
         private readonly IDatabase _db;
         private readonly ILogger<RedisService> _logger;
         private static readonly TimeSpan SessionTtl = TimeSpan.FromMinutes(30);
@@ -19,12 +20,14 @@ namespace IMS.Services
         private const string PermissionKeyPrefix = "permissions:role:";
         public RedisService(IConnectionMultiplexer redis, ILogger<RedisService> logger)
         {
+            _mux = redis;
             _db = redis.GetDatabase();
             _logger = logger;
         }
 
         public async Task SetUserAsync(string key, UserSessionModel data)
         {
+            if (!_mux.IsConnected) return;
             var redisKey = UserKeyPrefix + key;
             try
             {
@@ -55,6 +58,7 @@ namespace IMS.Services
 
         public async Task<UserSessionModel> GetUserAsync(string key)
         {
+            if (!_mux.IsConnected) return null;
             var redisKey = UserKeyPrefix + key;
             try
             {
@@ -88,6 +92,7 @@ namespace IMS.Services
 
         public async Task<string> GetUserFieldAsync(string key, string field)
         {
+            if (!_mux.IsConnected) return null;
             var redisKey = UserKeyPrefix + key;
             try
             {
@@ -103,6 +108,7 @@ namespace IMS.Services
 
         public async Task RemoveUserAsync(string key)
         {
+            if (!_mux.IsConnected) return;
             var redisKey = UserKeyPrefix + key;
             try
             {
@@ -116,6 +122,7 @@ namespace IMS.Services
 
         public async Task<HashSet<string>> GetPermissionSetAsync(string roleId)
         {
+            if (!_mux.IsConnected) return new HashSet<string>();
             try
             {
                 var members = await _db.SetMembersAsync(PermissionKeyPrefix + roleId);
@@ -130,10 +137,12 @@ namespace IMS.Services
 
         public async Task SetPermissionSetAsync(string roleId, IEnumerable<string> permissions, TimeSpan ttl)
         {
+            if (!_mux.IsConnected) return;
             try
             {
                 var key = PermissionKeyPrefix + roleId;
                 var values = permissions.Select(p => (RedisValue)p).ToArray();
+                await _db.KeyDeleteAsync(key);
                 if (values.Length == 0) return;
 
                 await _db.SetAddAsync(key, values);

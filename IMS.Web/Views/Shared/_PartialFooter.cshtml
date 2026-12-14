@@ -1,4 +1,15 @@
-﻿<footer class="IMS-footer">
-    <span>© @DateTime.Now.Year IMS — Vendor &amp; Inventory Management System</span>
+@inject IMS.Services.Interfaces.ITenantWebsiteService WebsiteService
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    var footerTenantRaw = User.FindFirst("tenant_id")?.Value;
+    var footerTenantId = Guid.TryParse(footerTenantRaw, out var ftid) && ftid != Guid.Empty
+        ? ftid
+        : (Guid.TryParse(Configuration["AppSettings:TenantId"], out var cfgFtid) && cfgFtid != Guid.Empty ? cfgFtid : IMS.Helpers.Constants.HardcodedMasterData.CurrentTenantId);
+    var footerSite = await WebsiteService.GetByTenantIdAsync(footerTenantId);
+    var footerShortName = !string.IsNullOrWhiteSpace(footerSite.TWS_ShortName) ? footerSite.TWS_ShortName.Trim() : "IMS";
+    var footerSchoolName = !string.IsNullOrWhiteSpace(footerSite.TWS_SchoolName) ? footerSite.TWS_SchoolName.Trim() : "School Management System";
+}
+<footer class="IMS-footer">
+    <span>© @DateTime.Now.Year @footerShortName — @footerSchoolName</span>
     <span class="IMS-footer-version">v1.0.0</span>
 </footer>

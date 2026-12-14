@@ -3,23 +3,18 @@
     ViewData["Title"] = "Edit Course Subject Mapping";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-        <h3 class="mb-0 text-primary fw-bold"><i class="fa-solid fa-pen-to-square me-2"></i>Edit Course Subject</h3>
-        <p class="text-muted mb-0 small">Update sequence, passing marks, or compulsory status for this mapping.</p>
+<div class="ims-header">
+    <h1 class="ims-title">Edit course subject</h1>
+    <div class="ims-header-actions">
+        <a asp-action="Index" class="ims-btn">Back to list</a>
     </div>
-    <a asp-action="Index" class="btn btn-outline-secondary">
-        <i class="fa-solid fa-list me-1"></i> Back to List
-    </a>
 </div>
 
-<div class="card shadow-sm border-0">
-    <div class="card-body p-4">
+<div class="ims-form-card">
         <form id="csEditForm" asp-controller="CourseSubject" asp-action="EditCourseSubject" method="post" novalidate>
             @Html.AntiForgeryToken()
             <partial name="_Form" model="Model" />
         </form>
-    </div>
 </div>
 
 @section Scripts {
@@ -53,52 +48,16 @@
                     type: "POST",
                     data: formData,
                     success: function (r) {
-                        if (r.success) {
-                            if (window.toastr) {
-                                toastr.success(r.message || "Updated successfully.");
-                            } else {
-                                alert(r.message || "Updated successfully.");
-                            }
+                        if (IMSAlert.handleResponse(r, "Updated successfully.", "#csEditForm")) {
                             setTimeout(function () {
                                 window.location.href = "/CourseSubject/Index";
                             }, 700);
                         } else {
-                            if (window.toastr) {
-                                toastr.error(r.message || "Failed to update.");
-                            }
-
-                            if (r.errors) {
-                                var firstInvalid = null;
-                                $.each(r.errors, function (field, msg) {
-                                    var cleanField = field.replace(/^model\./i, '');
-                                    var $input = $form.find("[name='" + cleanField + "'], #" + cleanField);
-                                    if ($input.length) {
-                                        $input.addClass("is-invalid");
-                                        var $errDiv = $form.find(".field-error[data-for='" + cleanField + "']");
-                                        if ($errDiv.length) {
-                                            $errDiv.html(msg);
-                                        } else {
-                                            $input.after('<div class="invalid-feedback d-block">' + msg + '</div>');
-                                        }
-                                        if (!firstInvalid) firstInvalid = $input;
-                                    }
-                                });
-
-                                if (firstInvalid) {
-                                    firstInvalid.focus();
-                                }
-                            }
-
                             $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Subject Mapping');
                         }
                     },
                     error: function (xhr) {
-                        var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : "Request failed. Please try again.";
-                        if (window.toastr) {
-                            toastr.error(msg);
-                        } else {
-                            alert(msg);
-                        }
+                        IMSAlert.handleAjaxError(xhr, "#csEditForm");
                         $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Subject Mapping');
                     }
                 });

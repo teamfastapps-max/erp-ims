@@ -4,10 +4,9 @@ using System.Data.SqlClient;
 using System.Linq;
 using System.Threading.Tasks;
 using IMS.DAL.Interfaces;
-using IMS.Helpers.Constants;
-using IMS.Models.Common.Dropdown;
 using IMS.Models.Entities;
 using IMS.Models.ViewModels;
+using IMS.Services.Common;
 using IMS.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
@@ -26,9 +25,9 @@ namespace IMS.Services
             _dropdownService = dropdownService;
         }
 
-        public async Task<TimetableIndexViewModel> GetListAsync(Guid tenantId, Guid? batchId, Guid? branchId)
+        public async Task<TimetableIndexViewModel> GetListAsync(Guid tenantId, Guid? batchId, Guid? branchId, Guid? staffId = null, Guid? academicYearId = null)
         {
-            var items = await _repo.GetAllAsync(tenantId, batchId, branchId);
+            var items = await _repo.GetAllAsync(tenantId, batchId, branchId, staffId, academicYearId);
             var distinctItems = items?.GroupBy(t => t.TT_Id).Select(g => g.First()).ToList() ?? new List<Timetable>();
             return new TimetableIndexViewModel
             {
@@ -40,9 +39,11 @@ namespace IMS.Services
                     TT_DayOfWeek = t.TT_DayOfWeek,
                     TT_StartTime = t.TT_StartTime,
                     TT_EndTime = t.TT_EndTime,
+                    BatchName = t.BatchName ?? "-",
                     SubjectName = t.SubjectName ?? "-",
                     StaffName = t.StaffName ?? "-",
-                    ClassroomName = t.ClassroomName ?? "-"
+                    ClassroomName = t.ClassroomName ?? "-",
+                    PeriodSlotName = t.PeriodSlotName
                 })
             };
         }
@@ -75,15 +76,18 @@ namespace IMS.Services
             {
                 TT_Id = t.TT_Id,
                 TT_BranchId = t.TT_BranchId,
+                TT_AcademicYearId = t.TT_AcademicYearId,
                 TT_BatchId = t.TT_BatchId,
                 TT_SubjectId = t.TT_SubjectId,
                 TT_StaffId = t.TT_StaffId,
                 TT_ClassroomId = t.TT_ClassroomId,
+                TT_PeriodSlotId = t.TT_PeriodSlotId,
                 TT_DayOfWeek = t.TT_DayOfWeek,
                 TT_StartTime = t.TT_StartTime.ToString(@"hh\:mm"),
                 TT_EndTime = t.TT_EndTime.ToString(@"hh\:mm"),
                 TT_EffectiveFrom = t.TT_EffectiveFrom,
-                TT_EffectiveTo = t.TT_EffectiveTo
+                TT_EffectiveTo = t.TT_EffectiveTo,
+                TT_Remarks = t.TT_Remarks
             };
         }
 
@@ -105,8 +109,11 @@ namespace IMS.Services
             if (model.TT_EffectiveFrom.HasValue && model.TT_EffectiveTo.HasValue && model.TT_EffectiveTo.Value < model.TT_EffectiveFrom.Value)
                 return ServiceResult.Fail("Effective To date must be on or after Effective From date.");
 
-            if (await _repo.HasConflictAsync(tenantId, model.TT_BatchId, model.TT_DayOfWeek, start, end, null))
-                return ServiceResult.Fail("Time slot conflicts with an existing timetable entry.");
+            var conflict = await _repo.GetConflictReasonAsync(
+                tenantId, model.TT_BatchId, model.TT_StaffId, model.TT_ClassroomId,
+                model.TT_DayOfWeek, start, end, model.TT_EffectiveFrom, model.TT_EffectiveTo, null);
+            if (!string.IsNullOrWhiteSpace(conflict))
+                return ServiceResult.Fail(conflict);
 
             try
             {
@@ -114,9 +121,9 @@ namespace IMS.Services
                 var id = await _repo.CreateAsync(entity);
                 return ServiceResult.Ok("Timetable entry created successfully.", id);
             }
-            catch (SqlException ex)
+            catch (SqlException)
             {
-                return ServiceResult.Fail(ex.Message);
+                return ServiceResult.Fail("Unable to save timetable entry due to a database rule. Please verify selected masters.");
             }
             catch (Exception)
             {
@@ -141,8 +148,11 @@ namespace IMS.Services
             if (model.TT_EffectiveFrom.HasValue && model.TT_EffectiveTo.HasValue && model.TT_EffectiveTo.Value < model.TT_EffectiveFrom.Value)
                 return ServiceResult.Fail("Effective To date must be on or after Effective From date.");
 
-            if (await _repo.HasConflictAsync(tenantId, model.TT_BatchId, model.TT_DayOfWeek, start, end, model.TT_Id))
-                return ServiceResult.Fail("Time slot conflicts with an existing timetable entry.");
+            var conflict = await _repo.GetConflictReasonAsync(
+                tenantId, model.TT_BatchId, model.TT_StaffId, model.TT_ClassroomId,
+                model.TT_DayOfWeek, start, end, model.TT_EffectiveFrom, model.TT_EffectiveTo, model.TT_Id);
+            if (!string.IsNullOrWhiteSpace(conflict))
+                return ServiceResult.Fail(conflict);
 
             try
             {
@@ -150,9 +160,9 @@ namespace IMS.Services
                 var success = await _repo.UpdateAsync(entity);
                 return success ? ServiceResult.Ok("Timetable entry updated successfully.", model.TT_Id) : ServiceResult.Fail("Timetable record not found.");
             }
-            catch (SqlException ex)
+            catch (SqlException)
             {
-                return ServiceResult.Fail(ex.Message);
+                return ServiceResult.Fail("Unable to update timetable entry due to a database rule. Please verify selected masters.");
             }
             catch (Exception)
             {
@@ -179,87 +189,56 @@ namespace IMS.Services
             return await _repo.HasConflictAsync(tenantId, batchId, dayOfWeek, start, end, excludeId);
         }
 
+        public async Task<string?> CheckDetailedConflictAsync(
+            Guid tenantId, Guid batchId, Guid staffId, Guid? classroomId,
+            int dayOfWeek, string startTime, string endTime,
+            DateTime? effectiveFrom, DateTime? effectiveTo, Guid? excludeId)
+        {
+            if (!TimeSpan.TryParse(startTime, out var start) || !TimeSpan.TryParse(endTime, out var end))
+                return "Invalid start/end time format.";
+            if (end <= start)
+                return "End time must be after start time.";
+            return await _repo.GetConflictReasonAsync(tenantId, batchId, staffId, classroomId, dayOfWeek, start, end, effectiveFrom, effectiveTo, excludeId);
+        }
+
         private static Timetable MapToEntity(TimetableFormViewModel m, Guid tenantId, Guid id, TimeSpan start, TimeSpan end) => new()
         {
             TT_Id = id,
             TT_TenantId = tenantId,
             TT_BranchId = m.TT_BranchId,
+            TT_AcademicYearId = m.TT_AcademicYearId,
             TT_BatchId = m.TT_BatchId,
             TT_SubjectId = m.TT_SubjectId,
             TT_StaffId = m.TT_StaffId,
             TT_ClassroomId = m.TT_ClassroomId,
+            TT_PeriodSlotId = m.TT_PeriodSlotId,
             TT_DayOfWeek = m.TT_DayOfWeek,
             TT_StartTime = start,
             TT_EndTime = end,
             TT_EffectiveFrom = m.TT_EffectiveFrom,
-            TT_EffectiveTo = m.TT_EffectiveTo
+            TT_EffectiveTo = m.TT_EffectiveTo,
+            TT_IsActive = true,
+            TT_Remarks = m.TT_Remarks
         };
 
         public void PopulateDropdowns(TimetableFormViewModel vm)
         {
             vm.BranchOptions = GetDropdownSelectList("Branch", vm.TT_BranchId != Guid.Empty ? vm.TT_BranchId.ToString() : null);
-            if (vm.BranchOptions.Count == 0)
-                vm.BranchOptions = HardcodedMasterData.GetBranchSelectList(vm.TT_BranchId);
-
+            vm.AcademicYearOptions = GetDropdownSelectList("AcademicYear", vm.TT_AcademicYearId?.ToString());
             vm.BatchOptions = GetDropdownSelectList("Batch", vm.TT_BatchId != Guid.Empty ? vm.TT_BatchId.ToString() : null);
             vm.SubjectOptions = GetDropdownSelectList("Subject", vm.TT_SubjectId != Guid.Empty ? vm.TT_SubjectId.ToString() : null);
-            vm.StaffOptions = GetDropdownSelectList("Staff", vm.TT_StaffId != Guid.Empty ? vm.TT_StaffId.ToString() : null);
+            vm.StaffOptions = GetDropdownSelectList("Teacher", vm.TT_StaffId != Guid.Empty ? vm.TT_StaffId.ToString() : null);
+            if (vm.StaffOptions.Count == 0)
+                vm.StaffOptions = GetDropdownSelectList("Staff", vm.TT_StaffId != Guid.Empty ? vm.TT_StaffId.ToString() : null);
             vm.ClassroomOptions = GetDropdownSelectList("Classroom", vm.TT_ClassroomId.HasValue && vm.TT_ClassroomId != Guid.Empty ? vm.TT_ClassroomId.ToString() : null);
-            vm.DayOfWeekOptions = GetDayOfWeekSelectList(vm.TT_DayOfWeek);
+            vm.PeriodSlotOptions = GetDropdownSelectList("PeriodSlot", vm.TT_PeriodSlotId?.ToString());
+            vm.DayOfWeekOptions = GetDropdownSelectList("DayOfWeek", vm.TT_DayOfWeek > 0 ? vm.TT_DayOfWeek.ToString() : "1");
+            if (vm.DayOfWeekOptions.Count == 0)
+                vm.DayOfWeekOptions = GetDayOfWeekSelectList(vm.TT_DayOfWeek);
         }
 
-        private List<SelectListItem> GetDropdownSelectList(string entityType, string? selectedValue = null)
-        {
-            try
-            {
-                var req = new DropdownRequestModel { EntityType = entityType, ActiveOnly = false };
-                var items = _dropdownService.GetDropdown(req);
-                if (items != null && items.Count > 0)
-                {
-                    return items.Select(i => new SelectListItem
-                    {
-                        Value = i.Value,
-                        Text = !string.IsNullOrWhiteSpace(i.Code) && !i.Text.Contains(i.Code) ? $"{i.Text} ({i.Code})" : i.Text,
-                        Selected = string.Equals(i.Value, selectedValue, StringComparison.OrdinalIgnoreCase)
-                    }).ToList();
-                }
-            }
-            catch { }
-
-            try
-            {
-                var masterItems = _masterService?.GetAll(entityType);
-                if (masterItems != null && masterItems.Count > 0)
-                {
-                    var list = new List<SelectListItem>();
-                    foreach (var item in masterItems)
-                    {
-                        var keyEntry = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_Id"));
-                        var id = keyEntry.Value?.ToString() ?? "";
-
-                        string? displayName = null;
-                        var nameEntry = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_Name"));
-                        if (nameEntry.Value != null) displayName = nameEntry.Value.ToString();
-
-                        if (string.IsNullOrEmpty(displayName))
-                        {
-                            var firstName = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_FirstName")).Value?.ToString() ?? "";
-                            var lastName = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_LastName")).Value?.ToString() ?? "";
-                            displayName = $"{firstName} {lastName}".Trim();
-                        }
-
-                        if (string.IsNullOrEmpty(displayName))
-                            displayName = item.Values.ElementAtOrDefault(1)?.ToString() ?? id;
-
-                        list.Add(new SelectListItem { Value = id, Text = displayName, Selected = string.Equals(id, selectedValue, StringComparison.OrdinalIgnoreCase) });
-                    }
-                    return list;
-                }
-            }
-            catch { }
-
-            return new List<SelectListItem>();
-        }
+        private List<SelectListItem> GetDropdownSelectList(string entityType, string? selectedValue = null) =>
+            MasterSelectListHelper.BuildSelectList(_dropdownService, _masterService, entityType, selectedValue, activeOnly: true);
 
         public static List<SelectListItem> GetDayOfWeekSelectList(int selected = 0)
         {

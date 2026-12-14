@@ -1,0 +1,152 @@
+@model IMS.Models.ViewModels.PortalMarksheetViewModel
+@{
+    ViewData["Title"] = $"Marksheet - {Model.ExamName}";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4 no-print">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <a asp-action="Results" class="btn btn-sm btn-outline-secondary rounded-circle" style="width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;">
+                <i class="fa-solid fa-arrow-left"></i>
+            </a>
+            <h4 class="fw-bold mb-0"><i class="fa-solid fa-file-invoice text-primary me-2"></i>Academic Marksheet</h4>
+        </div>
+        <p class="text-muted small mb-0 ms-4 ps-2">Official statement of marks</p>
+    </div>
+    <button onclick="window.print()" class="btn btn-primary rounded-pill">
+        <i class="fa-solid fa-print me-2"></i>Print Marksheet
+    </button>
+</div>
+
+<div class="card border-0 shadow-sm mx-auto print-voucher" style="max-width: 900px;">
+    <div class="card-body p-4 p-md-5">
+        <!-- Institute Header -->
+        <div class="text-center border-bottom pb-4 mb-4">
+            <h3 class="fw-bold text-uppercase mb-1">INSTITUTE MANAGEMENT SYSTEM</h3>
+            <p class="text-muted small mb-2">OFFICIAL ACADEMIC TRANSCRIPT &amp; STATEMENT OF MARKS</p>
+            <div class="badge bg-primary text-white fs-6 px-4 py-1 text-uppercase">
+                @Model.ExamName
+            </div>
+        </div>
+
+        <!-- Student Details Grid -->
+        <div class="row g-3 mb-4 p-3 bg-light rounded-3 small">
+            <div class="col-sm-6">
+                <div class="d-flex justify-content-between mb-1">
+                    <span class="text-muted">Examination Roll No:</span>
+                    <span class="fw-bold text-primary">@(Model.RollNumber ?? "N/A")</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">Academic Year:</span>
+                    <span class="fw-semibold">@(Model.AcademicYear ?? "Current")</span>
+                </div>
+            </div>
+            <div class="col-sm-6">
+                <div class="d-flex justify-content-between mb-1">
+                    <span class="text-muted">Class / Course:</span>
+                    <span class="fw-semibold">@(Model.CourseName ?? "N/A")</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">Section / Batch:</span>
+                    <span class="fw-semibold">@(Model.BatchName ?? "N/A")</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Marks Breakdown Table -->
+        <div class="table-responsive mb-4">
+            <table class="table table-bordered align-middle text-center mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-start" style="width: 25%;">Subject</th>
+                        <th>Max Marks</th>
+                        <th>Pass Marks</th>
+                        <th>Theory</th>
+                        <th>Practical</th>
+                        <th>Internal</th>
+                        <th>Project</th>
+                        <th>Total Obtained</th>
+                        <th>Grade</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Subjects != null && Model.Subjects.Any())
+                    {
+                        foreach (var sub in Model.Subjects)
+                        {
+                            <tr>
+                                <td class="text-start fw-semibold">@sub.SubjectName</td>
+                                <td>@sub.MaxMarks.ToString("0.##")</td>
+                                <td>@sub.PassMarks.ToString("0.##")</td>
+                                <td>@(sub.TheoryMarks?.ToString("0.##") ?? "—")</td>
+                                <td>@(sub.PracticalMarks?.ToString("0.##") ?? "—")</td>
+                                <td>@(sub.InternalMarks?.ToString("0.##") ?? "—")</td>
+                                <td>@(sub.ProjectMarks?.ToString("0.##") ?? "—")</td>
+                                <td class="fw-bold text-primary">@(sub.MarksObtained?.ToString("0.##") ?? "—")</td>
+                                <td>
+                                    <span class="badge bg-secondary-subtle text-secondary">@(sub.Grade ?? "—")</span>
+                                </td>
+                                <td>
+                                    <span class="badge @(sub.SubjectStatus == "Pass" ? "bg-success" : "bg-danger")">
+                                        @sub.SubjectStatus
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="10" class="text-muted py-3">No subject marks recorded.</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot class="table-light fw-bold">
+                    <tr>
+                        <td class="text-start">AGGREGATE TOTAL</td>
+                        <td>@Model.TotalMaxMarks.ToString("0.##")</td>
+                        <td>—</td>
+                        <td colspan="4"></td>
+                        <td class="text-primary fs-6">@Model.TotalObtained.ToString("0.##")</td>
+                        <td>@(Model.OverallGrade ?? "—")</td>
+                        <td>
+                            <span class="badge @(Model.ResultStatus == "Pass" ? "bg-success" : "bg-danger") fs-6 px-3 py-1">
+                                @Model.ResultStatus
+                            </span>
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <!-- Summary & Grading Note -->
+        <div class="row g-3 align-items-center border-top pt-3">
+            <div class="col-sm-6">
+                <div class="p-3 bg-light rounded-3 text-center">
+                    <span class="text-muted small d-block">Overall Percentage</span>
+                    <span class="fs-4 fw-bold text-primary">@Model.Percentage.ToString("0.##")%</span>
+                </div>
+            </div>
+            <div class="col-sm-6">
+                <div class="p-3 bg-light rounded-3 text-center">
+                    <span class="text-muted small d-block">Final Academic Standing</span>
+                    <span class="fs-5 fw-bold @(Model.ResultStatus == "Pass" ? "text-success" : "text-danger")">@Model.ResultStatus</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Signature Footer (for Print) -->
+        <div class="row pt-5 mt-4 text-center text-muted small">
+            <div class="col-4">
+                <div class="border-top pt-2">Class Teacher</div>
+            </div>
+            <div class="col-4">
+                <div class="border-top pt-2">Controller of Examinations</div>
+            </div>
+            <div class="col-4">
+                <div class="border-top pt-2">Principal / Head of Institution</div>
+            </div>
+        </div>
+    </div>
+</div>

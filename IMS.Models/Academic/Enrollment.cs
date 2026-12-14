@@ -21,6 +21,9 @@ namespace IMS.Models.Entities
         public DateTime? E_CompletionDate { get; set; }
         public Guid? E_FeeStructureId { get; set; }
         public string? E_Remarks { get; set; }
+        public Guid? E_WindowId { get; set; }
+        public bool E_WindowOverrideUsed { get; set; }
+        public string? E_WindowOverrideReason { get; set; }
         public DateTime E_CreatedAt { get; set; }
         public DateTime E_UpdatedAt { get; set; }
 

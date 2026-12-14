@@ -1,0 +1,343 @@
+/* ============================================================================
+   IMS UNIFIED TOAST, ALERT & CONFIRM DIALOG STYLES
+   Single common stylesheet used across the entire application.
+   ============================================================================ */
+
+:root {
+    --ims-toast-bg: #ffffff;
+    --ims-toast-text: #1b2230;
+    --ims-toast-muted: #667085;
+    --ims-toast-line: #e6e8ec;
+    --ims-toast-hover: #f4f5f7;
+    --ims-toast-shadow: 0 8px 24px rgba(16, 24, 40, 0.12);
+
+    --ims-dlg-brand: #0f766e;
+    --ims-dlg-on-brand: #ffffff;
+
+    --ims-ok: #067647;
+    --ims-ok-bg: #e3f6ec;
+    --ims-err: #c0392b;
+    --ims-err-bg: #fdeae7;
+    --ims-warn: #8a4b08;
+    --ims-warn-bg: #fdf0dc;
+    --ims-info: #0f766e;
+    --ims-info-bg: #e0f2f1;
+}
+
+html[data-theme="dark"],
+body[data-theme="dark"],
+[data-bs-theme="dark"] {
+    --ims-toast-bg: #1a1e26;
+    --ims-toast-text: #e8ebf0;
+    --ims-toast-muted: #98a2b3;
+    --ims-toast-line: #2b313c;
+    --ims-toast-hover: #212733;
+    --ims-toast-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+
+    --ims-dlg-brand: #2dd4bf;
+    --ims-dlg-on-brand: #0b1f1d;
+
+    --ims-ok: #6ee0a4;
+    --ims-ok-bg: #16382a;
+    --ims-err: #ff8a7a;
+    --ims-err-bg: #3d1f1b;
+    --ims-warn: #f4c070;
+    --ims-warn-bg: #3a2d15;
+    --ims-info: #5eead4;
+    --ims-info-bg: #113a36;
+}
+
+/* ----------------------------------------------------------------------------
+   Toast Notifications (#toast-container)
+   ---------------------------------------------------------------------------- */
+
+#toast-container {
+    position: fixed;
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    right: 16px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+}
+
+#toast-container > div {
+    --c: var(--ims-info);
+    --t: var(--ims-info-bg);
+    pointer-events: auto;
+    position: relative;
+    width: min(360px, calc(100vw - 32px));
+    overflow: hidden;
+    padding: 14px 40px 16px 56px;
+    border-radius: 10px;
+    background: var(--ims-toast-bg);
+    color: var(--ims-toast-text);
+    border: 1px solid var(--ims-toast-line);
+    border-left: 4px solid var(--c);
+    box-shadow: var(--ims-toast-shadow);
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+    animation: imsToastIn 0.25s ease-out;
+}
+
+#toast-container > .toast-success { --c: var(--ims-ok);   --t: var(--ims-ok-bg); }
+#toast-container > .toast-error   { --c: var(--ims-err);  --t: var(--ims-err-bg); }
+#toast-container > .toast-warning { --c: var(--ims-warn); --t: var(--ims-warn-bg); }
+#toast-container > .toast-info    { --c: var(--ims-info); --t: var(--ims-info-bg); }
+
+#toast-container > div::before {
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--t);
+    color: var(--c);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1;
+}
+
+#toast-container > .toast-success::before { content: "✓"; }
+#toast-container > .toast-error::before   { content: "✕"; }
+#toast-container > .toast-warning::before { content: "!"; }
+#toast-container > .toast-info::before    { content: "i"; }
+
+#toast-container .toast-title {
+    font-weight: 600;
+    color: var(--ims-toast-text);
+    margin-bottom: 2px;
+}
+
+#toast-container .toast-message {
+    color: var(--ims-toast-muted);
+    word-break: break-word;
+}
+
+#toast-container .toast-close-button {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ims-toast-muted);
+    font-size: 20px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+#toast-container .toast-close-button:hover {
+    background: var(--ims-toast-hover);
+    color: var(--ims-toast-text);
+}
+
+#toast-container .toast-close-button:focus-visible {
+    outline: 2px solid var(--ims-dlg-brand);
+    outline-offset: 1px;
+}
+
+#toast-container .toast-progress {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 100%;
+    background: var(--c);
+    opacity: 0.55;
+    transform-origin: left;
+    animation: imsToastBar var(--dur, 4000ms) linear forwards;
+}
+
+#toast-container > div:hover .toast-progress {
+    animation-play-state: paused;
+}
+
+@keyframes imsToastIn {
+    from { opacity: 0; transform: translateX(16px); }
+    to   { opacity: 1; transform: none; }
+}
+
+@keyframes imsToastBar {
+    to { transform: scaleX(0); }
+}
+
+/* ----------------------------------------------------------------------------
+   Alert & Confirm Dialog (<dialog class="ims-dialog">)
+   ---------------------------------------------------------------------------- */
+
+dialog.ims-dialog {
+    border: 1px solid var(--ims-toast-line);
+    border-radius: 14px;
+    padding: 0;
+    width: min(420px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    background: var(--ims-toast-bg);
+    color: var(--ims-toast-text);
+    box-shadow: 0 20px 48px rgba(16, 24, 40, 0.25);
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    margin: auto;
+    overflow: hidden;
+}
+
+dialog.ims-dialog::backdrop {
+    background: rgba(16, 24, 40, 0.45);
+}
+
+dialog.ims-dialog[open] {
+    animation: imsDialogPop 0.18s ease-out;
+}
+
+dialog.ims-dialog form {
+    margin: 0;
+}
+
+.ims-dlg-body {
+    display: flex;
+    gap: 14px;
+    padding: 22px 22px 18px;
+    align-items: flex-start;
+}
+
+.ims-dlg-ico {
+    --c: var(--ims-err);
+    --t: var(--ims-err-bg);
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 18px;
+    line-height: 1;
+    background: var(--t);
+    color: var(--c);
+}
+
+.ims-dlg-content {
+    min-width: 0;
+    flex: 1;
+}
+
+.ims-dlg-ttl {
+    margin: 0 0 4px;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--ims-toast-text);
+}
+
+.ims-dlg-msg {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ims-toast-muted);
+    word-break: break-word;
+}
+
+.ims-dlg-msg b,
+.ims-dlg-msg strong {
+    color: var(--ims-toast-text);
+    font-weight: 600;
+}
+
+.ims-dlg-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 22px;
+    border-top: 1px solid var(--ims-toast-line);
+    background: var(--ims-toast-hover);
+    border-radius: 0 0 14px 14px;
+}
+
+.ims-dlg-btn {
+    border: 1px solid var(--ims-toast-line);
+    background: var(--ims-toast-bg);
+    color: var(--ims-toast-text);
+    border-radius: 8px;
+    padding: 9px 16px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: filter 0.15s ease, background-color 0.15s ease;
+}
+
+.ims-dlg-btn:hover:not(:disabled) {
+    background: var(--ims-toast-hover);
+}
+
+.ims-dlg-btn.primary {
+    background: var(--ims-dlg-brand);
+    border-color: var(--ims-dlg-brand);
+    color: var(--ims-dlg-on-brand);
+}
+
+.ims-dlg-btn.primary:hover:not(:disabled) {
+    filter: brightness(0.92);
+    background: var(--ims-dlg-brand);
+}
+
+.ims-dlg-btn.danger {
+    background: var(--ims-err);
+    border-color: var(--ims-err);
+    color: #ffffff;
+}
+
+html[data-theme="dark"] .ims-dlg-btn.danger,
+body[data-theme="dark"] .ims-dlg-btn.danger,
+[data-bs-theme="dark"] .ims-dlg-btn.danger {
+    color: #2a0d09;
+}
+
+.ims-dlg-btn.danger:hover:not(:disabled) {
+    filter: brightness(0.92);
+    background: var(--ims-err);
+}
+
+.ims-dlg-btn:focus-visible {
+    outline: 2px solid var(--ims-dlg-brand);
+    outline-offset: 2px;
+}
+
+.ims-dlg-btn:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+@keyframes imsDialogPop {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #toast-container > div,
+    dialog.ims-dialog[open] {
+        animation: none;
+    }
+}
+
+@media (max-width: 420px) {
+    .ims-dlg-foot {
+        flex-direction: column-reverse;
+    }
+    .ims-dlg-foot .ims-dlg-btn {
+        width: 100%;
+    }
+}

@@ -1,0 +1,30 @@
+@using System.Text.Json
+@using IMS.Models.Common
+@using IMS.Web.Extensions
+@{
+    var rawFlash = TempData[ControllerAlertExtensions.FlashTempDataKey] as string;
+    FlashAlertModel? flash = null;
+    if (!string.IsNullOrWhiteSpace(rawFlash))
+    {
+        try
+        {
+            flash = JsonSerializer.Deserialize<FlashAlertModel>(rawFlash);
+        }
+        catch { }
+    }
+}
+@if (flash != null && !string.IsNullOrWhiteSpace(flash.Message))
+{
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            if (window.IMSAlert) {
+                window.IMSAlert.fromFlash(@Html.Raw(JsonSerializer.Serialize(new
+                {
+                    status = flash.Status,
+                    message = flash.Message,
+                    title = flash.Title
+                })));
+            }
+        });
+    </script>
+}

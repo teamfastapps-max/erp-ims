@@ -1,0 +1,59 @@
+@model HostelPageViewModel
+@{
+    ViewData["Title"] = "Hostel Reports & CSV Exports";
+    var fromDef = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1).ToString("yyyy-MM-dd");
+    var toDef = DateTime.UtcNow.ToString("yyyy-MM-dd");
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-chart-bar text-primary me-2"></i>Hostel Reports &amp; Exports</h4>
+            <p class="text-muted small mb-0">Dues Register, Collection Register &amp; Occupancy Summary with one-click CSV download.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/api/hostel/reports/export?type=dues" class="btn btn-outline-danger btn-sm"><i class="fa-solid fa-file-csv me-1"></i>Dues CSV</a>
+            <a id="btnExportColl" href="/api/hostel/reports/export?type=collections" class="btn btn-outline-success btn-sm"><i class="fa-solid fa-file-csv me-1"></i>Collections CSV</a>
+            <a href="/api/hostel/reports/export?type=occupancy" class="btn btn-outline-primary btn-sm"><i class="fa-solid fa-file-csv me-1"></i>Occupancy CSV</a>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-2 fw-semibold small text-uppercase text-muted">Outstanding Dues Report</div>
+                <div class="table-responsive"><table class="table table-sm mb-0 small"><thead class="table-light"><tr><th>Invoice #</th><th>Resident</th><th class="text-end">Total</th><th class="text-end">Balance Due</th></tr></thead><tbody id="repDuesBody"></tbody></table></div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center small">
+                    <span class="fw-semibold text-uppercase text-muted">Collections Report</span>
+                    <div class="d-flex gap-1"><input type="date" id="cFrom" class="form-control form-control-sm" value="@fromDef" /><input type="date" id="cTo" class="form-control form-control-sm" value="@toDef" /><button id="btnLoadColl" class="btn btn-sm btn-primary">Go</button></div>
+                </div>
+                <div class="table-responsive"><table class="table table-sm mb-0 small"><thead class="table-light"><tr><th>Receipt #</th><th>Resident</th><th>Method</th><th class="text-end">Amount</th></tr></thead><tbody id="repCollBody"></tbody></table></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            $.get('/api/hostel/reports/dues').done(res => {
+                const $tb = $('#repDuesBody').empty();
+                (res.items || []).forEach(d => $tb.append(`<tr><td>${d.invoiceNo}</td><td>${d.studentName} (${d.studentCode})</td><td class="text-end">₹${Number(d.total).toFixed(2)}</td><td class="text-end fw-bold text-danger">₹${Number(d.balance).toFixed(2)}</td></tr>`));
+            });
+            function loadColl() {
+                const q = $.param({ fromDate: $('#cFrom').val(), toDate: $('#cTo').val() });
+                $('#btnExportColl').attr('href', '/api/hostel/reports/export?type=collections&' + q);
+                $.get('/api/hostel/reports/collections?' + q).done(res => {
+                    const $tb = $('#repCollBody').empty();
+                    (res.items || []).forEach(p => $tb.append(`<tr><td>${p.receiptNo}</td><td>${p.studentName}</td><td>${p.method}</td><td class="text-end fw-bold text-success">₹${Number(p.amount).toFixed(2)}</td></tr>`));
+                });
+            }
+            $('#btnLoadColl').on('click', loadColl);
+            loadColl();
+        })();
+    </script>
+}

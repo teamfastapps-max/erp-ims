@@ -1,99 +1,134 @@
 @model IMS.Models.ViewModels.AttendanceSessionIndexViewModel
 @{
-    ViewData["Title"] = "Attendance";
+    ViewData["Title"] = "Student Attendance";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-calendar-check text-primary me-2"></i>Student Attendance</h4>
-        <p class="text-muted small mb-0">Record and track daily classroom student attendance sessions.</p>
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">Student Attendance</h1>
+        <div class="ims-header-actions">
+            <a asp-controller="Attendance" asp-action="Create" class="ims-btn ims-btn-primary">+ Mark Attendance</a>
+        </div>
     </div>
-    <a asp-controller="Attendance" asp-action="Create" class="btn btn-primary shadow-sm">
-        <i class="fa-solid fa-plus me-1"></i> New Session
-    </a>
-</div>
 
-<div class="card shadow-sm mb-3">
-    <div class="card-body">
-        @using (Html.BeginForm("Index", "Attendance", FormMethod.Get, new { @class = "row g-3 align-items-end" }))
-        {
-            <div class="col-md-3">
-                @Html.Label("searchTerm", "Search", new { @class = "form-label" })
-                @Html.TextBox("searchTerm", Model.SearchTerm, new { @class = "form-control", placeholder = "Batch or subject" })
-            </div>
-            <div class="col-md-2">
-                @Html.Label("branchId", "Branch", new { @class = "form-label" })
-                <select name="branchId" id="filterBranchId" class="form-select" data-selected-value="@(Model.BranchFilter?.ToString())">
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label for="date" class="form-label">Date</label>
-                <input type="text" name="date" class="form-control ims-datepicker-input" value="@(Model.DateFilter?.ToString("yyyy-MM-dd"))" />
-            </div>
-            <div class="col-md-2 d-grid">
-                <button type="submit" class="btn btn-outline-primary">
-                    <i class="fa-solid fa-search me-1"></i> Filter
-                </button>
-            </div>
-        }
+    <div class="ims-kpis">
+        <div class="ims-kpi">
+            <div class="ims-kpi-label">Total Sessions</div>
+            <div class="ims-kpi-value">@Model.TotalSessionsCount</div>
+            <div class="ims-kpi-sub">Recorded sessions</div>
+        </div>
+        <div class="ims-kpi">
+            <div class="ims-kpi-label">Total Present</div>
+            <div class="ims-kpi-value">@Model.TotalPresentCount</div>
+            <div class="ims-kpi-sub">Students marked present</div>
+        </div>
+        <div class="ims-kpi">
+            <div class="ims-kpi-label">Total Absent</div>
+            <div class="ims-kpi-value">@Model.TotalAbsentCount</div>
+            <div class="ims-kpi-sub">Students marked absent</div>
+        </div>
+        <div class="ims-kpi">
+            <div class="ims-kpi-label">Attendance Rate</div>
+            <div class="ims-kpi-value">@Model.OverallAttendanceRate%</div>
+            <div class="ims-kpi-sub">Overall average</div>
+        </div>
     </div>
-</div>
 
-<div class="card shadow-sm">
-    <div class="table-responsive p-3">
-        <table id="dataTable" class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Date</th>
-                    <th>Batch</th>
-                    <th>Subject</th>
-                    <th>Staff</th>
-                    <th>Time</th>
-                    <th>Present</th>
-                    <th>Absent</th>
-                    <th class="text-end">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var s in Model.Sessions)
+    <div class="ims-card">
+        <form asp-action="Index" asp-controller="Attendance" method="get" id="attendanceFilterForm">
+            <div class="ims-filter-bar">
+                <div class="ims-search">
+                    <span class="ims-search-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                    </span>
+                    <input type="text" id="attendanceSearchInput" name="searchTerm" value="@Model.SearchTerm" placeholder="Search batch, subject or staff" data-submit-on-clear="true" autocomplete="off" />
+                    <button type="button" class="ims-search-clear" title="Clear search" aria-label="Clear search">×</button>
+                </div>
+                <select name="branchId" id="filterBranchId" class="ims-select form-select" data-selected-value="@Model.BranchFilter"></select>
+                <input type="text" name="date" id="filterDate" value="@(Model.DateFilter?.ToString("yyyy-MM-dd"))" class="ims-control form-control ims-datepicker-input" style="width:140px;" autocomplete="off" placeholder="Select date" />
+                <button type="submit" class="ims-btn ims-btn-primary">Filter</button>
+                @if (!string.IsNullOrWhiteSpace(Model.SearchTerm) || Model.BranchFilter.HasValue || Model.DateFilter.HasValue)
                 {
-                    <tr id="session-row-@s.AS_Id">
-                        <td>@s.AS_AttendanceDate.ToString("dd-MMM-yyyy")</td>
-                        <td>@s.BatchName</td>
-                        <td>@s.SubjectName</td>
-                        <td>@s.StaffName</td>
-                        <td>@s.AS_StartTime - @s.AS_EndTime</td>
-                        <td><span class="badge bg-success">@s.PresentCount</span></td>
-                        <td><span class="badge bg-danger">@s.AbsentCount</span></td>
-                        <td class="text-end">
-                            <a asp-controller="Attendance" asp-action="MarkAttendance" asp-route-id="@s.AS_Id"
-                               class="btn btn-sm btn-outline-success" title="Mark Attendance"><i class="fa-solid fa-check-double"></i></a>
-                            <a asp-controller="Attendance" asp-action="Edit" asp-route-id="@s.AS_Id"
-                               class="btn btn-sm btn-outline-primary" title="Edit"><i class="fa-solid fa-pen"></i></a>
-                            <button type="button" class="btn btn-sm btn-outline-danger confirm-delete-btn"
-                                    data-id="@s.AS_Id" data-bs-toggle="modal" data-bs-target="#deleteModal-@s.AS_Id" title="Delete">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
-                            <div class="modal fade" id="deleteModal-@s.AS_Id" tabindex="-1">
-                                <div class="modal-dialog">
-                                    <div class="modal-content">
-                                        <div class="modal-header">
-                                            <h5 class="modal-title">Delete Session</h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">Are you sure you want to delete this attendance session?</div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                            <button type="button" class="btn btn-danger do-delete-btn">Delete</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
+                    <a asp-action="Index" asp-controller="Attendance" class="ims-btn ims-btn-ghost">Reset</a>
                 }
-            </tbody>
-        </table>
+            </div>
+        </form>
+
+        <div class="ims-rows-bar">
+            <label class="ims-rows-label" for="attendanceRowsSelect">
+                Rows
+                <select id="attendanceRowsSelect" class="ims-rows-select">
+                    <option value="10" selected>10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                </select>
+            </label>
+        </div>
+
+        <div class="ims-table-wrap">
+            <table id="dataTable" class="ims-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Batch</th>
+                        <th>Subject</th>
+                        <th>Faculty / Staff</th>
+                        <th>Time Window</th>
+                        <th>Attendance</th>
+                        <th>Rate</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Sessions)
+                    {
+                        var rate = s.TotalStudents > 0 ? Math.Round((double)s.PresentCount / s.TotalStudents * 100) : 0;
+                        <tr id="session-row-@s.AS_Id">
+                            <td>
+                                <div class="ims-cell-main">@s.AS_AttendanceDate.ToString("dd MMM yyyy")</div>
+                                <div class="ims-cell-sub">@s.AS_AttendanceDate.ToString("dddd")</div>
+                            </td>
+                            <td>@s.BatchName</td>
+                            <td>@(string.IsNullOrWhiteSpace(s.SubjectName) || s.SubjectName == "-" ? "General Class" : s.SubjectName)</td>
+                            <td>@s.StaffName</td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(s.AS_StartTime) && s.AS_StartTime != "-")
+                                {
+                                    <span>@s.AS_StartTime – @s.AS_EndTime</span>
+                                }
+                                else
+                                {
+                                    <span class="ims-cell-sub">All day</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="ims-pill ims-pill-ok">@s.PresentCount Present</span>
+                                @if (s.AbsentCount > 0)
+                                {
+                                    <span class="ims-pill ims-pill-err ms-1">@s.AbsentCount Absent</span>
+                                }
+                            </td>
+                            <td>@rate%</td>
+                            <td class="text-end">
+                                <div class="ims-actions">
+                                    <a asp-controller="Attendance" asp-action="MarkAttendance" asp-route-id="@s.AS_Id" class="ims-btn ims-btn-sm" title="Mark Attendance">Mark</a>
+                                    <a asp-controller="Attendance" asp-action="Edit" asp-route-id="@s.AS_Id" class="ims-icon-btn" title="Edit">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                                    </a>
+                                    <button type="button" class="ims-icon-btn danger delete-session-btn"
+                                            data-id="@s.AS_Id"
+                                            data-batch="@s.BatchName"
+                                            data-date="@s.AS_AttendanceDate.ToString("dd-MMM-yyyy")"
+                                            title="Delete">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
@@ -101,9 +136,21 @@
 
 @section Scripts {
     <script src="~/js/attendance.js"></script>
-    <script>$(function () {
-        $('#dataTable').DataTable({ pageLength: 10, lengthMenu: [10, 25, 50, 100], order: [[0, 'desc']] });
-        Dropdown.load({ element: '#filterBranchId', entityType: 'Branch', defaultText: 'All Branches', includeDefault: true, selectedValue: $('#filterBranchId').data('selected-value') });
-        IMSDatePicker.init('#date');
-    });</script>
+    <script>
+        $(function () {
+            IMSManage.initTable('#dataTable', {
+                searchInput: '#attendanceSearchInput',
+                rowsSelect: '#attendanceRowsSelect',
+                dtOptions: { order: [[0, 'desc']] }
+            });
+            Dropdown.load({
+                element: '#filterBranchId',
+                entityType: 'Branch',
+                defaultText: 'All Branches',
+                includeDefault: true,
+                selectedValue: $('#filterBranchId').data('selected-value')
+            });
+            IMSDatePicker.init('#filterDate');
+        });
+    </script>
 }

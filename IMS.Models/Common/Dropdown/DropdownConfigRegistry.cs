@@ -106,6 +106,7 @@ namespace IMS.Models.Common.Dropdown
             TextColumn = "B_Name",
             CodeColumn = "B_Code",
             ActiveColumn = "B_Status",
+            AdditionalWhereClause = "B_DeletedAt IS NULL",
             OrderByColumn = "B_Name"
         },
 
@@ -123,6 +124,7 @@ namespace IMS.Models.Common.Dropdown
             TextColumn = "C_Name",
             CodeColumn = "C_Code",
             ActiveColumn = "C_Status",
+            AdditionalWhereClause = "C_DeletedAt IS NULL",
             OrderByColumn = "C_Name"
         },
 
@@ -139,7 +141,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "AY_Id",
             TextColumn = "AY_Name",
             CodeColumn = "AY_Code",
-            ActiveColumn = null,
+            ActiveColumn = "AY_IsActive",
             OrderByColumn = "AY_Name"
         },
 
@@ -174,7 +176,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "SB_Id",
             TextColumn = "SB_Name",
             CodeColumn = "SB_Code",
-            ActiveColumn = null,
+            ActiveColumn = "SB_IsActive",
             OrderByColumn = "SB_Name"
         },
 
@@ -225,7 +227,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "D_Id",
             TextColumn = "D_Name",
             CodeColumn = "D_Code",
-            ActiveColumn = null,
+            ActiveColumn = "D_IsActive",
             OrderByColumn = "D_Name"
         },
 
@@ -242,7 +244,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "DS_Id",
             TextColumn = "DS_Name",
             CodeColumn = "DS_Code",
-            ActiveColumn = null,
+            ActiveColumn = "DS_IsActive",
             OrderByColumn = "DS_Name"
         },
 
@@ -259,7 +261,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "ET_Id",
             TextColumn = "ET_Name",
             CodeColumn = "ET_Code",
-            ActiveColumn = null,
+            ActiveColumn = "ET_IsActive",
             OrderByColumn = "ET_Name"
         },
 
@@ -276,7 +278,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "EC_Id",
             TextColumn = "EC_Name",
             CodeColumn = "EC_Code",
-            ActiveColumn = null,
+            ActiveColumn = "EC_IsActive",
             OrderByColumn = "EC_Name"
         },
 
@@ -293,7 +295,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "FC_Id",
             TextColumn = "FC_Name",
             CodeColumn = "FC_Code",
-            ActiveColumn = null,
+            ActiveColumn = "FC_IsActive",
             OrderByColumn = "FC_Name"
         },
 
@@ -326,7 +328,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "V_Id",
             TextColumn = "V_Name",
             CodeColumn = "V_Code",
-            ActiveColumn = null,
+            ActiveColumn = "V_IsActive",
             OrderByColumn = "V_Name"
         },
 
@@ -343,7 +345,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "CR_Id",
             TextColumn = "CR_Name",
             CodeColumn = "CR_Code",
-            ActiveColumn = null,
+            ActiveColumn = "CR_IsActive",
             OrderByColumn = "CR_Name"
         },
 
@@ -394,7 +396,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "GS_Id",
             TextColumn = "GS_Name",
             CodeColumn = "GS_Code",
-            ActiveColumn = null,
+            ActiveColumn = "GS_IsActive",
             OrderByColumn = "GS_Name"
         },
 
@@ -411,7 +413,7 @@ namespace IMS.Models.Common.Dropdown
             ValueColumn = "DT_Id",
             TextColumn = "DT_Name",
             CodeColumn = "DT_Code",
-            ActiveColumn = null,
+            ActiveColumn = "DT_IsActive",
             OrderByColumn = "DT_Name"
         },
 
@@ -442,10 +444,11 @@ namespace IMS.Models.Common.Dropdown
             TableName = "dbo.Teachers_T",
             KeyColumn = "T_Id",
             ValueColumn = "T_Id",
-            TextColumn = "T_EmployeeCode",
+            TextColumn = "T_FullName",
             CodeColumn = "T_EmployeeCode",
             ActiveColumn = "T_IsActive",
-            OrderByColumn = "T_EmployeeCode"
+            AdditionalWhereClause = "T_Status = 'Active'",
+            OrderByColumn = "T_FullName"
         },
 
         #endregion
@@ -628,8 +631,9 @@ namespace IMS.Models.Common.Dropdown
             EntityType = "DayOfWeek",
             TableName = "dbo.DropdownValues_DV",
             KeyColumn = "DV_Id",
-            ValueColumn = "DV_Value",
+            ValueColumn = "DV_SortOrder",
             TextColumn = "DV_Text",
+            CodeColumn = "DV_Value",
             ActiveColumn = "DV_IsActive",
             AdditionalWhereClause = "DV_EntityType = 'DayOfWeek'",
             OrderByColumn = "DV_SortOrder"
@@ -873,6 +877,31 @@ namespace IMS.Models.Common.Dropdown
             ActiveColumn = "DV_IsActive",
             AdditionalWhereClause = "DV_EntityType = 'StudentLeaveType'",
             OrderByColumn = "DV_SortOrder"
+        },
+
+        new DropdownConfig
+        {
+            EntityType = "PeriodSlot",
+            TableName = "dbo.PeriodSlots_PS",
+            KeyColumn = "PS_Id",
+            ValueColumn = "PS_Id",
+            TextColumn = "PS_Name",
+            CodeColumn = "PS_Code",
+            ActiveColumn = "PS_IsActive",
+            AdditionalWhereClause = "ISNULL(PS_IsBreak, 0) = 0",
+            OrderByColumn = "PS_SortOrder"
+        },
+
+        new DropdownConfig
+        {
+            EntityType = "Holiday",
+            TableName = "dbo.Holidays_HL",
+            KeyColumn = "HL_Id",
+            ValueColumn = "HL_Id",
+            TextColumn = "HL_Name",
+            CodeColumn = "HL_Code",
+            ActiveColumn = "HL_IsActive",
+            OrderByColumn = "HL_HolidayDate"
         },
 
         #endregion

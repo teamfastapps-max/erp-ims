@@ -1,9 +1,21 @@
+@inject IMS.Services.Interfaces.ITenantWebsiteService WebsiteService
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    var layoutTenantRaw = User.FindFirst("tenant_id")?.Value;
+    var layoutTenantId = Guid.TryParse(layoutTenantRaw, out var ltid) && ltid != Guid.Empty
+        ? ltid
+        : (Guid.TryParse(Configuration["AppSettings:TenantId"], out var cfgLtid) && cfgLtid != Guid.Empty ? cfgLtid : IMS.Helpers.Constants.HardcodedMasterData.CurrentTenantId);
+    var layoutSite = await WebsiteService.GetByTenantIdAsync(layoutTenantId);
+    var layoutShortBrand = !string.IsNullOrWhiteSpace(layoutSite.TWS_ShortName)
+        ? layoutSite.TWS_ShortName.Trim()
+        : (!string.IsNullOrWhiteSpace(layoutSite.TWS_SchoolName) ? layoutSite.TWS_SchoolName.Trim() : "IMS");
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>@ViewData["Title"] - IMS</title>
+    <title>@ViewData["Title"] - @layoutShortBrand</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" />
@@ -26,7 +38,9 @@
     <link rel="stylesheet" href="~/css/datepicker.css" asp-append-version="true" />
 
     <link rel="stylesheet" href="~/css/students.css" asp-append-version="true" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+    <link rel="stylesheet" href="~/css/alerts.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/manage.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/loader.css" asp-append-version="true" />
     <!-- Select2 CSS -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" />
@@ -40,6 +54,12 @@
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
+    <div id="imsPageLoader" role="alertdialog" aria-busy="true" aria-label="Loading">
+        <div class="ims-loader-card">
+            <span class="ims-spin lg" aria-hidden="true"></span>
+            <span id="imsPageLoaderText">Loading…</span>
+        </div>
+    </div>
 
     <div class="IMS-app" id="IMSApp">
 
@@ -49,13 +69,15 @@
 
             @await Html.PartialAsync("_PartialHeader")
 
-            <main class="IMS-content">
-                <div class="container-fluid p-0">
-                    @RenderBody()
-                </div>
-            </main>
+            <div class="IMS-body">
+                <main class="IMS-content">
+                    <div class="container-fluid p-0">
+                        @RenderBody()
+                    </div>
+                </main>
 
-            @await Html.PartialAsync("_PartialFooter")
+                @await Html.PartialAsync("_PartialFooter")
+            </div>
 
         </div>
 
@@ -69,12 +91,15 @@
     <!-- DataTables JS -->
     <script src="https://cdn.datatables.net/2.3.3/js/dataTables.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/common/loader.js" asp-append-version="true"></script>
     <script src="~/js/common/dropdown.js"></script>
     <script src="~/js/common/datepicker.js"></script>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
     <!-- Select2 JS -->
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="~/js/common/alerts.js" asp-append-version="true"></script>
+    <script src="~/js/common/manage.js" asp-append-version="true"></script>
+    @await Html.PartialAsync("_GlobalAlertFlash")
     <script src="~/js/header-notifications.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

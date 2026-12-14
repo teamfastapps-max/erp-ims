@@ -28,7 +28,7 @@ namespace IMS.Web.Controllers
             get
             {
                 var raw = User.FindFirst("tenant_id")?.Value;
-                return Guid.TryParse(raw, out var id) ? id : Guid.Empty;
+                return Guid.TryParse(raw, out var id) && id != Guid.Empty ? id : HardcodedMasterData.CurrentTenantId;
             }
         }
 
@@ -45,7 +45,7 @@ namespace IMS.Web.Controllers
         // Admin: bulk mark grid for a given date
         // ============================================================
 
-        [Permission(Permissions.ManageTeacherAttendance)]
+        [Permission(Permissions.ViewTeacherAttendance)]
         public async Task<IActionResult> Index(DateTime? date)
         {
             if (CurrentTenantId == Guid.Empty) return Unauthorized();

@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using IMS.DAL.Interfaces;
-using IMS.Helpers.Constants;
 using IMS.Models.Entities;
 using IMS.Models.ViewModels;
+using IMS.Services.Common;
 using IMS.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
@@ -55,7 +55,7 @@ namespace IMS.Services
                     BT_Id = b.BT_Id,
                     BT_Name = b.BT_Name,
                     BT_Code = b.BT_Code,
-                    BranchName = !string.IsNullOrEmpty(b.BranchName) ? b.BranchName : HardcodedMasterData.GetBranchName(b.BT_BranchId),
+                    BranchName = !string.IsNullOrEmpty(b.BranchName) ? b.BranchName : "-",
                     CourseName = b.CourseName ?? "-",
                     AcademicYearName = b.AcademicYearName ?? "-",
                     BT_StartDate = b.BT_StartDate,
@@ -79,7 +79,7 @@ namespace IMS.Services
                 BT_Id = b.BT_Id,
                 BT_Name = b.BT_Name,
                 BT_Code = b.BT_Code,
-                BranchName = !string.IsNullOrEmpty(b.BranchName) ? b.BranchName : HardcodedMasterData.GetBranchName(b.BT_BranchId),
+                BranchName = !string.IsNullOrEmpty(b.BranchName) ? b.BranchName : "-",
                 CourseName = b.CourseName ?? "-",
                 AcademicYearName = b.AcademicYearName ?? "-",
                 BT_StartDate = b.BT_StartDate,
@@ -158,41 +158,13 @@ namespace IMS.Services
         public void PopulateDropdowns(BatchFormViewModel vm)
         {
             vm.BranchOptions = GetMasterSelectList("Branch", vm.BT_BranchId.ToString());
-            if (vm.BranchOptions == null || !vm.BranchOptions.Any())
-                vm.BranchOptions = HardcodedMasterData.GetBranchSelectList(vm.BT_BranchId);
             vm.CourseOptions = GetMasterSelectList("Course", vm.BT_CourseId.ToString());
             vm.AcademicYearOptions = GetMasterSelectList("AcademicYear", vm.BT_AcademicYearId.ToString());
             vm.StatusOptions = GetBatchStatusSelectList(vm.BT_Status);
         }
 
-        private List<SelectListItem> GetMasterSelectList(string entityType, string selectedValue = null)
-        {
-            var items = _masterService.GetAll(entityType);
-            var list = new List<SelectListItem>();
-            if (items == null) return list;
-            foreach (var item in items)
-            {
-                var keyEntry = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_Id"));
-                var id = keyEntry.Value?.ToString() ?? "";
-
-                string displayName = null;
-                var nameEntry = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_Name"));
-                if (nameEntry.Value != null) displayName = nameEntry.Value.ToString();
-
-                if (string.IsNullOrEmpty(displayName))
-                {
-                    var firstName = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_FirstName")).Value?.ToString() ?? "";
-                    var lastName = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_LastName")).Value?.ToString() ?? "";
-                    displayName = $"{firstName} {lastName}".Trim();
-                }
-
-                if (string.IsNullOrEmpty(displayName))
-                    displayName = item.Values.ElementAtOrDefault(1)?.ToString() ?? id;
-
-                list.Add(new SelectListItem { Value = id, Text = displayName, Selected = id == selectedValue });
-            }
-            return list;
-        }
+        private List<SelectListItem> GetMasterSelectList(string entityType, string selectedValue = null) =>
+            MasterSelectListHelper.BuildSelectList(null, _masterService, entityType, selectedValue, activeOnly: true);
 
         private static Batch MapToEntity(BatchFormViewModel m, Guid tenantId, Guid id) => new()
         {

@@ -23,11 +23,11 @@
             </div>
         </div>
     </div>
-    <div class="d-flex align-items-center gap-2">
-        <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="IdCard" class="student-pill text-white text-decoration-none">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="IdCard" class="student-pill text-decoration-none">
             <i class="fa-solid fa-address-card me-1"></i>Digital I-Card
         </a>
-        <a asp-area="StudentPortal" asp-controller="Finance" asp-action="Transactions" class="student-pill text-white text-decoration-none">
+        <a asp-area="StudentPortal" asp-controller="Finance" asp-action="Transactions" class="student-pill text-decoration-none">
             <i class="fa-solid fa-wallet me-1"></i>Fee Statement
         </a>
     </div>
@@ -74,7 +74,7 @@
                 <i class="fa-solid fa-indian-rupee-sign"></i>
             </div>
             <div class="stat-meta">
-                <div class="stat-value">@Model.Finance.OutstandingBalance.ToString("N0")</div>
+                <div class="stat-value">@(Model.Finance.OutstandingBalance == Math.Truncate(Model.Finance.OutstandingBalance) ? Model.Finance.OutstandingBalance.ToString("N0") : Model.Finance.OutstandingBalance.ToString("N2"))</div>
                 <div class="stat-label">Fee Due (₹)</div>
             </div>
         </div>
@@ -136,7 +136,7 @@
                 <h5 class="portal-card-title">
                     <i class="fa-solid fa-pencil text-warning"></i>Active Home Tasks
                 </h5>
-                <a asp-area="StudentPortal" asp-controller="Tasks" asp-action="HomeTasks" class="btn btn-sm btn-link text-decoration-none">View All</a>
+                <a asp-area="StudentPortal" asp-controller="Tasks" asp-action="HomeTasks" class="btn btn-sm btn-link text-primary text-decoration-none fw-semibold">View All</a>
             </div>
             <div class="portal-card-body">
                 @if (Model.ActiveHomeTasks.Count == 0)
@@ -159,7 +159,7 @@
                                         Due: @task.DueDate.ToString("dd MMM")
                                     </div>
                                 </div>
-                                <span class="badge @(task.SubmissionStatus == "Submitted" ? "bg-success" : "bg-warning text-dark")">
+                                <span class="badge @(task.SubmissionStatus == "Submitted" ? "bg-success-subtle" : "bg-warning-subtle")">
                                     @task.SubmissionStatus
                                 </span>
                             </li>
@@ -175,7 +175,7 @@
                 <h5 class="portal-card-title">
                     <i class="fa-solid fa-bullhorn text-danger"></i>Latest Notices
                 </h5>
-                <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Notices" class="btn btn-sm btn-link text-decoration-none">All Notices</a>
+                <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Notices" class="btn btn-sm btn-link text-primary text-decoration-none fw-semibold">All Notices</a>
             </div>
             <div class="portal-card-body">
                 @if (Model.RecentNotices.Count == 0)

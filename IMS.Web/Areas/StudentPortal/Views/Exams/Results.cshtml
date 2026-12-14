@@ -1,0 +1,80 @@
+@model IEnumerable<IMS.Models.ViewModels.PortalExamResultViewModel>
+@{
+    ViewData["Title"] = "Examination Results";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h4 class="fw-bold mb-1"><i class="fa-solid fa-square-poll-vertical text-primary me-2"></i>Examination Results</h4>
+        <p class="text-muted small mb-0">Official published performance records and report cards</p>
+    </div>
+</div>
+
+@if (Model == null || !Model.Any())
+{
+    <div class="card border-0 shadow-sm text-center py-5">
+        <div class="card-body">
+            <i class="fa-solid fa-award fs-1 text-muted mb-3"></i>
+            <h5 class="fw-bold text-dark">No Published Results Available</h5>
+            <p class="text-muted mb-0">Results will appear here once finalized, approved, and officially released by the institution.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        @foreach (var res in Model)
+        {
+            <div class="col-md-6 col-lg-4">
+                <div class="card border-0 shadow-sm h-100 rounded-3">
+                    <div class="card-header bg-white border-bottom-0 pt-3 pb-0 d-flex justify-content-between align-items-center">
+                        <span class="badge bg-secondary-subtle text-secondary fw-semibold px-2 py-1">
+                            @(res.ExamTypeName ?? "Semester")
+                        </span>
+                        <span class="badge @(res.ResultStatus == "Pass" ? "bg-success" : res.ResultStatus == "Fail" ? "bg-danger" : "bg-warning") px-3 py-1">
+                            @res.ResultStatus
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <h5 class="fw-bold text-dark mb-1">@res.ExamName</h5>
+                        <p class="text-muted small mb-3">Exam Code: @res.ExamCode</p>
+
+                        <div class="bg-light p-3 rounded-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="text-muted small">Total Marks:</span>
+                                <span class="fw-bold">@res.MarksObtained.ToString("0.##") / @res.TotalMarks.ToString("0.##")</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="text-muted small">Percentage:</span>
+                                <span class="fw-bold text-primary">@res.Percentage.ToString("0.##")%</span>
+                            </div>
+                            @if (!string.IsNullOrEmpty(res.Grade))
+                            {
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="text-muted small">Overall Grade:</span>
+                                    <span class="badge bg-primary px-2 py-1">@res.Grade</span>
+                                </div>
+                            }
+                            @if (res.PublishedAt.HasValue)
+                            {
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="text-muted small">Released On:</span>
+                                    <span class="small text-muted">@res.PublishedAt.Value.ToString("dd MMM yyyy")</span>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar @(res.ResultStatus == "Pass" ? "bg-success" : "bg-danger")" role="progressbar" style="width: @Math.Min(100, Math.Max(0, (int)res.Percentage))%"></div>
+                        </div>
+                    </div>
+                    <div class="card-footer bg-white border-top-0 pb-3 pt-0">
+                        <a asp-action="ExamMarksheet" asp-route-examId="@res.ExamId" class="btn btn-outline-primary btn-sm w-100 rounded-pill">
+                            <i class="fa-solid fa-file-invoice me-1"></i>View Full Marksheet
+                        </a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

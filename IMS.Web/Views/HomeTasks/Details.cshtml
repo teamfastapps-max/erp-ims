@@ -1,182 +1,179 @@
 @model IMS.Models.HomeTask.HomeTaskDetailsViewModel
 @{
-    ViewData["Title"] = "Home Task Details";
-
-    var isOverdue = Model.Task.HT_DueDate < DateTime.Today;
+    ViewData["Title"] = "Home Task Details & Grading";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="mb-0"><i class="bi bi-journal-text me-2"></i>Home Task Details</h3>
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-clipboard-check text-primary me-2"></i>@Model.Task.HT_Title</h4>
+        <p class="text-muted small mb-0">@Model.Task.BatchName &bull; @Model.Task.SubjectName</p>
+    </div>
     <div class="d-flex gap-2">
-        <a asp-controller="HomeTasks" asp-action="Edit" asp-route-id="@Model.Task.HT_Id" class="btn btn-primary">
+        <a asp-action="Edit" asp-route-id="@Model.Task.HT_Id" class="btn btn-outline-primary">
             <i class="bi bi-pencil me-1"></i> Edit Task
         </a>
-        <a asp-controller="HomeTasks" asp-action="Index" class="btn btn-outline-secondary">
+        <a asp-action="Index" class="btn btn-outline-secondary">
             <i class="bi bi-arrow-left me-1"></i> Back to List
         </a>
     </div>
 </div>
 
-<!-- Task Header Card -->
 <div class="card shadow-sm mb-4">
-    <div class="card-body p-4">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-            <div>
-                <h4 class="mb-1 text-primary fw-bold">@Model.Task.HT_Title</h4>
-                <div class="d-flex flex-wrap gap-2 align-items-center">
-                    <span class="badge bg-secondary"><i class="bi bi-collection me-1"></i>@Model.Task.BatchName</span>
-                    <span class="badge bg-info text-dark"><i class="bi bi-book me-1"></i>@Model.Task.SubjectName</span>
-                    @if (Model.Task.HT_IsActive)
-                    {
-                        <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Active</span>
-                    }
-                    else
-                    {
-                        <span class="badge bg-warning text-dark"><i class="bi bi-pause-circle me-1"></i>Inactive</span>
-                    }
-                </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <div class="text-muted small">Status</div>
+                <span class="badge @(Model.Task.HT_Status == "Draft" ? "bg-secondary" : Model.Task.HT_Status == "Closed" ? "bg-dark" : "bg-success")">
+                    @Model.Task.HT_Status
+                </span>
             </div>
-            <div class="text-end">
+            <div class="col-md-3">
+                <div class="text-muted small">Assigned Date</div>
+                <div class="fw-semibold">@Model.Task.HT_AssignedDate.ToString("dd MMM yyyy")</div>
+            </div>
+            <div class="col-md-3">
                 <div class="text-muted small">Due Date</div>
-                <div class="fw-bold @(isOverdue ? "text-danger" : "text-dark") fs-5">
-                    <i class="bi bi-calendar-event me-1"></i>@Model.Task.HT_DueDate.ToString("dd MMM yyyy")
+                <div class="fw-semibold">@Model.Task.HT_DueDate.ToString("dd MMM yyyy")</div>
+            </div>
+            <div class="col-md-3">
+                <div class="text-muted small">Max Marks</div>
+                <div class="fw-semibold">@(Model.Task.HT_MaxMarks?.ToString("0.##") ?? "Unscored")</div>
+            </div>
+            <div class="col-md-6">
+                <div class="text-muted small">Assigned Teacher</div>
+                <div class="fw-semibold">@(Model.Task.TeacherName ?? "-")</div>
+            </div>
+            <div class="col-md-6">
+                <div class="text-muted small">Submission Policy</div>
+                <div>
+                    <span class="badge bg-light text-dark border me-1">Late: @(Model.Task.HT_IsLateAllowed ? "Allowed" : "Blocked")</span>
+                    <span class="badge bg-light text-dark border">Resubmit: @(Model.Task.HT_AllowResubmit ? "Allowed before grading" : "Single attempt")</span>
                 </div>
-                @if (isOverdue)
-                {
-                    <span class="badge bg-danger">Past Due</span>
-                }
             </div>
+            <div class="col-12">
+                <div class="text-muted small">Description &amp; Instructions</div>
+                <div class="border rounded p-3 bg-light mt-1">@Model.Task.HT_Description</div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.Task.HT_AttachmentUrl))
+            {
+                <div class="col-12">
+                    <a href="@Model.Task.HT_AttachmentUrl" target="_blank" class="btn btn-sm btn-outline-info">
+                        <i class="bi bi-paperclip me-1"></i> Open Task Attachment
+                    </a>
+                </div>
+            }
         </div>
-
-        <div class="row g-3 py-3 border-top border-bottom bg-light rounded px-2 my-2">
-            <div class="col-md-3">
-                <span class="text-muted small d-block">Assigned Teacher</span>
-                <strong>@(string.IsNullOrWhiteSpace(Model.Task.TeacherName) ? "Not Assigned" : Model.Task.TeacherName)</strong>
-            </div>
-            <div class="col-md-3">
-                <span class="text-muted small d-block">Max Marks</span>
-                <strong>@(Model.Task.HT_MaxMarks.HasValue ? Model.Task.HT_MaxMarks.Value.ToString("0.##") : "Not Graded")</strong>
-            </div>
-            <div class="col-md-3">
-                <span class="text-muted small d-block">Created On</span>
-                <span>@Model.Task.HT_CreatedAt.ToString("dd MMM yyyy, hh:mm tt")</span>
-            </div>
-            <div class="col-md-3">
-                <span class="text-muted small d-block">Total Submissions</span>
-                <span class="badge bg-primary fs-6">@Model.Task.SubmissionCount</span>
-            </div>
-        </div>
-
-        @if (!string.IsNullOrWhiteSpace(Model.Task.HT_Description))
-        {
-            <div class="mt-3">
-                <h6 class="fw-bold text-secondary">Instructions / Description:</h6>
-                <div class="p-3 bg-white border rounded text-dark" style="white-space: pre-line;">@Model.Task.HT_Description</div>
-            </div>
-        }
-
-        @if (!string.IsNullOrWhiteSpace(Model.Task.HT_AttachmentUrl))
-        {
-            <div class="mt-3">
-                <h6 class="fw-bold text-secondary">Attachment / Resource:</h6>
-                <a href="@Model.Task.HT_AttachmentUrl" target="_blank" class="btn btn-sm btn-outline-primary">
-                    <i class="bi bi-paperclip me-1"></i> Open Attachment
-                </a>
-            </div>
-        }
     </div>
 </div>
 
-<!-- Submissions List -->
 <div class="card shadow-sm">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-        <h5 class="mb-0 text-dark"><i class="bi bi-people me-2"></i>Student Submissions (@Model.Submissions.Count)</h5>
+    <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-people me-2 text-primary"></i>Student Submissions (@Model.Submissions.Count)</span>
     </div>
-    <div class="card-body p-0">
-        @if (!Model.Submissions.Any())
-        {
-            <div class="text-center py-5">
-                <i class="bi bi-inbox text-muted" style="font-size: 2.5rem;"></i>
-                <p class="text-muted mt-2 mb-0">No submissions received yet for this task.</p>
-            </div>
-        }
-        else
-        {
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Student</th>
+                    <th>Submitted On</th>
+                    <th>Answer / Attachment</th>
+                    <th>Status</th>
+                    <th>Marks</th>
+                    <th>Teacher Remarks</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Submissions.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">No student submissions yet.</td></tr>
+                }
+                else
+                {
+                    foreach (var s in Model.Submissions)
+                    {
                         <tr>
-                            <th>Student</th>
-                            <th>Submitted On</th>
-                            <th>Status</th>
-                            <th>Marks Obtained</th>
-                            <th>Attachment</th>
-                            <th>Teacher Feedback</th>
+                            <td>
+                                <strong>@s.StudentName</strong>
+                                <div class="text-muted small">@s.StudentCode @(string.IsNullOrWhiteSpace(s.AdmissionNumber) ? "" : $"• {s.AdmissionNumber}")</div>
+                            </td>
+                            <td>
+                                @s.SubmissionDate.ToString("dd MMM yyyy hh:mm tt")
+                                @if (s.IsLate)
+                                {
+                                    <div><span class="badge bg-warning text-dark">Late</span></div>
+                                }
+                            </td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(s.Content))
+                                {
+                                    <div class="small">@s.Content</div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(s.AttachmentUrl))
+                                {
+                                    <a href="@s.AttachmentUrl" target="_blank" class="small text-decoration-none">
+                                        <i class="bi bi-file-earmark-arrow-down me-1"></i>View Attachment
+                                    </a>
+                                }
+                            </td>
+                            <td>
+                                <span class="badge @(s.Status == "Graded" ? "bg-success" : "bg-primary")">@s.Status</span>
+                            </td>
+                            <td class="fw-semibold">
+                                @(s.MarksObtained.HasValue ? $"{s.MarksObtained.Value:0.##} / {(Model.Task.HT_MaxMarks?.ToString("0.##") ?? "-")}" : "-")
+                            </td>
+                            <td class="small">@(string.IsNullOrWhiteSpace(s.TeacherRemarks) ? "-" : s.TeacherRemarks)</td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-open-grade-modal"
+                                        data-hts-id="@s.HTS_Id"
+                                        data-student-name="@s.StudentName"
+                                        data-marks="@(s.MarksObtained?.ToString("0.##") ?? "")"
+                                        data-remarks="@(s.TeacherRemarks ?? "")">
+                                    <i class="bi bi-award me-1"></i> Grade
+                                </button>
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var sub in Model.Submissions)
-                        {
-                            <tr>
-                                <td>
-                                    <div class="fw-bold">@sub.StudentName</div>
-                                    <small class="text-muted">Code: @sub.StudentCode</small>
-                                </td>
-                                <td>
-                                    <span>@sub.SubmissionDate.ToString("dd MMM yyyy, hh:mm tt")</span>
-                                    @if (sub.SubmissionDate.Date > Model.Task.HT_DueDate.Date)
-                                    {
-                                        <span class="badge bg-warning text-dark ms-1">Late</span>
-                                    }
-                                </td>
-                                <td>
-                                    @if (sub.Status == "Evaluated")
-                                    {
-                                        <span class="badge bg-success">Evaluated</span>
-                                    }
-                                    else if (sub.Status == "Submitted")
-                                    {
-                                        <span class="badge bg-primary">Submitted</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge bg-secondary">@sub.Status</span>
-                                    }
-                                </td>
-                                <td>
-                                    @if (sub.MarksObtained.HasValue)
-                                    {
-                                        <strong>@sub.MarksObtained.Value.ToString("0.##")</strong>
-                                        @if (Model.Task.HT_MaxMarks.HasValue)
-                                        {
-                                            <span class="text-muted small"> / @Model.Task.HT_MaxMarks.Value.ToString("0.##")</span>
-                                        }
-                                    }
-                                    else
-                                    {
-                                        <span class="text-muted">Pending</span>
-                                    }
-                                </td>
-                                <td>
-                                    @if (!string.IsNullOrWhiteSpace(sub.AttachmentUrl))
-                                    {
-                                        <a href="@sub.AttachmentUrl" target="_blank" class="btn btn-sm btn-outline-secondary">
-                                            <i class="bi bi-file-earmark-arrow-down"></i> View File
-                                        </a>
-                                    }
-                                    else
-                                    {
-                                        <span class="text-muted small">None</span>
-                                    }
-                                </td>
-                                <td>
-                                    <small class="text-muted">@(string.IsNullOrWhiteSpace(sub.TeacherRemarks) ? "-" : sub.TeacherRemarks)</small>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
+                    }
+                }
+            </tbody>
+        </table>
     </div>
 </div>
+
+<!-- Grade Submission Modal -->
+<div class="modal fade" id="gradeSubmissionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-award text-primary me-2"></i>Grade Submission — <span id="gradeStudentLabel"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="gradeSubmissionForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="HTS_Id" id="grade_HTS_Id" />
+                <input type="hidden" name="HomeTaskId" value="@Model.Task.HT_Id" />
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="grade_MarksObtained" class="form-label fw-semibold">
+                            Marks Obtained @(Model.Task.HT_MaxMarks.HasValue ? $"(Max {Model.Task.HT_MaxMarks.Value:0.##})" : "")
+                        </label>
+                        <input type="number" step="0.5" min="0" @(Model.Task.HT_MaxMarks.HasValue ? $"max=\"{Model.Task.HT_MaxMarks.Value}\"" : "")
+                               class="form-control" name="MarksObtained" id="grade_MarksObtained" placeholder="Enter marks" />
+                    </div>
+                    <div class="mb-0">
+                        <label for="grade_TeacherRemarks" class="form-label fw-semibold">Teacher Feedback / Remarks</label>
+                        <textarea class="form-control" rows="3" name="TeacherRemarks" id="grade_TeacherRemarks" placeholder="Constructive feedback for student and guardian..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btnSaveGrade">Save Grade &amp; Feedback</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/hometasks.js"></script>
+}

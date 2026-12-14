@@ -19,7 +19,7 @@ namespace IMS.DAL
         }
 
         public async Task<(List<HomeTask> Items, int TotalCount)> GetPagedAsync(
-            Guid tenantId, Guid? batchId, Guid? subjectId, string? status, string? search, int pageNumber, int pageSize)
+            Guid tenantId, Guid? batchId, Guid? subjectId, string? status, string? search, int pageNumber, int pageSize, Guid? teacherId = null)
         {
             using var conn = _dbHelper.GetConnection();
             using var cmd = _dbHelper.CreateCommand("SP_HomeTasks_GetPaged", conn);
@@ -27,6 +27,7 @@ namespace IMS.DAL
             cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
             cmd.Parameters.Add("@BatchId", SqlDbType.UniqueIdentifier).Value = (object?)batchId ?? DBNull.Value;
             cmd.Parameters.Add("@SubjectId", SqlDbType.UniqueIdentifier).Value = (object?)subjectId ?? DBNull.Value;
+            cmd.Parameters.Add("@TeacherId", SqlDbType.UniqueIdentifier).Value = (object?)teacherId ?? DBNull.Value;
             cmd.Parameters.Add("@Status", SqlDbType.NVarChar, 20).Value = (object?)status ?? DBNull.Value;
             cmd.Parameters.Add("@Search", SqlDbType.NVarChar, 200).Value = (object?)search ?? DBNull.Value;
             cmd.Parameters.Add("@PageNumber", SqlDbType.Int).Value = pageNumber;
@@ -122,7 +123,8 @@ namespace IMS.DAL
                     AttachmentUrl = reader["HTS_AttachmentUrl"] as string,
                     MarksObtained = reader["HTS_MarksObtained"] != DBNull.Value ? reader.GetDecimal(reader.GetOrdinal("HTS_MarksObtained")) : null,
                     TeacherRemarks = reader["HTS_TeacherRemarks"] as string,
-                    Status = reader["HTS_Status"] as string ?? ""
+                    Status = reader["HTS_Status"] as string ?? "",
+                    IsLate = HasCol(reader, "HTS_IsLate") && Convert.ToBoolean(reader["HTS_IsLate"])
                 });
             }
 
@@ -147,6 +149,7 @@ namespace IMS.DAL
             cmd.Parameters.Add("@HT_BatchId", SqlDbType.UniqueIdentifier).Value = task.HT_BatchId;
             cmd.Parameters.Add("@HT_SubjectId", SqlDbType.UniqueIdentifier).Value = task.HT_SubjectId;
             cmd.Parameters.Add("@HT_TeacherId", SqlDbType.UniqueIdentifier).Value = (object?)task.HT_TeacherId ?? DBNull.Value;
+            cmd.Parameters.Add("@HT_AcademicYearId", SqlDbType.UniqueIdentifier).Value = (object?)task.HT_AcademicYearId ?? DBNull.Value;
             cmd.Parameters.Add("@HT_Title", SqlDbType.NVarChar, 200).Value = task.HT_Title;
             cmd.Parameters.Add("@HT_Description", SqlDbType.NVarChar, -1).Value = task.HT_Description;
             cmd.Parameters.Add("@HT_AssignedDate", SqlDbType.Date).Value = task.HT_AssignedDate;
@@ -154,6 +157,8 @@ namespace IMS.DAL
             cmd.Parameters.Add("@HT_AttachmentUrl", SqlDbType.NVarChar, 500).Value = (object?)task.HT_AttachmentUrl ?? DBNull.Value;
             cmd.Parameters.Add("@HT_MaxMarks", SqlDbType.Decimal).Value = (object?)task.HT_MaxMarks ?? DBNull.Value;
             cmd.Parameters.Add("@HT_Status", SqlDbType.NVarChar, 20).Value = task.HT_Status;
+            cmd.Parameters.Add("@HT_IsLateAllowed", SqlDbType.Bit).Value = task.HT_IsLateAllowed;
+            cmd.Parameters.Add("@HT_AllowResubmit", SqlDbType.Bit).Value = task.HT_AllowResubmit;
 
             await conn.OpenAsync();
             await cmd.ExecuteNonQueryAsync();
@@ -170,6 +175,7 @@ namespace IMS.DAL
             cmd.Parameters.Add("@HT_BatchId", SqlDbType.UniqueIdentifier).Value = task.HT_BatchId;
             cmd.Parameters.Add("@HT_SubjectId", SqlDbType.UniqueIdentifier).Value = task.HT_SubjectId;
             cmd.Parameters.Add("@HT_TeacherId", SqlDbType.UniqueIdentifier).Value = (object?)task.HT_TeacherId ?? DBNull.Value;
+            cmd.Parameters.Add("@HT_AcademicYearId", SqlDbType.UniqueIdentifier).Value = (object?)task.HT_AcademicYearId ?? DBNull.Value;
             cmd.Parameters.Add("@HT_Title", SqlDbType.NVarChar, 200).Value = task.HT_Title;
             cmd.Parameters.Add("@HT_Description", SqlDbType.NVarChar, -1).Value = task.HT_Description;
             cmd.Parameters.Add("@HT_AssignedDate", SqlDbType.Date).Value = task.HT_AssignedDate;
@@ -177,6 +183,8 @@ namespace IMS.DAL
             cmd.Parameters.Add("@HT_AttachmentUrl", SqlDbType.NVarChar, 500).Value = (object?)task.HT_AttachmentUrl ?? DBNull.Value;
             cmd.Parameters.Add("@HT_MaxMarks", SqlDbType.Decimal).Value = (object?)task.HT_MaxMarks ?? DBNull.Value;
             cmd.Parameters.Add("@HT_Status", SqlDbType.NVarChar, 20).Value = task.HT_Status;
+            cmd.Parameters.Add("@HT_IsLateAllowed", SqlDbType.Bit).Value = task.HT_IsLateAllowed;
+            cmd.Parameters.Add("@HT_AllowResubmit", SqlDbType.Bit).Value = task.HT_AllowResubmit;
 
             await conn.OpenAsync();
             var rows = (int)await cmd.ExecuteScalarAsync();
@@ -206,6 +214,38 @@ namespace IMS.DAL
             await conn.OpenAsync();
             var rows = (int)await cmd.ExecuteScalarAsync();
             return rows > 0;
+        }
+
+        public async Task<bool> GradeSubmissionAsync(Guid submissionId, Guid tenantId, decimal? marksObtained, string? teacherRemarks, Guid evaluatedBy)
+        {
+            using var conn = _dbHelper.GetConnection();
+            using var cmd = _dbHelper.CreateCommand("SP_HomeTasks_GradeSubmission", conn);
+            cmd.Parameters.Add("@HTS_Id", SqlDbType.UniqueIdentifier).Value = submissionId;
+            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            cmd.Parameters.Add("@MarksObtained", SqlDbType.Decimal).Value = (object?)marksObtained ?? DBNull.Value;
+            cmd.Parameters.Add("@TeacherRemarks", SqlDbType.NVarChar, 1000).Value = (object?)teacherRemarks ?? DBNull.Value;
+            cmd.Parameters.Add("@EvaluatedBy", SqlDbType.UniqueIdentifier).Value = evaluatedBy;
+
+            await conn.OpenAsync();
+            var res = await cmd.ExecuteScalarAsync();
+            return res != null && Convert.ToInt32(res) > 0;
+        }
+
+        public async Task<int> GetSubmissionCountAsync(Guid homeTaskId)
+        {
+            using var conn = _dbHelper.GetConnection();
+            using var cmd = new SqlCommand("SELECT COUNT(1) FROM dbo.HomeTaskSubmissions_HTS WHERE HTS_HomeTaskId = @Id", conn);
+            cmd.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = homeTaskId;
+            await conn.OpenAsync();
+            var res = await cmd.ExecuteScalarAsync();
+            return res != null && res != DBNull.Value ? Convert.ToInt32(res) : 0;
+        }
+
+        private static bool HasCol(SqlDataReader r, string name)
+        {
+            for (int i = 0; i < r.FieldCount; i++)
+                if (string.Equals(r.GetName(i), name, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
     }
 }

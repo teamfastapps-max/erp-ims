@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using IMS.DAL.Interfaces;
 using IMS.Helpers.Constants;
+using IMS.Models.Academic;
 using IMS.Models.Common.Dropdown;
 using IMS.Models.Entities;
 using IMS.Models.ViewModels;
@@ -17,12 +18,27 @@ namespace IMS.Services
         private readonly IEnrollmentDAL _repo;
         private readonly IMasterService _masterService;
         private readonly IDropdownService _dropdownService;
+        private readonly IStudentDAL _studentDal;
+        private readonly IFeeStructureDAL? _feeStructureDAL;
+        private readonly IFeeStructureItemDAL? _feeStructureItemDAL;
+        private readonly IAdmissionWindowService? _windowService;
 
-        public EnrollmentService(IEnrollmentDAL repo, IMasterService masterService, IDropdownService dropdownService)
+        public EnrollmentService(
+            IEnrollmentDAL repo,
+            IMasterService masterService,
+            IDropdownService dropdownService,
+            IStudentDAL studentDal,
+            IFeeStructureDAL? feeStructureDAL = null,
+            IFeeStructureItemDAL? feeStructureItemDAL = null,
+            IAdmissionWindowService? windowService = null)
         {
             _repo = repo;
             _masterService = masterService;
             _dropdownService = dropdownService;
+            _studentDal = studentDal;
+            _feeStructureDAL = feeStructureDAL;
+            _feeStructureItemDAL = feeStructureItemDAL;
+            _windowService = windowService;
         }
 
         public async Task<EnrollmentIndexViewModel> GetListAsync(Guid tenantId, string? searchTerm, Guid? academicYearId,
@@ -147,7 +163,7 @@ namespace IMS.Services
             return vm;
         }
 
-        public async Task<ServiceResult> CreateAsync(EnrollmentFormViewModel model, Guid tenantId)
+        public async Task<ServiceResult> CreateAsync(EnrollmentFormViewModel model, Guid tenantId, AdmissionWindowUserContext? windowUser = null)
         {
             if (model.E_StudentId == Guid.Empty)
                 return ServiceResult.Fail("Please select a student.");
@@ -155,11 +171,61 @@ namespace IMS.Services
             if (model.E_AcademicYearId == Guid.Empty)
                 return ServiceResult.Fail("Please select an academic year.");
 
-            if (await _repo.IsDuplicateAsync(tenantId, model.E_StudentId, model.E_AcademicYearId, model.E_ClassId, model.E_BatchId, model.E_CourseId, null))
-                return ServiceResult.Fail("This student is already enrolled in this class/batch for the selected academic year.");
-
             var entity = MapToEntity(model, tenantId, Guid.NewGuid());
+            AdmissionWindowEnforcementOutcome? winOutcome = null;
+            if (_windowService != null)
+            {
+                winOutcome = await _windowService.EnforceAsync(
+                    tenantId,
+                    model.E_AcademicYearId,
+                    model.E_EnrollmentType,
+                    windowUser,
+                    model.WindowOverrideRequested,
+                    model.WindowOverrideReason,
+                    "Enrollment.Create",
+                    null,
+                    entity.E_Id,
+                    model.E_StudentId,
+                    null);
+
+                if (!winOutcome.Allowed)
+                {
+                    return new ServiceResult
+                    {
+                        Success = false,
+                        Message = winOutcome.Message,
+                        Data = new { httpStatusCode = winOutcome.HttpStatusCode, overrideAvailable = winOutcome.CheckResult.OverrideAvailable }
+                    };
+                }
+            }
+
+            if (await _repo.IsDuplicateAsync(tenantId, model.E_StudentId, model.E_AcademicYearId, model.E_ClassId, model.E_BatchId, model.E_CourseId, null))
+                return ServiceResult.Fail("This student already has an active enrollment in this academic year.");
+
+            if (model.E_BatchId.HasValue && model.E_BatchId.Value != Guid.Empty)
+            {
+                var cap = await _repo.GetBatchCapacityAsync(model.E_BatchId.Value, tenantId);
+                if (cap != null && cap.IsFull)
+                    return ServiceResult.Fail($"Batch '{cap.BatchName}' is at full seat capacity ({cap.EnrolledCount}/{cap.Capacity}).");
+            }
+
             var id = await _repo.CreateAsync(entity);
+            if (_windowService != null && winOutcome != null)
+                await _windowService.LinkEnrollmentWindowAsync(id, winOutcome.EffectiveWindowId, winOutcome.OverrideUsed, winOutcome.OverrideReason);
+
+            // Create initial Fee Invoice & Assignment when a Fee Structure is linked
+            if (entity.E_FeeStructureId.HasValue && entity.E_FeeStructureId.Value != Guid.Empty)
+            {
+                try
+                {
+                    // Load items/structure cleanly via repository helper if available
+                    var capInfo = await BuildBasicBreakdownAsync(entity.E_FeeStructureId.Value, entity.E_EnrollmentType ?? "New Admission", tenantId);
+                    if (capInfo != null)
+                        await _repo.AssignFeeInvoiceForEnrollmentAsync(tenantId, entity.E_StudentId, entity.E_FeeStructureId.Value, capInfo, entity.E_EnrollmentDate, entity.E_Remarks);
+                }
+                catch { }
+            }
+
             return ServiceResult.Ok("Enrollment created successfully.", id);
         }
 
@@ -175,13 +241,43 @@ namespace IMS.Services
                 return ServiceResult.Fail("Please select an academic year.");
 
             if (await _repo.IsDuplicateAsync(tenantId, model.E_StudentId, model.E_AcademicYearId, model.E_ClassId, model.E_BatchId, model.E_CourseId, model.E_Id))
-                return ServiceResult.Fail("This student is already enrolled in this class/batch for the selected academic year.");
+                return ServiceResult.Fail("This student already has an active enrollment in this academic year.");
+
+            if (model.E_BatchId.HasValue && model.E_BatchId.Value != Guid.Empty)
+            {
+                var existing = await _repo.GetByIdAsync(model.E_Id.Value, tenantId);
+                if (existing == null || existing.E_BatchId != model.E_BatchId)
+                {
+                    var cap = await _repo.GetBatchCapacityAsync(model.E_BatchId.Value, tenantId);
+                    if (cap != null && cap.IsFull)
+                        return ServiceResult.Fail($"Batch '{cap.BatchName}' is at full seat capacity ({cap.EnrolledCount}/{cap.Capacity}).");
+                }
+            }
 
             var entity = MapToEntity(model, tenantId, model.E_Id.Value);
             var success = await _repo.UpdateAsync(entity);
             return success
                 ? ServiceResult.Ok("Enrollment updated successfully.", model.E_Id)
                 : ServiceResult.Fail("Enrollment not found or could not be updated.");
+        }
+
+        public async Task<ServiceResult> WithdrawAsync(Guid id, string reason, Guid tenantId, Guid performedBy)
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+                return ServiceResult.Fail("Please provide a reason for withdrawing this enrollment.");
+
+            var res = await _repo.WithdrawAsync(id, tenantId, reason.Trim(), performedBy);
+            return res.Success ? ServiceResult.Ok(res.Message, id) : ServiceResult.Fail(res.Message);
+        }
+
+        private async Task<AdmissionFeeBreakdownResult?> BuildBasicBreakdownAsync(Guid feeStructureId, string admissionType, Guid tenantId)
+        {
+            if (_feeStructureDAL == null || _feeStructureItemDAL == null) return null;
+            var structure = await _feeStructureDAL.GetByIdAsync(feeStructureId, tenantId);
+            if (structure == null) return null;
+            var items = await _feeStructureItemDAL.GetByFeeStructureIdAsync(feeStructureId);
+            if (items == null || items.Count == 0) return null;
+            return IMS.Services.Admission.AdmissionFeeCalculator.Calculate(structure, items, null, admissionType);
         }
 
         public async Task<ServiceResult> DeleteAsync(Guid id, Guid tenantId)
@@ -286,5 +382,217 @@ namespace IMS.Services
             E_FeeStructureId = m.E_FeeStructureId,
             E_Remarks = string.IsNullOrWhiteSpace(m.E_Remarks) ? null : m.E_Remarks.Trim()
         };
+
+        public async Task<StudentPromotionRequestViewModel?> GetPromotionFormForStudentAsync(Guid studentId, Guid tenantId)
+        {
+            var student = await _studentDal.GetByIdAsync(studentId, tenantId);
+            if (student == null) return null;
+
+            var activeEnrollment = await _repo.GetActiveEnrollmentByStudentAsync(studentId, tenantId);
+            var nextClassId = GetNextClassIdInSequence(student.S_ClassId) ?? student.S_ClassId ?? Guid.Empty;
+
+            var vm = new StudentPromotionRequestViewModel
+            {
+                StudentId = student.S_Id,
+                StudentName = $"{student.S_FirstName} {student.S_LastName}".Trim(),
+                StudentCode = student.S_StudentCode,
+                AdmissionNumber = student.S_AdmissionNumber,
+                CurrentBranchId = student.S_BranchId,
+                CurrentBranchName = HardcodedMasterData.GetBranchName(student.S_BranchId),
+                CurrentAcademicYearId = activeEnrollment?.E_AcademicYearId,
+                CurrentAcademicYearName = activeEnrollment?.AcademicYearName ?? "-",
+                CurrentClassId = student.S_ClassId,
+                CurrentClassName = HardcodedMasterData.GetClassName(student.S_ClassId),
+                CurrentSectionId = student.S_SectionId,
+                CurrentSectionName = HardcodedMasterData.GetSectionName(student.S_SectionId),
+                CurrentRollNumber = activeEnrollment?.E_RollNumber ?? "-",
+                NextClassId = nextClassId,
+                NextSectionId = student.S_SectionId,
+                NewRollNumber = activeEnrollment?.E_RollNumber,
+                EnrollmentType = "Promotion",
+                AcademicYearOptions = GetDropdownSelectList("AcademicYear"),
+                ClassOptions = HardcodedMasterData.GetClassSelectList(nextClassId),
+                SectionOptions = HardcodedMasterData.GetSectionSelectList(student.S_SectionId),
+                EnrollmentTypeOptions = HardcodedMasterData.GetEnrollmentTypeSelectList("Promotion"),
+                FeeStructureOptions = GetDropdownSelectList("FeeStructure")
+            };
+
+            return vm;
+        }
+
+        public async Task<ServiceResult> PromoteStudentAsync(StudentPromotionRequestViewModel model, Guid tenantId)
+        {
+            if (model.StudentId == Guid.Empty)
+                return ServiceResult.Fail("Student is required.");
+
+            if (model.NextAcademicYearId == Guid.Empty)
+                return ServiceResult.Fail("Please select the destination academic year.");
+
+            if (model.NextClassId == Guid.Empty)
+                return ServiceResult.Fail("Please select the destination class / grade.");
+
+            var currentYearId = model.CurrentAcademicYearId ?? Guid.Empty;
+            if (currentYearId == Guid.Empty)
+            {
+                var active = await _repo.GetActiveEnrollmentByStudentAsync(model.StudentId, tenantId);
+                if (active != null) currentYearId = active.E_AcademicYearId;
+            }
+
+            var (success, message, newId) = await _repo.PromoteSingleStudentAsync(
+                tenantId,
+                model.StudentId,
+                currentYearId,
+                model.NextAcademicYearId,
+                model.NextClassId,
+                model.NextSectionId,
+                model.NewRollNumber,
+                model.EnrollmentType,
+                model.NextFeeStructureId,
+                model.Remarks,
+                model.CurrentBranchId
+            );
+
+            return success
+                ? ServiceResult.Ok(message, newId)
+                : ServiceResult.Fail(message);
+        }
+
+        public async Task<List<StudentEnrollmentHistoryViewModel>> GetEnrollmentHistoryAsync(Guid studentId, Guid tenantId)
+        {
+            return await _repo.GetEnrollmentHistoryByStudentIdAsync(studentId, tenantId);
+        }
+
+        public async Task<BulkPromotionIndexViewModel> GetBulkPromotionViewModelAsync(
+            Guid tenantId, Guid? sourceBranchId, Guid? sourceAcademicYearId, Guid? sourceClassId, Guid? sourceSectionId)
+        {
+            var vm = new BulkPromotionIndexViewModel
+            {
+                SourceBranchId = sourceBranchId,
+                SourceAcademicYearId = sourceAcademicYearId,
+                SourceClassId = sourceClassId,
+                SourceSectionId = sourceSectionId,
+                BranchOptions = HardcodedMasterData.GetBranchSelectList(sourceBranchId),
+                AcademicYearOptions = GetDropdownSelectList("AcademicYear", sourceAcademicYearId?.ToString()),
+                ClassOptions = HardcodedMasterData.GetClassSelectList(sourceClassId),
+                SectionOptions = HardcodedMasterData.GetSectionSelectList(sourceSectionId),
+                FeeStructureOptions = GetDropdownSelectList("FeeStructure"),
+                DefaultEnrollmentType = "Promotion"
+            };
+
+            if (sourceClassId.HasValue)
+            {
+                var nextClass = GetNextClassIdInSequence(sourceClassId.Value);
+                vm.TargetClassId = nextClass ?? sourceClassId.Value;
+                vm.TargetSectionId = sourceSectionId;
+            }
+
+            if (sourceAcademicYearId.HasValue && sourceClassId.HasValue)
+            {
+                vm.Students = await _repo.GetStudentsForPromotionAsync(
+                    tenantId, sourceBranchId, sourceAcademicYearId.Value, sourceClassId.Value, sourceSectionId);
+            }
+
+            return vm;
+        }
+
+        public async Task<List<BulkPromotionStudentItemViewModel>> GetStudentsForPromotionAsync(
+            Guid tenantId, Guid? branchId, Guid academicYearId, Guid classId, Guid? sectionId)
+        {
+            return await _repo.GetStudentsForPromotionAsync(tenantId, branchId, academicYearId, classId, sectionId);
+        }
+
+        public async Task<BulkPromotionResultViewModel> ProcessBulkPromotionAsync(BulkPromotionSubmitViewModel model, Guid tenantId)
+        {
+            var res = new BulkPromotionResultViewModel();
+            if (model.Students == null || model.Students.Count == 0)
+            {
+                res.Success = false;
+                res.Message = "No students selected for promotion.";
+                return res;
+            }
+
+            var selected = model.Students.Where(s => s.IsSelected).ToList();
+            if (selected.Count == 0)
+            {
+                res.Success = false;
+                res.Message = "Please select at least one student.";
+                return res;
+            }
+
+            res.TotalCount = selected.Count;
+
+            foreach (var student in selected)
+            {
+                if (student.AlreadyEnrolledInNextYear)
+                {
+                    res.SkippedCount++;
+                    res.Errors.Add($"{student.FullName} is already enrolled in the destination year.");
+                    continue;
+                }
+
+                Guid targetClassId = model.TargetClassId;
+                string enrollmentType = "Promotion";
+
+                if (string.Equals(student.Action, "Repeat", StringComparison.OrdinalIgnoreCase))
+                {
+                    enrollmentType = "Repeat";
+                    var st = await _studentDal.GetByIdAsync(student.StudentId, tenantId);
+                    if (st?.S_ClassId != null) targetClassId = st.S_ClassId.Value;
+                }
+                else if (string.Equals(student.Action, "Leave", StringComparison.OrdinalIgnoreCase))
+                {
+                    var current = await _repo.GetActiveEnrollmentByStudentAsync(student.StudentId, tenantId);
+                    if (current != null)
+                    {
+                        current.E_Status = "Withdrawn";
+                        current.E_CompletionDate = DateTime.Today;
+                        await _repo.UpdateAsync(current);
+                    }
+                    res.RetainedCount++;
+                    continue;
+                }
+
+                var (success, msg, _) = await _repo.PromoteSingleStudentAsync(
+                    tenantId,
+                    student.StudentId,
+                    model.SourceAcademicYearId,
+                    model.TargetAcademicYearId,
+                    targetClassId,
+                    student.TargetSectionId ?? model.TargetSectionId,
+                    student.NextRollNumber ?? student.CurrentRollNumber,
+                    enrollmentType,
+                    model.TargetFeeStructureId,
+                    $"Bulk {enrollmentType} processed on {DateTime.Today:dd-MMM-yyyy}",
+                    model.TargetBranchId
+                );
+
+                if (success)
+                {
+                    if (enrollmentType == "Promotion") res.PromotedCount++;
+                    else res.RetainedCount++;
+                }
+                else
+                {
+                    res.SkippedCount++;
+                    res.Errors.Add($"{student.FullName}: {msg}");
+                }
+            }
+
+            res.Success = res.PromotedCount > 0 || res.RetainedCount > 0;
+            res.Message = $"Promotion completed. {res.PromotedCount} promoted, {res.RetainedCount} retained, {res.SkippedCount} skipped.";
+            return res;
+        }
+
+        private static Guid? GetNextClassIdInSequence(Guid? currentClassId)
+        {
+            if (!currentClassId.HasValue) return null;
+            var classes = HardcodedMasterData.Classes;
+            var idx = classes.FindIndex(c => c.Id == currentClassId.Value);
+            if (idx >= 0 && idx < classes.Count - 1)
+            {
+                return classes[idx + 1].Id;
+            }
+            return null;
+        }
     }
 }

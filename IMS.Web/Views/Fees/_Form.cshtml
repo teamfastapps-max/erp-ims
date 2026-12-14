@@ -7,13 +7,13 @@
 
 <div class="row g-3">
     <div class="col-md-4">
-        <label for="FS_Name" class="form-label fw-medium">Name <span class="text-danger">*</span></label>
-        @Html.TextBoxFor(m => m.FS_Name, new { @class = "form-control", placeholder = "e.g. Annual Tuition 2026-27", maxlength = "150" })
+        <label for="FS_Name" class="form-label">Name <span class="text-danger">*</span></label>
+        @Html.TextBoxFor(m => m.FS_Name, new { @class = "form-control", maxlength = "150" })
         <div class="text-danger small field-error" data-for="FS_Name"></div>
     </div>
     <div class="col-md-4">
-        <label for="FS_Code" class="form-label fw-medium">Code <span class="text-danger">*</span></label>
-        @Html.TextBoxFor(m => m.FS_Code, new { @class = "form-control", placeholder = "e.g. FS-2026-A", maxlength = "50" })
+        <label for="FS_Code" class="form-label">Code <span class="text-danger">*</span></label>
+        @Html.TextBoxFor(m => m.FS_Code, new { @class = "form-control", maxlength = "50" })
         <div class="text-danger small field-error" data-for="FS_Code"></div>
     </div>
     <div class="col-md-4">
@@ -45,31 +45,60 @@
         </select>
         <div class="text-danger small field-error" data-for="FS_IsActive"></div>
     </div>
+    <div class="col-md-3">
+        <label for="FS_AdmissionType" class="form-label fw-medium">Admission Type Rule</label>
+        <select id="FS_AdmissionType" name="FS_AdmissionType" class="form-select">
+            <!option value="All" @(Model.FS_AdmissionType == "All" ? "selected" : "")>All Admissions</!option>
+            <!option value="New Admission" @(Model.FS_AdmissionType == "New Admission" ? "selected" : "")>New Admission Only</!option>
+            <!option value="Readmission" @(Model.FS_AdmissionType == "Readmission" ? "selected" : "")>Readmission Only</!option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label for="FS_TaxPercentage" class="form-label fw-medium">Tax / GST (%)</label>
+        @Html.TextBoxFor(m => m.FS_TaxPercentage, new { @class = "form-control", type = "number", min = "0", max = "100", step = "0.01" })
+    </div>
+    <div class="col-md-2">
+        <label for="FS_LateFeeAmount" class="form-label fw-medium">Late Fee (₹)</label>
+        @Html.TextBoxFor(m => m.FS_LateFeeAmount, new { @class = "form-control", type = "number", min = "0", step = "0.01" })
+    </div>
+    <div class="col-md-2">
+        <label for="FS_LateFeeGraceDays" class="form-label fw-medium">Grace Days</label>
+        @Html.TextBoxFor(m => m.FS_LateFeeGraceDays, new { @class = "form-control", type = "number", min = "0" })
+    </div>
+    <div class="col-md-3">
+        <label for="FS_AllowInstallments" class="form-label">Installment Plan</label>
+        <div class="input-group">
+            <div class="input-group-text">
+                <input class="form-check-input mt-0" type="checkbox" id="FS_AllowInstallments" name="FS_AllowInstallments" value="true" @(Model.FS_AllowInstallments ? "checked" : "") />
+            </div>
+            <input type="number" name="FS_FirstInstallmentPercent" id="FS_FirstInstallmentPercent" class="form-control" min="1" max="100" step="0.5" value="@(Model.FS_FirstInstallmentPercent > 0 ? Model.FS_FirstInstallmentPercent : 50)" title="First Installment %" />
+            <input type="number" name="FS_InstallmentCount" id="FS_InstallmentCount" class="form-control" min="1" max="12" value="@(Model.FS_InstallmentCount > 0 ? Model.FS_InstallmentCount : 1)" title="Total Installments" />
+        </div>
+    </div>
     <div class="col-md-12">
-        <label for="FS_Description" class="form-label fw-medium">Description</label>
-        @Html.TextAreaFor(m => m.FS_Description, new { @class = "form-control", rows = "2", placeholder = "Enter fee structure notes or remarks" })
+        <label for="FS_Description" class="form-label">Description</label>
+        @Html.TextAreaFor(m => m.FS_Description, new { @class = "form-control", rows = "2" })
     </div>
 </div>
 
-<div class="card border-0 bg-light mt-4 shadow-sm">
-    <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
-        <h6 class="mb-0 fw-bold text-primary"><i class="fa-solid fa-list-check me-2"></i>Fee Structure Items / Breakdown</h6>
-        <button type="button" id="addFeeItemBtn" class="btn btn-sm btn-outline-primary">
-            <i class="fa-solid fa-plus me-1"></i> Add Fee Item
-        </button>
+<div class="ims-card mt-4">
+    <div class="ims-card-head">
+        <h2 class="ims-card-title">Fee Items Breakdown</h2>
+        <button type="button" id="addFeeItemBtn" class="ims-btn ims-btn-sm">+ Add Item</button>
     </div>
-    <div class="card-body p-3">
-        <div class="table-responsive">
-            <table class="table table-sm table-bordered align-middle bg-white mb-0" id="feeItemsTable">
-                <thead class="table-light">
-                    <tr>
-                        <th style="min-width: 220px;">Fee Category <span class="text-danger">*</span></th>
-                        <th style="width: 160px;">Amount <span class="text-danger">*</span></th>
-                        <th style="width: 140px;">Due Days</th>
-                        <th style="width: 160px;">Requirement</th>
-                        <th style="width: 60px;" class="text-center">Action</th>
-                    </tr>
-                </thead>
+    <div class="ims-table-wrap">
+        <table class="ims-table" id="feeItemsTable">
+            <thead>
+                <tr>
+                    <th style="min-width: 200px;">Fee Category *</th>
+                    <th style="width: 140px;">Amount *</th>
+                    <th style="width: 100px;">Due Days</th>
+                    <th style="width: 120px;">Applicable For</th>
+                    <th style="width: 110px;">At Admission?</th>
+                    <th style="width: 120px;">Requirement</th>
+                    <th style="width: 60px;" class="text-center">Action</th>
+                </tr>
+            </thead>
                 <tbody id="feeItemsContainer">
                     @if (Model.Items != null && Model.Items.Count > 0)
                     {
@@ -88,13 +117,29 @@
                                 </td>
                                 <td>
                                     <div class="input-group input-group-sm">
-                                        <span class="input-group-text"><i class="fa-solid fa-indian-rupee-sign"></i></span>
-                                        <input type="number" name="Items[@i].FSI_Amount" class="form-control form-control-sm fee-amount-input" min="0" step="0.01" value="@Model.Items[i].FSI_Amount" placeholder="0.00" />
+                                        <span class="input-group-text">₹</span>
+                                        <input type="number" name="Items[@i].FSI_Amount" class="form-control form-control-sm fee-amount-input" min="0" step="0.01" value="@Model.Items[i].FSI_Amount" />
                                     </div>
                                     <div class="text-danger small field-error" data-for="Items[@i].FSI_Amount"></div>
                                 </td>
                                 <td>
-                                    <input type="number" name="Items[@i].FSI_DueDays" class="form-control form-control-sm" min="0" value="@Model.Items[i].FSI_DueDays" placeholder="e.g. 15" />
+                                    <input type="number" name="Items[@i].FSI_DueDays" class="form-control form-control-sm" min="0" value="@Model.Items[i].FSI_DueDays" />
+                                </td>
+                                <td>
+                                    <select name="Items[@i].FSI_ApplicableFor" class="form-select form-select-sm applicable-select">
+                                        <!option value="All" @(Model.Items[i].FSI_ApplicableFor == "All" ? "selected" : "")>All</!option>
+                                        <!option value="New Admission" @(Model.Items[i].FSI_ApplicableFor == "New Admission" ? "selected" : "")>New Admission</!option>
+                                        <!option value="Readmission" @(Model.Items[i].FSI_ApplicableFor == "Readmission" ? "selected" : "")>Readmission</!option>
+                                        <!option value="Transport" @(Model.Items[i].FSI_ApplicableFor == "Transport" ? "selected" : "")>Transport</!option>
+                                        <!option value="Hostel" @(Model.Items[i].FSI_ApplicableFor == "Hostel" ? "selected" : "")>Hostel</!option>
+                                    </select>
+                                </td>
+                                <td class="text-center">
+                                    <select name="Items[@i].FSI_IsAdmissionTime" class="form-select form-select-sm admtime-select">
+                                        <!option value="true" @(Model.Items[i].FSI_IsAdmissionTime ? "selected" : "")>Yes (Upfront)</!option>
+                                        <!option value="false" @(!Model.Items[i].FSI_IsAdmissionTime ? "selected" : "")>Later Term</!option>
+                                    </select>
+                                    <input type="hidden" name="Items[@i].FSI_InstallmentNo" value="@(Model.Items[i].FSI_InstallmentNo > 0 ? Model.Items[i].FSI_InstallmentNo : 1)" />
                                 </td>
                                 <td>
                                     <select name="Items[@i].FSI_IsMandatory" class="form-select form-select-sm mandatory-select">
@@ -103,8 +148,8 @@
                                     </select>
                                 </td>
                                 <td class="text-center">
-                                    <button type="button" class="btn btn-sm btn-outline-danger remove-fee-item" title="Remove Item">
-                                        <i class="fa-solid fa-trash-can"></i>
+                                    <button type="button" class="ims-icon-btn danger remove-fee-item" title="Remove item">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
                                     </button>
                                 </td>
                             </tr>
@@ -121,13 +166,29 @@
                             </td>
                             <td>
                                 <div class="input-group input-group-sm">
-                                    <span class="input-group-text"><i class="fa-solid fa-indian-rupee-sign"></i></span>
-                                    <input type="number" name="Items[0].FSI_Amount" class="form-control form-control-sm fee-amount-input" min="0" step="0.01" value="" placeholder="0.00" />
+                                    <span class="input-group-text">₹</span>
+                                    <input type="number" name="Items[0].FSI_Amount" class="form-control form-control-sm fee-amount-input" min="0" step="0.01" value="" />
                                 </div>
                                 <div class="text-danger small field-error" data-for="Items[0].FSI_Amount"></div>
                             </td>
                             <td>
-                                <input type="number" name="Items[0].FSI_DueDays" class="form-control form-control-sm" min="0" value="0" placeholder="e.g. 15" />
+                                <input type="number" name="Items[0].FSI_DueDays" class="form-control form-control-sm" min="0" value="0" />
+                            </td>
+                            <td>
+                                <select name="Items[0].FSI_ApplicableFor" class="form-select form-select-sm applicable-select">
+                                    <option value="All" selected>All</option>
+                                    <option value="New Admission">New Admission</option>
+                                    <option value="Readmission">Readmission</option>
+                                    <option value="Transport">Transport</option>
+                                    <option value="Hostel">Hostel</option>
+                                </select>
+                            </td>
+                            <td class="text-center">
+                                <select name="Items[0].FSI_IsAdmissionTime" class="form-select form-select-sm admtime-select">
+                                    <option value="true" selected>Yes (Upfront)</option>
+                                    <option value="false">Later Term</option>
+                                </select>
+                                <input type="hidden" name="Items[0].FSI_InstallmentNo" value="1" />
                             </td>
                             <td>
                                 <select name="Items[0].FSI_IsMandatory" class="form-select form-select-sm mandatory-select">
@@ -136,31 +197,26 @@
                                 </select>
                             </td>
                             <td class="text-center">
-                                <button type="button" class="btn btn-sm btn-outline-danger remove-fee-item" title="Remove Item">
-                                    <i class="fa-solid fa-trash-can"></i>
+                                <button type="button" class="ims-icon-btn danger remove-fee-item" title="Remove item">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
                                 </button>
                             </td>
                         </tr>
                     }
                 </tbody>
                 <tfoot>
-                    <tr class="table-light fw-bold">
-                        <td class="text-end">Total Amount:</td>
-                        <td colspan="4">
-                            <span class="text-success fs-6 fw-bold" id="totalFeeAmount">0.00</span>
+                    <tr>
+                        <td class="text-end" style="font-weight:600;">Total Amount:</td>
+                        <td colspan="6">
+                            <span style="color:var(--ims-ok);font-weight:650;" id="totalFeeAmount">0.00</span>
                         </td>
                     </tr>
                 </tfoot>
             </table>
         </div>
-    </div>
 </div>
 
-<div class="d-flex justify-content-end gap-2 mt-4">
-    <a asp-controller="Fees" asp-action="Index" class="btn btn-outline-secondary px-4">
-        <i class="fa-solid fa-arrow-left me-1"></i> Cancel
-    </a>
-    <button type="submit" class="btn btn-primary px-4" id="btnSaveFeeStructure">
-        <i class="fa-solid fa-check me-1"></i> Save Fee Structure
-    </button>
+<div class="ims-form-actions">
+    <a asp-controller="Fees" asp-action="Index" class="ims-btn">Cancel</a>
+    <button type="submit" class="ims-btn ims-btn-primary" id="btnSaveFeeStructure">Save Fee Structure</button>
 </div>

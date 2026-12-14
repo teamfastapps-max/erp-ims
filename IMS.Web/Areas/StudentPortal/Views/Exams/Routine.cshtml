@@ -1,0 +1,75 @@
+@model IEnumerable<IMS.Models.ViewModels.PortalExamRoutineViewModel>
+@{
+    ViewData["Title"] = "Examination Routines";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h4 class="fw-bold mb-1"><i class="fa-solid fa-calendar-days text-primary me-2"></i>Examination Routines</h4>
+        <p class="text-muted small mb-0">Upcoming and active examination schedules for your current enrollment</p>
+    </div>
+    <a asp-area="StudentPortal" asp-controller="Exams" asp-action="AdmitCard" class="btn btn-outline-primary rounded-pill">
+        <i class="fa-solid fa-ticket me-1"></i>View Admit Card
+    </a>
+</div>
+
+@if (Model == null || !Model.Any())
+{
+    <div class="card border-0 shadow-sm text-center py-5">
+        <div class="card-body">
+            <i class="fa-solid fa-calendar-xmark fs-1 text-muted mb-3"></i>
+            <h5 class="fw-bold text-dark">No Active Examination Routines</h5>
+            <p class="text-muted mb-0">There are currently no scheduled examinations announced for your batch.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        @foreach (var item in Model)
+        {
+            <div class="col-md-6 col-lg-4">
+                <div class="card border-0 shadow-sm h-100 rounded-3">
+                    <div class="card-header bg-white border-bottom-0 pt-3 pb-0 d-flex justify-content-between align-items-center">
+                        <span class="badge bg-primary-subtle text-primary fw-semibold px-2 py-1">
+                            @(item.ExamTypeName ?? "Term Exam")
+                        </span>
+                        <span class="badge @(item.ExamStatus == "Published" ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning") px-2 py-1">
+                            @item.ExamStatus
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <h5 class="fw-bold text-dark mb-1">@item.ExamName</h5>
+                        <p class="text-muted small mb-3"><i class="fa-solid fa-barcode me-1"></i>Code: @item.ExamCode</p>
+
+                        <div class="bg-light p-3 rounded-3 mb-3">
+                            <div class="d-flex justify-content-between small mb-2">
+                                <span class="text-muted"><i class="fa-regular fa-calendar me-1"></i>Start Date:</span>
+                                <span class="fw-semibold">@item.StartDate.ToString("dd MMM yyyy")</span>
+                            </div>
+                            <div class="d-flex justify-content-between small mb-2">
+                                <span class="text-muted"><i class="fa-regular fa-calendar-check me-1"></i>End Date:</span>
+                                <span class="fw-semibold">@item.EndDate.ToString("dd MMM yyyy")</span>
+                            </div>
+                            @if (!string.IsNullOrEmpty(item.RollNumber))
+                            {
+                                <div class="d-flex justify-content-between small">
+                                    <span class="text-muted"><i class="fa-solid fa-id-badge me-1"></i>Exam Roll:</span>
+                                    <span class="fw-bold text-primary">@item.RollNumber</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="card-footer bg-white border-top-0 pb-3 pt-0 d-flex gap-2">
+                        <a asp-action="ExamSchedule" asp-route-examId="@item.ExamId" class="btn btn-primary btn-sm flex-grow-1 rounded-pill">
+                            <i class="fa-solid fa-list-check me-1"></i>View Routine
+                        </a>
+                        <a asp-action="ExamAttendance" asp-route-examId="@item.ExamId" class="btn btn-outline-secondary btn-sm rounded-pill" title="Attendance Status">
+                            <i class="fa-solid fa-user-check"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

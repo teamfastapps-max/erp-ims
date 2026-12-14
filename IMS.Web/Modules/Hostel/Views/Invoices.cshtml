@@ -1,0 +1,118 @@
+@model HostelPageViewModel
+@{
+    ViewData["Title"] = "Hostel Invoices & Payments";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-file-invoice text-primary me-2"></i>Hostel Invoices &amp; Collections</h4>
+            <p class="text-muted small mb-0">View invoices, export clean PDF bills &amp; receipts, collect partial/full payments, or adjust discounts/late fees.</p>
+        </div>
+        <div class="d-flex gap-2">
+            @if (Model.User.CanManageFinance)
+            {
+                <button type="button" id="btnRunMonthly" class="btn btn-outline-success btn-sm"><i class="fa-solid fa-calendar-check me-1"></i>Run Monthly Billing (@DateTime.UtcNow.ToString("yyyy-MM"))</button>
+            }
+            @if (!Model.User.IsStudent)
+            {
+                <a href="/hostel/dashboard" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i>Dashboard</a>
+            }
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-2 row g-2 align-items-end small">
+            <div class="col-md-3">
+                <select id="fltInvStatus" class="form-select form-select-sm"><option value="">All Statuses</option><option value="UNPAID">Unpaid</option><option value="PARTIAL">Partial</option><option value="PAID">Paid</option><option value="OVERDUE">Overdue</option></select>
+            </div>
+            <div class="col-md-4"><input id="fltInvSearch" class="form-control form-control-sm" placeholder="Invoice #, student code, name..." /></div>
+            <div class="col-md-2"><button id="btnGoInv" class="btn btn-primary btn-sm w-100">Filter</button></div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light"><tr><th>Invoice # / Date</th><th>Resident</th><th>Type</th><th class="text-end">Total</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+                <tbody id="tblInvBody"></tbody>
+            </table>
+        </div>
+        <div class="card-footer bg-white d-flex justify-content-between small"><span id="invPagerInfo"></span><div class="btn-group btn-group-sm"><button id="btnPrevInv" class="btn btn-outline-secondary">Prev</button><button id="btnNextInv" class="btn btn-outline-secondary">Next</button></div></div>
+    </div>
+</div>
+
+<!-- MODAL: PAYMENT -->
+<div class="modal fade" id="modalPay" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Record Payment</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body small row g-2">
+        <input type="hidden" id="payInvId" />
+        <div class="col-12"><div class="fw-semibold" id="payInvTitle"></div></div>
+        <div class="col-12"><label class="form-label fw-semibold">Amount *</label><input type="number" step="0.01" id="payAmt" class="form-control form-control-sm" /></div>
+        <div class="col-12"><label class="form-label fw-semibold">Method</label><select id="payMethod" class="form-select form-select-sm"><option>CASH</option><option>UPI</option><option>CARD</option><option>BANK</option></select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Reference</label><input id="payRef" class="form-control form-control-sm" /></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnSavePay" class="btn btn-sm btn-success">Record Receipt</button></div>
+</div></div></div>
+
+<!-- MODAL: ADJUST DISCOUNT / LATE FEE -->
+<div class="modal fade" id="modalAdjust" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Discount / Waiver / Late Fee</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body small row g-2">
+        <input type="hidden" id="adjInvId" />
+        <div class="col-6"><label class="form-label fw-semibold">Discount</label><input type="number" step="0.01" id="adjDisc" class="form-control form-control-sm" value="0" /></div>
+        <div class="col-6"><label class="form-label fw-semibold">Late Fee</label><input type="number" step="0.01" id="adjLate" class="form-control form-control-sm" value="0" /></div>
+        <div class="col-12"><label class="form-label fw-semibold">Mandatory Logged Reason *</label><input id="adjReason" class="form-control form-control-sm" /></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnSaveAdj" class="btn btn-sm btn-primary">Apply Adjustment</button></div>
+</div></div></div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const canFinance = @(Model.User.CanManageFinance ? "true" : "false");
+            const payModal = new bootstrap.Modal(document.getElementById('modalPay'));
+            const adjModal = new bootstrap.Modal(document.getElementById('modalAdjust'));
+            let page = 1, totalPages = 1;
+
+            function loadInvoices() {
+                const q = $.param({ status: $('#fltInvStatus').val(), search: $('#fltInvSearch').val(), page, pageSize: 15 });
+                $.get('/api/hostel/invoices?' + q).done(res => {
+                    const d = res.data; totalPages = d.totalPages || 1;
+                    $('#invPagerInfo').text(`Page ${d.page} of ${totalPages} (${d.totalCount} invoices)`);
+                    const $tb = $('#tblInvBody').empty();
+                    (d.items || []).forEach(i => {
+                        const badge = i.status === 'PAID' ? 'success' : (i.status === 'PARTIAL' ? 'warning text-dark' : 'danger');
+                        let act = `<a href="/api/hostel/invoices/${i.id}/pdf" target="_blank" class="btn btn-xs btn-outline-danger py-0 px-2 me-1"><i class="fa-solid fa-file-pdf"></i> PDF</a>`;
+                        if (canFinance && i.status !== 'PAID' && i.status !== 'CANCELLED') {
+                            act += `<button class="btn btn-xs btn-success py-0 px-2 me-1 btn-pay" data-id="${i.id}" data-no="${i.invoiceNo}" data-bal="${i.balance}">Pay</button>`;
+                            act += `<button class="btn btn-xs btn-outline-secondary py-0 px-2 btn-adj" data-id="${i.id}" data-disc="${i.discount}" data-late="${i.lateFee}">Adjust</button>`;
+                        }
+                        $tb.append(`<tr><td class="fw-semibold">${i.invoiceNo}<div class="text-muted">${i.issueDate.substring(0, 10)} (Due ${i.dueDate.substring(0, 10)})</div></td><td>${i.studentName}<div class="text-muted">${i.studentCode}</div></td><td>${i.invoiceType}</td><td class="text-end">₹${Number(i.total).toFixed(2)}</td><td class="text-end text-success">₹${Number(i.paidAmount).toFixed(2)}</td><td class="text-end fw-bold text-danger">₹${Number(i.balance).toFixed(2)}</td><td><span class="badge bg-${badge}">${i.status}</span></td><td class="text-end">${act}</td></tr>`);
+                    });
+                });
+            }
+
+            $('#btnGoInv').on('click', () => { page = 1; loadInvoices(); });
+            $('#btnPrevInv').on('click', () => { if (page > 1) { page--; loadInvoices(); } });
+            $('#btnNextInv').on('click', () => { if (page < totalPages) { page++; loadInvoices(); } });
+
+            $(document).on('click', '.btn-pay', function () {
+                $('#payInvId').val($(this).data('id'));
+                $('#payInvTitle').text(`Invoice ${$(this).data('no')} (Balance: ₹${$(this).data('bal')})`);
+                $('#payAmt').val($(this).data('bal'));
+                payModal.show();
+            });
+            $('#btnSavePay').on('click', () => $.ajax({ url: `/api/hostel/invoices/${$('#payInvId').val()}/payments`, type: 'POST', contentType: 'application/json', data: JSON.stringify({ Amount: parseFloat($('#payAmt').val() || 0), Method: $('#payMethod').val(), Reference: $('#payRef').val() }) }).done(r => { IMSAlert.success(r.message); payModal.hide(); loadInvoices(); }));
+
+            $(document).on('click', '.btn-adj', function () {
+                $('#adjInvId').val($(this).data('id')); $('#adjDisc').val($(this).data('disc')); $('#adjLate').val($(this).data('late')); $('#adjReason').val('');
+                adjModal.show();
+            });
+            $('#btnSaveAdj').on('click', () => $.ajax({ url: `/api/hostel/invoices/${$('#adjInvId').val()}/adjust`, type: 'POST', contentType: 'application/json', data: JSON.stringify({ DiscountAmount: parseFloat($('#adjDisc').val() || 0), LateFeeAmount: parseFloat($('#adjLate').val() || 0), Reason: $('#adjReason').val() }) }).done(r => { IMSAlert.success(r.message); adjModal.hide(); loadInvoices(); }));
+
+            $('#btnRunMonthly').on('click', () => {
+                $.post('/api/hostel/invoices/run-monthly').done(r => { IMSAlert.success(r.message); loadInvoices(); });
+            });
+
+            loadInvoices();
+        })();
+    </script>
+}

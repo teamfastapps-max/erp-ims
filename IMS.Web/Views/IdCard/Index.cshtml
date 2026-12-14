@@ -1,0 +1,752 @@
+@model IMS.Models.IdCard.IdCardIndexPageViewModel
+@{
+    ViewData["Title"] = "Bulk ID Card Print";
+    bool isStaff = Model.CardType == IMS.Models.IdCard.IdCardCardTypes.Staff;
+}
+
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">Bulk ID card print</h1>
+        <div class="ims-header-actions">
+            @if (Model.UserContext.CanManageTemplates)
+            {
+                <a asp-action="Templates" asp-route-cardType="@Model.CardType" class="ims-btn">Template manager</a>
+            }
+            @if (Model.UserContext.CanViewHistory)
+            {
+                <a asp-action="History" asp-route-cardType="@Model.CardType" class="ims-btn ims-btn-primary">Print history</a>
+            }
+        </div>
+    </div>
+
+    @if (Model.UserContext.IsTeacher && !Model.UserContext.IsAdmin)
+    {
+        <div class="ims-card ims-card-pad mb-3" style="background:var(--ims-brand-tint) !important;">
+            <span class="ims-cell-main" style="color:var(--ims-brand);">Class teacher scope: showing students in your assigned class teacher section(s).</span>
+        </div>
+    }
+
+    <!-- Card Type Tabs -->
+    <div class="ims-card mb-3">
+        <div class="ims-tabs">
+            <a class="ims-tab @(!isStaff ? "active" : "")" asp-action="Index" asp-route-cardType="STUDENT" asp-route-sessionId="@Model.SelectedAcademicYearId">
+                Student ID cards
+            </a>
+            @if (!Model.UserContext.IsTeacher || Model.UserContext.IsAdmin)
+            {
+                <a class="ims-tab @(isStaff ? "active" : "")" asp-action="Index" asp-route-cardType="STAFF" asp-route-sessionId="@Model.SelectedAcademicYearId">
+                    Staff &amp; faculty ID cards
+                </a>
+            }
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <!-- LEFT 8 COLS: Filters + Selection Grid -->
+        <div class="col-lg-8">
+            <div class="ims-card ims-card-pad">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="ims-card-title">Filter records</span>
+                    <button type="button" id="btnResetFilters" class="ims-btn ims-btn-sm ims-btn-ghost">Reset</button>
+                </div>
+                <form id="idCardFilterForm" class="row g-2 align-items-end">
+                    <input type="hidden" id="fltCardType" name="CardType" value="@Model.CardType" />
+                    <div class="col-md-4 col-sm-6">
+                        <label class="form-label" for="fltSession">Academic session</label>
+                        <select id="fltSession" name="AcademicYearId" class="form-select ims-control" asp-items="Model.SessionOptions"></select>
+                    </div>
+
+                    @if (!isStaff)
+                    {
+                        <div class="col-md-4 col-sm-6">
+                            <label class="form-label" for="fltClass">Class</label>
+                            <select id="fltClass" name="CourseId" class="form-select ims-control">
+                                <option value="">All classes</option>
+                                @foreach (var item in Model.ClassOptions)
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4 col-sm-6">
+                            <label class="form-label" for="fltBatch">Section / batch</label>
+                            <select id="fltBatch" name="BatchId" class="form-select ims-control">
+                                <option value="">All sections</option>
+                                @foreach (var item in Model.BatchSectionOptions)
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4 col-sm-6">
+                            <label class="form-label" for="fltStream">Stream</label>
+                            <select id="fltStream" name="StreamName" class="form-select ims-control">
+                                <option value="">All streams</option>
+                                @foreach (var item in Model.StreamOptions)
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4 col-sm-6">
+                            <label class="form-label" for="fltRoute">Transport route</label>
+                            <select id="fltRoute" name="TransportRouteId" class="form-select ims-control">
+                                <option value="">All routes</option>
+                                @foreach (var item in Model.TransportRouteOptions)
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="col-md-4 col-sm-6">
+                            <label class="form-label" for="fltDept">Department</label>
+                            <select id="fltDept" name="DepartmentName" class="form-select ims-control">
+                                <option value="">All departments</option>
+                                @foreach (var item in Model.DepartmentOptions)
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
+                            </select>
+                        </div>
+                    }
+
+                    <div class="col-md-2 col-sm-6">
+                        <label class="form-label" for="fltGender">Gender</label>
+                        <select id="fltGender" name="Gender" class="form-select ims-control">
+                            <option value="">All</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 col-sm-6">
+                        <label class="form-label" for="fltStatus">Status</label>
+                        <select id="fltStatus" name="StatusFilter" class="form-select ims-control">
+                            <option value="Active" selected>Active</option>
+                            <option value="Inactive">Inactive</option>
+                            <option value="All">All</option>
+                        </select>
+                    </div>
+                    <div class="col-md-5 col-sm-8">
+                        <label class="form-label" for="fltSearch">Search</label>
+                        <div class="ims-search" id="fltSearchWrap" style="max-width:none; width:100%;">
+                            <span class="ims-search-icon">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                            </span>
+                            <input type="text" id="fltSearch" name="Search" placeholder="Name or @(isStaff ? "employee code" : "admission no")" autocomplete="off" />
+                            <button type="button" class="ims-search-clear" id="fltSearchClear" title="Clear search" aria-label="Clear search">&times;</button>
+                        </div>
+                    </div>
+
+                    <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2">
+                        <div class="d-flex flex-wrap gap-3 align-items-center">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="fltPhotoMissing" name="OnlyPhotoMissing" value="true">
+                                <label class="form-check-label" for="fltPhotoMissing">Photo missing</label>
+                            </div>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="fltNeverPrinted" name="OnlyNeverPrinted" value="true">
+                                <label class="form-check-label" for="fltNeverPrinted">Never printed</label>
+                            </div>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="fltPrintedBefore" name="OnlyPrintedBefore" value="true">
+                                <label class="form-check-label" for="fltPrintedBefore">Printed before</label>
+                            </div>
+                        </div>
+                        <button type="submit" id="btnApplyFilters" class="ims-btn ims-btn-primary ims-btn-sm">Load records</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Selection Grid -->
+            <div class="ims-card">
+                <div class="ims-card-head">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="ims-card-title">Selection grid</span>
+                        <span class="ims-pill ims-pill-neutral" id="lblLoadedCount">0 loaded</span>
+                        <span class="ims-pill ims-pill-ok" id="lblSelectedCount">0 selected</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" id="btnSelectAll" class="ims-btn ims-btn-sm">Select all</button>
+                        <button type="button" id="btnSelectPage" class="ims-btn ims-btn-sm">Select page</button>
+                        <button type="button" id="btnClearSelection" class="ims-btn ims-btn-sm ims-btn-ghost">Clear</button>
+                    </div>
+                </div>
+                <div class="ims-table-wrap" style="max-height: 540px; overflow-y: auto;">
+                    <table class="ims-table" id="idCardPeopleTable">
+                        <thead>
+                            <tr>
+                                <th style="width:36px;"><input type="checkbox" id="chkHeaderAll" class="form-check-input" /></th>
+                                <th style="width:52px;">Photo</th>
+                                <th>Name &amp; ID</th>
+                                <th>@(isStaff ? "Department / designation" : "Class / section / roll")</th>
+                                <th>Details</th>
+                                <th>Card status</th>
+                                <th class="text-center" style="width:70px;">Ready</th>
+                            </tr>
+                        </thead>
+                        <tbody id="idCardGridBody">
+                            <tr>
+                                <td colspan="7" class="ims-empty">Loading records...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="ims-foot">
+                    <span class="ims-foot-info" id="lblPageInfo">0 – 0 of 0</span>
+                    <div class="ims-pager" id="idCardPager">
+                        <button type="button" id="btnPrevPage" class="ims-page-btn is-nav" aria-label="Previous page">&lsaquo;</button>
+                        <span id="lblPagerNumbers" class="d-inline-flex align-items-center gap-1"></span>
+                        <button type="button" id="btnNextPage" class="ims-page-btn is-nav" aria-label="Next page">&rsaquo;</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT 4 COLS: Print Options & Actions -->
+        <div class="col-lg-4">
+            <div class="ims-card ims-card-pad sticky-top" style="top: 14px;">
+                <h2 class="ims-form-section-title">Print &amp; issue options</h2>
+                <form id="idCardOptionsForm">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label class="form-label" for="optTemplateId">Template</label>
+                        <select id="optTemplateId" class="form-select ims-control">
+                            @if (!Model.Templates.Any())
+                            {
+                                <option value="">No active template available</option>
+                            }
+                            else
+                            {
+                                @foreach (var t in Model.Templates)
+                                {
+                                    <option value="@t.ICT_Id" selected="@t.ICT_IsDefault">
+                                        @t.ICT_Name (@t.ICT_WidthMm x @t.ICT_HeightMm mm@(t.ICT_IsDefault ? " - Default" : ""))
+                                    </option>
+                                }
+                            }
+                        </select>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label" for="optSideMode">Card side</label>
+                            <select id="optSideMode" class="form-select ims-control">
+                                <option value="both" selected>Both sides</option>
+                                <option value="front">Front only</option>
+                                <option value="back">Back only</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="optPaperLayout">Paper layout</label>
+                            <select id="optPaperLayout" class="form-select ims-control">
+                                <option value="A4_10UP" selected>A4 (10 cards)</option>
+                                <option value="A4_8UP">A4 (8 cards)</option>
+                                <option value="SINGLE_CR80">Single CR80</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3 align-items-end">
+                        <div class="col-7">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="optCropMarks" checked>
+                                <label class="form-check-label" for="optCropMarks">Crop marks</label>
+                            </div>
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label" for="optBleedMm">Bleed (mm)</label>
+                            <input type="number" id="optBleedMm" class="form-control ims-control" value="2" min="0" max="5" step="0.5" />
+                        </div>
+                    </div>
+
+                    <hr style="border-color: var(--ims-line);" class="my-3" />
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label" for="optReason">Reason</label>
+                            <select id="optReason" class="form-select ims-control">
+                                <option value="new" selected>New issue</option>
+                                <option value="lost">Reprint - lost</option>
+                                <option value="damaged">Reprint - damaged</option>
+                                <option value="correction">Reprint - correction</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="optIssueDate">Issue date</label>
+                            <input type="date" id="optIssueDate" class="form-control ims-control" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="optValidUntil">Validity override</label>
+                        <input type="date" id="optValidUntil" class="form-control ims-control" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="optReasonRemarks">Remarks</label>
+                        <input type="text" id="optReasonRemarks" class="form-control ims-control" />
+                    </div>
+
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="optApplyReprintFee" checked>
+                        <label class="form-check-label" for="optApplyReprintFee">Apply reprint fee if configured</label>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="button" id="btnPreviewSelected" class="ims-btn">Preview selected</button>
+                        <button type="button" id="btnGeneratePdf" class="ims-btn ims-btn-primary">Generate &amp; issue cards</button>
+                        <button type="button" id="btnDirectPrint" class="ims-btn">Generate &amp; print now</button>
+                    </div>
+                </form>
+
+                <!-- Result / Background Queue Status Panel -->
+                <div id="batchResultBox" class="mt-3 d-none">
+                    <div class="p-3 rounded-3" style="background:var(--ims-head); border:1px solid var(--ims-line);">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="ims-card-title" id="batchResultTitle">Batch processing</span>
+                            <span class="ims-pill ims-pill-warn" id="batchStatusBadge">Pending</span>
+                        </div>
+                        <div class="progress mb-2 d-none" id="batchProgressWrap" style="height: 8px;">
+                            <div id="batchProgressBar" class="progress-bar" style="width: 0%; background: var(--ims-brand);"></div>
+                        </div>
+                        <div class="ims-cell-sub mb-2" id="batchProgressText"></div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a id="btnDownloadBatch" href="#" class="ims-btn ims-btn-primary ims-btn-sm d-none" target="_blank">Download file</a>
+                            <button type="button" id="btnMarkPrinted" class="ims-btn ims-btn-sm d-none">Mark as printed</button>
+                            <a id="btnViewBatchCards" href="#" class="ims-btn ims-btn-sm d-none">Details</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Missing Photo Decision Modal -->
+<div class="modal fade" id="missingPhotoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Missing photos detected</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="missingPhotoModalBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="ims-btn" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="btnContinuePlaceholder" class="ims-btn">Continue with placeholder</button>
+                <button type="button" id="btnSkipMissingPhotos" class="ims-btn ims-btn-primary">Skip missing photos</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Reprint Confirmation Modal -->
+<div class="modal fade" id="reprintConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Reprint confirmation</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p id="reprintModalText" class="mb-3"></p>
+                <div class="mb-3">
+                    <label class="form-label" for="modalReprintReason">Reprint reason</label>
+                    <select id="modalReprintReason" class="form-select">
+                        <option value="lost">Lost card</option>
+                        <option value="damaged">Damaged card</option>
+                        <option value="correction">Data correction</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" for="modalReprintRemarks">Remarks</label>
+                    <input type="text" id="modalReprintRemarks" class="form-control" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="ims-btn" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="btnConfirmReprintProceed" class="ims-btn ims-btn-primary">Confirm &amp; reprint</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            "use strict";
+
+            var allRows = [];
+            var selectedIds = {};
+            var currentPage = 1;
+            var pageSize = 20;
+            var lastBatchId = null;
+            var pendingAutoPrint = false;
+            var missingModal = new bootstrap.Modal(document.getElementById("missingPhotoModal"));
+            var reprintModal = new bootstrap.Modal(document.getElementById("reprintConfirmModal"));
+
+            function antiForgery() {
+                return $('input[name="__RequestVerificationToken"]').val() || "";
+            }
+
+            function esc(v) {
+                return $('<div/>').text(v == null ? "" : String(v)).html();
+            }
+
+            function syncSearchClear() {
+                var q = ($("#fltSearch").val() || "").trim();
+                $("#fltSearchWrap").toggleClass("has-value", q.length > 0);
+            }
+
+            $("#fltSearch").on("input", syncSearchClear);
+            $("#fltSearchClear").on("click", function () {
+                $("#fltSearch").val("");
+                syncSearchClear();
+                loadPeople();
+            });
+
+            function loadPeople() {
+                var qs = $("#idCardFilterForm").serialize();
+                $("#idCardGridBody").html('<tr><td colspan="7" class="ims-empty">Loading records...</td></tr>');
+                $.get("/IdCard/SearchPeople?" + qs)
+                    .done(function (res) {
+                        if (!res || !res.success) {
+                            IMSAlert.error((res && res.message) || "Failed to load records.");
+                            return;
+                        }
+                        allRows = res.rows || [];
+                        currentPage = 1;
+                        renderTable();
+                    })
+                    .fail(function (xhr) {
+                        var msg = (xhr.responseJSON && xhr.responseJSON.message) || "Unable to load records.";
+                        $("#idCardGridBody").html('<tr><td colspan="7" class="ims-empty" style="color:var(--ims-danger);">' + esc(msg) + '</td></tr>');
+                    });
+            }
+
+            function visibleSlice() {
+                var start = (currentPage - 1) * pageSize;
+                return allRows.slice(start, start + pageSize);
+            }
+
+            function renderPager(totalPages) {
+                var $nums = $("#lblPagerNumbers").empty();
+                for (var p = 1; p <= totalPages; p++) {
+                    if (totalPages > 7 && p !== 1 && p !== totalPages && Math.abs(p - currentPage) > 1) {
+                        if (p === 2 || p === totalPages - 1) {
+                            $nums.append('<span class="ims-page-ellipsis">&hellip;</span>');
+                        }
+                        continue;
+                    }
+                    var $b = $('<button type="button" class="ims-page-btn"></button>').text(p);
+                    if (p === currentPage) $b.addClass("active");
+                    (function (targetPage) {
+                        $b.on("click", function () {
+                            currentPage = targetPage;
+                            renderTable();
+                        });
+                    })(p);
+                    $nums.append($b);
+                }
+            }
+
+            function updateCounts() {
+                $("#lblLoadedCount").text(allRows.length + " loaded");
+                var cnt = Object.keys(selectedIds).length;
+                $("#lblSelectedCount").text(cnt + " selected");
+
+                var total = allRows.length;
+                var totalPages = Math.max(1, Math.ceil(total / pageSize));
+                var start = total === 0 ? 0 : ((currentPage - 1) * pageSize) + 1;
+                var end = Math.min(total, currentPage * pageSize);
+                $("#lblPageInfo").text(start + " \u2013 " + end + " of " + total);
+                $("#btnPrevPage").prop("disabled", currentPage <= 1);
+                $("#btnNextPage").prop("disabled", currentPage >= totalPages);
+                renderPager(totalPages);
+
+                var slice = visibleSlice();
+                var allVisibleChecked = slice.length > 0 && slice.every(function (r) { return !!selectedIds[r.personId]; });
+                $("#chkHeaderAll").prop("checked", allVisibleChecked);
+            }
+
+            function renderTable() {
+                var $tb = $("#idCardGridBody").empty();
+                var slice = visibleSlice();
+                if (!slice.length) {
+                    $tb.html('<tr><td colspan="7" class="ims-empty">No matching records found.</td></tr>');
+                    updateCounts();
+                    return;
+                }
+
+                var isStaff = $("#fltCardType").val() === "STAFF";
+                slice.forEach(function (r) {
+                    var checked = !!selectedIds[r.personId];
+                    var photoHtml = r.photoUrl
+                        ? '<img src="' + esc(r.photoUrl) + '" alt="" class="rounded border object-fit-cover" style="width:36px;height:42px;">'
+                        : '<span class="ims-pill ims-pill-warn">No photo</span>';
+
+                    var col3 = isStaff
+                        ? '<div class="ims-cell-main">' + esc(r.departmentName || "-") + '</div><div class="ims-cell-sub">' + esc(r.designationName || "-") + '</div>'
+                        : '<div class="ims-cell-main">' + esc(r.className || "-") + (r.sectionName ? " - " + esc(r.sectionName) : "") + '</div><div class="ims-cell-sub">' + (r.rollNumber ? "Roll " + esc(r.rollNumber) : "") + (r.streamName ? " &bull; " + esc(r.streamName) : "") + '</div>';
+
+                    var details = (r.bloodGroup ? 'Blood: ' + esc(r.bloodGroup) : '<span style="color:var(--ims-off);">No blood group</span>')
+                        + (r.phone ? '<div class="ims-cell-sub">' + esc(r.phone) + '</div>' : '');
+
+                    var cardBadge = r.priorPrintCount > 0
+                        ? '<span class="ims-pill ims-pill-brand">Printed (' + r.priorPrintCount + 'x)</span><div class="ims-cell-sub">' + esc(r.lastCardNumber || "") + '</div>'
+                        : '<span class="ims-pill ims-pill-neutral">Never printed</span>';
+
+                    if (r.isCardExpired) {
+                        cardBadge += '<div class="mt-1"><span class="ims-pill ims-pill-err">Expired</span></div>';
+                    }
+
+                    var warns = [];
+                    if (r.isPhotoMissing) warns.push("Missing photo");
+                    if (r.hasMissingRequiredField) warns.push("Missing required field");
+                    if (r.isCardExpired) warns.push("Card expired");
+                    var warnHtml = warns.length
+                        ? '<span class="ims-pill ims-pill-warn" title="' + esc(warns.join(", ")) + '">Check</span>'
+                        : '<span class="ims-pill ims-pill-ok">Ready</span>';
+
+                    var rowHtml = '<tr data-id="' + esc(r.personId) + '">'
+                        + '<td><input type="checkbox" class="form-check-input row-chk" value="' + esc(r.personId) + '"' + (checked ? ' checked' : '') + ' /></td>'
+                        + '<td>' + photoHtml + '</td>'
+                        + '<td><div class="ims-cell-main">' + esc(r.fullName) + '</div><div class="ims-cell-sub">' + esc(r.primaryCode) + ' &bull; ' + esc(r.status) + '</div></td>'
+                        + '<td>' + col3 + '</td>'
+                        + '<td>' + details + '</td>'
+                        + '<td>' + cardBadge + '</td>'
+                        + '<td class="text-center">' + warnHtml + '</td>'
+                        + '</tr>';
+                    $tb.append(rowHtml);
+                });
+
+                updateCounts();
+            }
+
+            $(document).on("change", ".row-chk", function () {
+                var id = $(this).val();
+                if ($(this).is(":checked")) selectedIds[id] = true;
+                else delete selectedIds[id];
+                updateCounts();
+            });
+
+            $("#chkHeaderAll, #btnSelectPage").on("click", function () {
+                var check = $(this).is("#chkHeaderAll") ? $(this).is(":checked") : true;
+                visibleSlice().forEach(function (r) {
+                    if (check) selectedIds[r.personId] = true;
+                    else delete selectedIds[r.personId];
+                });
+                renderTable();
+            });
+
+            $("#btnSelectAll").on("click", function () {
+                allRows.forEach(function (r) { selectedIds[r.personId] = true; });
+                renderTable();
+            });
+
+            $("#btnClearSelection").on("click", function () {
+                selectedIds = {};
+                $("#chkHeaderAll").prop("checked", false);
+                renderTable();
+            });
+
+            $("#btnPrevPage").on("click", function () { if (currentPage > 1) { currentPage--; renderTable(); } });
+            $("#btnNextPage").on("click", function () {
+                if (currentPage < Math.ceil(allRows.length / pageSize)) { currentPage++; renderTable(); }
+            });
+
+            $("#idCardFilterForm").on("submit", function (e) {
+                e.preventDefault();
+                loadPeople();
+            });
+
+            $("#btnResetFilters").on("click", function () {
+                $("#idCardFilterForm")[0].reset();
+                $("#fltStatus").val("Active");
+                syncSearchClear();
+                loadPeople();
+            });
+
+            $("#fltClass, #fltBatch, #fltStream, #fltRoute, #fltDept, #fltGender, #fltStatus, #fltPhotoMissing, #fltNeverPrinted, #fltPrintedBefore, #fltSession")
+                .on("change", loadPeople);
+
+            $("#btnPreviewSelected").on("click", function () {
+                var ids = Object.keys(selectedIds);
+                if (!ids.length) {
+                    IMSAlert.warning("Please select at least one card to preview.");
+                    return;
+                }
+                var tpl = $("#optTemplateId").val();
+                if (!tpl) { IMSAlert.warning("Please select an active ID card template."); return; }
+
+                var url = "/IdCard/PreviewSelected?cardType=" + encodeURIComponent($("#fltCardType").val())
+                    + "&templateId=" + encodeURIComponent(tpl)
+                    + "&academicYearId=" + encodeURIComponent($("#fltSession").val() || "")
+                    + "&sideMode=" + encodeURIComponent($("#optSideMode").val())
+                    + "&paperLayout=" + encodeURIComponent($("#optPaperLayout").val())
+                    + "&cropMarks=" + ($("#optCropMarks").is(":checked") ? "true" : "false")
+                    + "&ids=" + encodeURIComponent(ids.slice(0, 10).join(","));
+                window.open(url, "_blank");
+            });
+
+            function buildGeneratePayload(overrides) {
+                var ids = Object.keys(selectedIds);
+                return Object.assign({
+                    cardType: $("#fltCardType").val(),
+                    templateId: $("#optTemplateId").val(),
+                    academicYearId: $("#fltSession").val() || null,
+                    personIds: ids,
+                    sideMode: $("#optSideMode").val(),
+                    paperLayout: $("#optPaperLayout").val(),
+                    includeCropMarks: $("#optCropMarks").is(":checked"),
+                    bleedMm: parseFloat($("#optBleedMm").val() || "2"),
+                    reason: $("#optReason").val(),
+                    reasonRemarks: $("#optReasonRemarks").val(),
+                    issueDate: $("#optIssueDate").val() || null,
+                    validUntilOverride: $("#optValidUntil").val() || null,
+                    applyReprintFee: $("#optApplyReprintFee").is(":checked"),
+                    skipMissingPhoto: false,
+                    confirmMissingPhoto: false,
+                    confirmReprint: false,
+                    filtersSummaryJson: $("#idCardFilterForm").serialize()
+                }, overrides || {});
+            }
+
+            var currentPayload = null;
+
+            function submitGenerate(overrides) {
+                currentPayload = buildGeneratePayload(overrides);
+                if (!currentPayload.personIds.length) {
+                    IMSAlert.warning("Please select at least one record.");
+                    return;
+                }
+                if (!currentPayload.templateId) {
+                    IMSAlert.warning("Please select an active ID card template.");
+                    return;
+                }
+
+                $.ajax({
+                    url: "/IdCard/GenerateBatch",
+                    method: "POST",
+                    contentType: "application/json",
+                    headers: { "RequestVerificationToken": antiForgery() },
+                    data: JSON.stringify(currentPayload)
+                }).done(function (res) {
+                    if (res && res.requiresConfirmation) {
+                        if (res.missingPhotoCount > 0 && !currentPayload.confirmMissingPhoto) {
+                            $("#missingPhotoModalBody").text(res.message + " You can skip records without photos or continue with a placeholder.");
+                            missingModal.show();
+                            return;
+                        }
+                        if (res.reprintCount > 0) {
+                            $("#reprintModalText").text(res.message);
+                            reprintModal.show();
+                            return;
+                        }
+                    }
+
+                    if (res && res.success) {
+                        lastBatchId = res.batchId;
+                        $("#batchResultBox").removeClass("d-none");
+                        $("#batchResultTitle").text("Batch " + (res.batchCode || ""));
+                        $("#btnViewBatchCards").attr("href", "/IdCard/BatchDetails?batchId=" + res.batchId).removeClass("d-none");
+
+                        if (res.isQueued) {
+                            IMSAlert.info(res.message);
+                            $("#batchStatusBadge").text("Processing").attr("class", "ims-pill ims-pill-warn");
+                            $("#batchProgressWrap").removeClass("d-none");
+                            $("#btnDownloadBatch, #btnMarkPrinted").addClass("d-none");
+                            pollBatchStatus(res.batchId);
+                        } else {
+                            IMSAlert.success(res.message);
+                            showCompletedBatch(res.downloadUrl);
+                            loadPeople();
+                        }
+                    }
+                }).fail(function (xhr) {
+                    var msg = (xhr.responseJSON && xhr.responseJSON.message) || "ID card generation failed.";
+                    IMSAlert.error(msg);
+                });
+            }
+
+            function showCompletedBatch(downloadUrl) {
+                $("#batchStatusBadge").text("Completed").attr("class", "ims-pill ims-pill-ok");
+                $("#batchProgressWrap").addClass("d-none");
+                $("#batchProgressText").text("Ready to download or mark printed.");
+                $("#btnDownloadBatch").attr("href", downloadUrl).removeClass("d-none");
+                $("#btnMarkPrinted").removeClass("d-none");
+
+                if (pendingAutoPrint && downloadUrl) {
+                    pendingAutoPrint = false;
+                    var w = window.open(downloadUrl, "_blank");
+                    if (w) setTimeout(function () { try { w.print(); } catch (e) {} }, 900);
+                }
+            }
+
+            function pollBatchStatus(batchId) {
+                $.get("/IdCard/BatchStatus?batchId=" + batchId).done(function (res) {
+                    if (!res || !res.success) return;
+                    var pct = res.requestedCount > 0 ? Math.round((res.processedCount / res.requestedCount) * 100) : 0;
+                    $("#batchProgressBar").css("width", pct + "%");
+                    $("#batchProgressText").text(res.processedCount + " of " + res.requestedCount + " cards processed...");
+
+                    if (res.status === "Completed" || res.status === "Printed") {
+                        IMSAlert.success("ID card batch " + res.batchCode + " completed.");
+                        showCompletedBatch(res.downloadUrl);
+                        loadPeople();
+                    } else if (res.status === "Failed") {
+                        $("#batchStatusBadge").text("Failed").attr("class", "ims-pill ims-pill-err");
+                        $("#batchProgressWrap").addClass("d-none");
+                        IMSAlert.error(res.errorMessage || "ID card batch failed.");
+                    } else {
+                        setTimeout(function () { pollBatchStatus(batchId); }, 1000);
+                    }
+                });
+            }
+
+            $("#btnGeneratePdf").on("click", function () { pendingAutoPrint = false; submitGenerate(); });
+            $("#btnDirectPrint").on("click", function () { pendingAutoPrint = true; submitGenerate(); });
+
+            $("#btnSkipMissingPhotos").on("click", function () {
+                missingModal.hide();
+                submitGenerate(Object.assign({}, currentPayload, { confirmMissingPhoto: true, skipMissingPhoto: true }));
+            });
+            $("#btnContinuePlaceholder").on("click", function () {
+                missingModal.hide();
+                submitGenerate(Object.assign({}, currentPayload, { confirmMissingPhoto: true, skipMissingPhoto: false }));
+            });
+            $("#btnConfirmReprintProceed").on("click", function () {
+                reprintModal.hide();
+                var rsn = $("#modalReprintReason").val();
+                var rmk = $("#modalReprintRemarks").val();
+                $("#optReason").val(rsn);
+                if (rmk) $("#optReasonRemarks").val(rmk);
+                submitGenerate(Object.assign({}, currentPayload, {
+                    confirmMissingPhoto: true,
+                    confirmReprint: true,
+                    reason: rsn,
+                    reasonRemarks: rmk
+                }));
+            });
+
+            $("#btnMarkPrinted").on("click", function () {
+                if (!lastBatchId) return;
+                $.post("/IdCard/MarkPrinted", { batchId: lastBatchId, __RequestVerificationToken: antiForgery() })
+                    .done(function (res) {
+                        IMSAlert.success((res && res.message) || "Marked as printed.");
+                        $("#batchStatusBadge").text("Printed").attr("class", "ims-pill ims-pill-brand");
+                    })
+                    .fail(function (xhr) {
+                        IMSAlert.error((xhr.responseJSON && xhr.responseJSON.message) || "Failed to update print status.");
+                    });
+            });
+
+            loadPeople();
+        })();
+    </script>
+}

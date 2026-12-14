@@ -1,10 +1,11 @@
 using System;
-using System.Net;
-using System.Net.Mail;
 using System.Threading.Tasks;
 using IMS.Models.Notification;
 using IMS.Services.Interfaces;
+using MailKit.Net.Smtp;
+using MailKit.Security;
 using Microsoft.Extensions.Logging;
+using MimeKit;
 
 namespace IMS.Services
 {
@@ -28,40 +29,27 @@ namespace IMS.Services
 
             try
             {
-                using var client = new SmtpClient(smtpConfig.SmtpHost, smtpConfig.SmtpPort)
-                {
-                    EnableSsl = smtpConfig.EnableSsl,
-                    DeliveryMethod = SmtpDeliveryMethod.Network,
-                    UseDefaultCredentials = false,
-                    Timeout = 15000
-                };
+                await SendMimeMessageAsync(
+                    host: smtpConfig.SmtpHost,
+                    port: smtpConfig.SmtpPort,
+                    enableSsl: smtpConfig.EnableSsl,
+                    smtpUsername: smtpConfig.SmtpUsername,
+                    smtpPassword: smtpConfig.SmtpPassword,
+                    fromEmail: smtpConfig.FromEmail,
+                    fromName: smtpConfig.FromName,
+                    toEmail: toEmail,
+                    subject: subject,
+                    bodyHtml: bodyHtml,
+                    defaultFromEmail: "team.fastapps@gmail.com",
+                    defaultFromName: "IMS ERP System",
+                    timeoutMs: 15000);
 
-                if (!string.IsNullOrWhiteSpace(smtpConfig.SmtpUsername))
-                {
-                    client.Credentials = new NetworkCredential(smtpConfig.SmtpUsername, smtpConfig.SmtpPassword ?? "");
-                }
-
-                var from = new MailAddress(
-                    string.IsNullOrWhiteSpace(smtpConfig.FromEmail) ? "noreply@ims-erp.com" : smtpConfig.FromEmail,
-                    string.IsNullOrWhiteSpace(smtpConfig.FromName) ? "IMS ERP" : smtpConfig.FromName
-                );
-
-                using var mailMessage = new MailMessage
-                {
-                    From = from,
-                    Subject = subject,
-                    Body = bodyHtml,
-                    IsBodyHtml = true
-                };
-
-                mailMessage.To.Add(toEmail);
-
-                await client.SendMailAsync(mailMessage);
+                _logger.LogInformation("Transactional email sent successfully to {ToEmail} with Subject: {Subject}", toEmail, subject);
                 return (true, "Email sent successfully.");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to send email to {ToEmail}", toEmail);
+                _logger.LogError(ex, "Failed to send email to {ToEmail} using SMTP host {Host}:{Port}", toEmail, smtpConfig.SmtpHost, smtpConfig.SmtpPort);
                 return (false, $"SMTP error: {ex.Message}");
             }
         }
@@ -74,31 +62,7 @@ namespace IMS.Services
             if (string.IsNullOrWhiteSpace(request.SmtpHost))
                 return (false, "SMTP Host is required.");
 
-            try
-            {
-                using var client = new SmtpClient(request.SmtpHost, request.SmtpPort)
-                {
-                    EnableSsl = request.EnableSsl,
-                    DeliveryMethod = SmtpDeliveryMethod.Network,
-                    UseDefaultCredentials = false,
-                    Timeout = 12000
-                };
-
-                if (!string.IsNullOrWhiteSpace(request.SmtpUsername))
-                {
-                    client.Credentials = new NetworkCredential(request.SmtpUsername, request.SmtpPassword ?? "");
-                }
-
-                var from = new MailAddress(
-                    string.IsNullOrWhiteSpace(request.FromEmail) ? "noreply@ims-erp.com" : request.FromEmail,
-                    string.IsNullOrWhiteSpace(request.FromName) ? "IMS ERP Notifications" : request.FromName
-                );
-
-                using var mailMessage = new MailMessage
-                {
-                    From = from,
-                    Subject = "[IMS ERP] Test Notification Email Configuration",
-                    Body = $@"
+            var bodyHtml = $@"
 <!DOCTYPE html>
 <html>
 <head>
@@ -106,42 +70,116 @@ namespace IMS.Services
 <style>
     body {{ font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f8fafc; margin: 0; padding: 20px; }}
     .card {{ max-width: 540px; margin: 0 auto; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }}
-    .header {{ background: #1e293b; color: #ffffff; padding: 20px 24px; text-align: center; }}
+    .header {{ background: #0f766e; color: #ffffff; padding: 20px 24px; text-align: center; }}
     .content {{ padding: 24px; color: #334155; line-height: 1.6; }}
-    .badge {{ display: inline-block; background: #dcfce7; color: #15803d; font-weight: 600; padding: 4px 12px; border-radius: 999px; font-size: 13px; margin-bottom: 12px; }}
+    .badge {{ display: inline-block; background: #e3f6ec; color: #067647; font-weight: 600; padding: 4px 12px; border-radius: 999px; font-size: 13px; margin-bottom: 12px; }}
     .footer {{ background: #f1f5f9; padding: 14px 24px; text-align: center; font-size: 12px; color: #64748b; }}
 </style>
 </head>
 <body>
     <div class='card'>
         <div class='header'>
-            <h2 style='margin:0; font-size: 20px;'>IMS Notification Server</h2>
+            <h2 style='margin:0; font-size: 20px;'>SMTP Configuration Verified</h2>
         </div>
         <div class='content'>
-            <span class='badge'>&#10004; Configuration Verified</span>
-            <h3 style='margin: 0 0 10px 0; color: #0f172a;'>SMTP Test Successful!</h3>
-            <p>Congratulations! Your SMTP server settings have been tested and verified. Automated transactional notifications and administrative alerts can now be dispatched from your IMS ERP application.</p>
+            <span class='badge'>&#10004; Connection Successful</span>
+            <h3 style='margin: 0 0 10px 0; color: #1b2230;'>SMTP Test Successful!</h3>
+            <p>Your SMTP server settings have been tested and verified. Automated transactional notifications and administrative alerts can now be dispatched.</p>
             <p style='font-size: 13px; color: #64748b;'><strong>Timestamp:</strong> {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC</p>
         </div>
         <div class='footer'>
-            &copy; {DateTime.UtcNow.Year} IMS ERP Platform. All rights reserved.
+            &copy; {DateTime.UtcNow.Year} School Management System. All rights reserved.
         </div>
     </div>
 </body>
-</html>",
-                    IsBodyHtml = true
-                };
+</html>";
 
-                mailMessage.To.Add(request.ToEmail);
+            try
+            {
+                await SendMimeMessageAsync(
+                    host: request.SmtpHost,
+                    port: request.SmtpPort,
+                    enableSsl: request.EnableSsl,
+                    smtpUsername: request.SmtpUsername,
+                    smtpPassword: request.SmtpPassword,
+                    fromEmail: request.FromEmail,
+                    fromName: request.FromName,
+                    toEmail: request.ToEmail,
+                    subject: "Test Notification Email Configuration",
+                    bodyHtml: bodyHtml,
+                    defaultFromEmail: "noreply@ims-erp.com",
+                    defaultFromName: "School Notifications",
+                    timeoutMs: 15000);
 
-                await client.SendMailAsync(mailMessage);
-                return (true, $"Test email successfully delivered to {request.ToEmail}!");
+                return (true, $"Test email successfully delivered to {request.ToEmail.Trim()}!");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Test email dispatch failed to {ToEmail}", request.ToEmail);
+                _logger.LogError(ex, "Test email dispatch failed to {ToEmail} via {Host}:{Port}", request.ToEmail, request.SmtpHost, request.SmtpPort);
                 return (false, $"Connection/Authentication failed: {ex.Message}");
             }
+        }
+
+        private static async Task SendMimeMessageAsync(
+            string host,
+            int port,
+            bool enableSsl,
+            string? smtpUsername,
+            string? smtpPassword,
+            string? fromEmail,
+            string? fromName,
+            string toEmail,
+            string subject,
+            string bodyHtml,
+            string defaultFromEmail,
+            string defaultFromName,
+            int timeoutMs)
+        {
+            var cleanHost = host.Trim();
+            var effectivePort = port > 0 ? port : (enableSsl ? 587 : 25);
+
+            var resolvedFromEmail = !string.IsNullOrWhiteSpace(fromEmail)
+                ? fromEmail.Trim()
+                : (!string.IsNullOrWhiteSpace(smtpUsername) && smtpUsername.Contains("@") ? smtpUsername.Trim() : defaultFromEmail);
+            var resolvedFromName = !string.IsNullOrWhiteSpace(fromName) ? fromName.Trim() : defaultFromName;
+
+            var message = new MimeMessage();
+            message.From.Add(new MailboxAddress(resolvedFromName, resolvedFromEmail));
+            message.To.Add(MailboxAddress.Parse(toEmail.Trim()));
+            message.Subject = subject;
+            message.Body = new BodyBuilder { HtmlBody = bodyHtml }.ToMessageBody();
+
+            var security = effectivePort == 465
+                ? SecureSocketOptions.SslOnConnect
+                : (enableSsl ? SecureSocketOptions.StartTls : SecureSocketOptions.None);
+
+            using var client = new SmtpClient
+            {
+                Timeout = timeoutMs
+            };
+
+            await client.ConnectAsync(cleanHost, effectivePort, security);
+
+            var authUser = ResolveAuthUsername(smtpUsername, resolvedFromEmail);
+            if (!string.IsNullOrWhiteSpace(authUser))
+            {
+                await client.AuthenticateAsync(authUser, (smtpPassword ?? string.Empty).Trim());
+            }
+
+            await client.SendAsync(message);
+            await client.DisconnectAsync(true);
+        }
+
+        private static string? ResolveAuthUsername(string? smtpUsername, string fallbackFromEmail)
+        {
+            var trimmed = smtpUsername?.Trim();
+            if (string.IsNullOrWhiteSpace(trimmed) ||
+                string.Equals(trimmed, "IMS_APP", StringComparison.OrdinalIgnoreCase))
+            {
+                return fallbackFromEmail;
+            }
+
+            return trimmed;
         }
     }
 }

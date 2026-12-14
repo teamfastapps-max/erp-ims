@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    Teacher Module — client-side logic
    Mirrors student.js: no server-side DataAnnotations by design, AJAX
    create/edit/delete with toastr (or the shared fallback toast if toastr
@@ -10,40 +10,12 @@
     if (window.__imsTeacherJsLoaded) return;   
     window.__imsTeacherJsLoaded = true;    
 
-    if (window.toastr) {
-        toastr.options = {
-            closeButton: true,
-            progressBar: true,
-            positionClass: "toast-top-right",
-            timeOut: 3500,
-            preventDuplicates: true
-        };
-    }
-
-    function ensureFallbackToastContainer() {
-        if ($("#imsToastContainer").length) return;
-        $("body").append('<div id="imsToastContainer" class="ims-toast-container"></div>');
-    }
-
-    function showFallbackToast(type, message) {
-        ensureFallbackToastContainer();
-        const $toast = $(`<div class="ims-toast ims-toast-${type}">${message}</div>`);
-        $("#imsToastContainer").append($toast);
-        requestAnimationFrame(() => $toast.addClass("show"));
-        setTimeout(function () {
-            $toast.removeClass("show");
-            setTimeout(() => $toast.remove(), 250);
-        }, 3500);
-    }
-
     function showSuccess(message) {
-        if (window.toastr) toastr.success(message);
-        else showFallbackToast("success", message);
+        if (window.IMSAlert) IMSAlert.success(message);
     }
 
     function showError(message) {
-        if (window.toastr) toastr.error(message);
-        else showFallbackToast("error", message);
+        if (window.IMSAlert) IMSAlert.error(message);
     }
 
     // ------------------------------------------------------------------
@@ -80,17 +52,19 @@
 
         function required($field, label) {
             const val = ($field.val() || "").toString().trim();
-            if (!val) {
+            if (!val || val === "00000000-0000-0000-0000-000000000000") {
                 setFieldError($field, label + " is required.");
                 errors.push(label + " is required.");
                 isValid = false;
             }
         }
 
-        required($form.find("[name='FirstName']"), "First Name");
-        required($form.find("[name='LastName']"), "Last Name");
+        required($form.find("[name='FirstName']"), "First name");
+        required($form.find("[name='LastName']"), "Last name");
         required($form.find("[name='CustomRoleId']"), "Role");
         required($form.find("[name='T_BranchId']"), "Branch");
+        required($form.find("[name='T_Designation']"), "Designation");
+        required($form.find("[name='T_Department']"), "Department");
         required($form.find("[name='T_Status']"), "Status");
 
         const $email = $form.find("[name='Email']");
@@ -127,6 +101,9 @@
         }
 
         if (!isValid) {
+            if (window.IMSLoader) IMSLoader.hidePage();
+            const $firstErr = $form.find(".is-invalid").first();
+            if ($firstErr.length) $firstErr.trigger("focus");
             showError(errors[0] || "Please correct the highlighted fields.");
         }
 
@@ -153,8 +130,11 @@
             if (!validateTeacherForm($form, isCreate)) return;
 
             const $submitBtn = $form.find("button[type='submit']");
-            const originalText = $submitBtn.html();
-            $submitBtn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-1"></span> Saving...');
+            if (window.IMSLoader) {
+                IMSLoader.buttonStart($submitBtn, "Saving…");
+            } else {
+                $submitBtn.prop("disabled", true);
+            }
 
             $.ajax({
                 url: ajaxUrl,
@@ -163,6 +143,7 @@
                 success: function (response) {
                     if (response.success) {
                         showSuccess(response.message || "Saved successfully.");
+                        if (window.IMSLoader) IMSLoader.showPage("Loading teachers…");
                         setTimeout(function () {
                             window.location.href = "/Teachers/Index";
                         }, 700);
@@ -175,12 +156,14 @@
                             $form.find(".field-error[data-for='Email']").text(response.message);
                         }
 
-                        $submitBtn.prop("disabled", false).html(originalText);
+                        if (window.IMSLoader) IMSLoader.buttonStop($submitBtn);
+                        else $submitBtn.prop("disabled", false);
                     }
                 },
                 error: function (xhr) {
                     showError("Request failed: " + (xhr.responseText || xhr.statusText));
-                    $submitBtn.prop("disabled", false).html(originalText);
+                    if (window.IMSLoader) IMSLoader.buttonStop($submitBtn);
+                    else $submitBtn.prop("disabled", false);
                 }
             });
         });
@@ -197,7 +180,8 @@
 
             $modal.find(".do-delete-btn").off("click").on("click", function () {
                 const $btn = $(this);
-                $btn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-1"></span> Removing...');
+                if (window.IMSLoader) IMSLoader.buttonStart($btn, "Removing…");
+                else $btn.prop("disabled", true);
 
                 $.ajax({
                     url: "/Teachers/DeleteTeacher/" + id,
@@ -217,7 +201,8 @@
                         showError("Request failed. Please try again.");
                     },
                     complete: function () {
-                        $btn.prop("disabled", false).html("Remove");
+                        if (window.IMSLoader) IMSLoader.buttonStop($btn);
+                        else $btn.prop("disabled", false);
                     }
                 });
             });
@@ -232,5 +217,17 @@
         wireAjaxFormSubmit("#teacherCreateForm", "/Teachers/AddTeacher", true);
         wireAjaxFormSubmit("#teacherEditForm", "/Teachers/EditTeacher", false);
         wireAjaxDelete();
+
+        $(document).on("input change", "#teacherCreateForm input, #teacherCreateForm select, #teacherEditForm input, #teacherEditForm select", function () {
+            const $f = $(this);
+            const val = ($f.val() || "").toString().trim();
+            if (val && val !== "00000000-0000-0000-0000-000000000000") {
+                $f.removeClass("is-invalid");
+                const name = $f.attr("name");
+                if (name) {
+                    $f.closest("form").find(".field-error[data-for='" + name + "']").text("");
+                }
+            }
+        });
     });
 })();

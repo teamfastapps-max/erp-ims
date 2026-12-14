@@ -1,0 +1,35 @@
+@using IMS.Helpers.Constants
+@using System.Security.Claims
+@{
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var isAdmin = User.IsInRole(AppRoles.TenantAdmin) || User.IsInRole("SYSTEM_ADMIN") ||
+                  User.Claims.Any(c => (c.Type == "roles" || c.Type == ClaimTypes.Role) &&
+                                       (string.Equals(c.Value, AppRoles.TenantAdmin, StringComparison.OrdinalIgnoreCase) ||
+                                        string.Equals(c.Value, "SYSTEM_ADMIN", StringComparison.OrdinalIgnoreCase)));
+}
+
+<ul class="nav nav-pills flex-wrap gap-2 mb-3 pb-2 border-bottom d-print-none">
+    <li class="nav-item">
+        <a class="ims-seg-btn @(action == "Index" || action == "Create" || action == "Edit" || action == "Details" ? "active" : "")"
+           asp-controller="Exam" asp-action="Index">Examinations</a>
+    </li>
+    @if (isAdmin)
+    {
+        <li class="nav-item">
+            <a class="ims-seg-btn @(action == "ExamTypes" ? "active" : "")"
+               asp-controller="Exam" asp-action="ExamTypes">Exam Types</a>
+        </li>
+        <li class="nav-item">
+            <a class="ims-seg-btn @(action == "GradeScales" || action == "GradeScaleItems" ? "active" : "")"
+               asp-controller="Exam" asp-action="GradeScales">Grade System</a>
+        </li>
+    }
+    <li class="nav-item">
+        <a class="ims-seg-btn @(action == "MyExams" || action == "BulkMarksEntry" || action == "SubjectResultSummary" ? "active" : "")"
+           asp-controller="Exam" asp-action="MyExams">My Exam Papers</a>
+    </li>
+    <li class="nav-item">
+        <a class="ims-seg-btn @(action == "MyInvigilation" ? "active" : "")"
+           asp-controller="Exam" asp-action="MyInvigilation">Invigilation Duties</a>
+    </li>
+</ul>

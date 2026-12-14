@@ -6,8 +6,7 @@ namespace IMS.Models.Portal
 {
     public class PortalLoginViewModel
     {
-        [Required(ErrorMessage = "Email address is required")]
-        [EmailAddress(ErrorMessage = "Please enter a valid email address")]
+        [Required(ErrorMessage = "Email or Admission Number is required")]
         public string Email { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Password is required")]
@@ -145,10 +144,12 @@ namespace IMS.Models.Portal
         public string? BloodGroup { get; set; }
         public string? StudentPhone { get; set; }
         public string? StudentEmail { get; set; }
+        public string? StudentPhotoUrl { get; set; }
         public string? Address { get; set; }
         public string? City { get; set; }
         public string? CourseName { get; set; }
         public string? BatchName { get; set; }
+        public string? SectionName { get; set; }
         public string? AcademicYearName { get; set; }
         public string? BranchName { get; set; }
         public string? BranchPhone { get; set; }
@@ -200,12 +201,22 @@ namespace IMS.Models.Portal
     {
         public string BatchName { get; set; } = string.Empty;
         public List<TimetableSlotDto> Slots { get; set; } = new();
+        public List<PortalHolidayDto> UpcomingHolidays { get; set; } = new();
+    }
+
+    public class PortalHolidayDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public DateTime HolidayDate { get; set; }
+        public DateTime? EndDate { get; set; }
+        public string HolidayType { get; set; } = "Academic";
+        public string? Description { get; set; }
     }
 
     public class TimetableSlotDto
     {
         public Guid TimetableId { get; set; }
-        public short DayOfWeek { get; set; } // 1=Sun, 2=Mon, 3=Tue, 4=Wed, 5=Thu, 6=Fri, 7=Sat
+        public short DayOfWeek { get; set; } // 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat, 7=Sun
         public TimeSpan StartTime { get; set; }
         public TimeSpan EndTime { get; set; }
         public string SubjectName { get; set; } = string.Empty;
@@ -215,13 +226,13 @@ namespace IMS.Models.Portal
         public string? ClassroomLocation { get; set; }
         public string DayName => DayOfWeek switch
         {
-            1 => "Sunday",
-            2 => "Monday",
-            3 => "Tuesday",
-            4 => "Wednesday",
-            5 => "Thursday",
-            6 => "Friday",
-            7 => "Saturday",
+            1 => "Monday",
+            2 => "Tuesday",
+            3 => "Wednesday",
+            4 => "Thursday",
+            5 => "Friday",
+            6 => "Saturday",
+            7 => "Sunday",
             _ => "Unknown"
         };
     }
@@ -237,6 +248,7 @@ namespace IMS.Models.Portal
         public string? CourseDescription { get; set; }
         public string AcademicYearName { get; set; } = string.Empty;
         public string? BranchName { get; set; }
+        public string? ClassTeacherName { get; set; }
         public List<EnrolledSubjectDto> Subjects { get; set; } = new();
     }
 
@@ -249,6 +261,8 @@ namespace IMS.Models.Portal
         public decimal? MaxMarks { get; set; }
         public decimal? PassMarks { get; set; }
         public bool IsMandatory { get; set; }
+        public string SubjectType { get; set; } = "Core";
+        public string? AssignedTeacherName { get; set; }
     }
 
     public class PortalHomeTaskViewModel
@@ -289,6 +303,10 @@ namespace IMS.Models.Portal
     public class PortalSyllabusViewModel
     {
         public List<SyllabusUnitDto> Units { get; set; } = new();
+        public List<IMS.Models.Academic.LessonPlan> LessonPlans { get; set; } = new();
+        public List<IMS.Models.Academic.StudyMaterial> StudyMaterials { get; set; } = new();
+        public List<IMS.Models.Academic.OnlineClassSession> OnlineClasses { get; set; } = new();
+        public List<IMS.Models.Academic.StudentDiaryEntry> DiaryEntries { get; set; } = new();
     }
 
     public class SyllabusUnitDto
@@ -296,7 +314,9 @@ namespace IMS.Models.Portal
         public Guid SyllabusId { get; set; }
         public int UnitNumber { get; set; }
         public string UnitTitle { get; set; } = string.Empty;
+        public string? ChapterName { get; set; }
         public string? Description { get; set; }
+        public string? Topics { get; set; }
         public int? TotalHours { get; set; }
         public string? FileUrl { get; set; }
         public bool IsCompleted { get; set; }
@@ -331,20 +351,40 @@ namespace IMS.Models.Portal
     public class PortalAdmitCardViewModel
     {
         public bool HasAdmitCard { get; set; }
+        public Guid ExamId { get; set; }
         public string? ExamName { get; set; }
         public string? ExamCode { get; set; }
+        public string? ExamStatus { get; set; }
         public DateTime StartDate { get; set; }
         public DateTime EndDate { get; set; }
+        public Guid StudentId { get; set; }
         public string StudentName { get; set; } = string.Empty;
         public string? StudentCode { get; set; }
+        public string? AdmissionNumber { get; set; }
         public string? RollNumber { get; set; }
+        public bool IsEligible { get; set; } = true;
+        public string? EligibilityRemarks { get; set; }
+        public DateTime? DateOfBirth { get; set; }
+        public string? Gender { get; set; }
+        public string? StudentPhotoUrl { get; set; }
         public string? CourseName { get; set; }
         public string? BatchName { get; set; }
+        public string? AcademicYearName { get; set; }
         public string? CenterName { get; set; }
         public string? CenterAddress { get; set; }
         public string? OrganizationName { get; set; }
         public string? OrganizationLogoUrl { get; set; }
         public List<AdmitCardScheduleDto> Schedules { get; set; } = new();
+        public List<AdmitCardExamOptionDto> AvailableExams { get; set; } = new();
+    }
+
+    public class AdmitCardExamOptionDto
+    {
+        public Guid ExamId { get; set; }
+        public string ExamName { get; set; } = string.Empty;
+        public string? ExamCode { get; set; }
+        public DateTime StartDate { get; set; }
+        public DateTime EndDate { get; set; }
     }
 
     public class AdmitCardScheduleDto
@@ -354,9 +394,9 @@ namespace IMS.Models.Portal
         public string? SubjectCode { get; set; }
         public decimal MaxMarks { get; set; }
         public decimal PassMarks { get; set; }
-        public DateTime ExamDate { get; set; }
-        public TimeSpan StartTime { get; set; }
-        public TimeSpan EndTime { get; set; }
+        public DateTime? ExamDate { get; set; }
+        public TimeSpan? StartTime { get; set; }
+        public TimeSpan? EndTime { get; set; }
         public string? RoomNumber { get; set; }
     }
 
@@ -400,6 +440,7 @@ namespace IMS.Models.Portal
         public decimal TotalBilled { get; set; }
         public decimal TotalPaid { get; set; }
         public decimal OutstandingBalance { get; set; }
+        public decimal AdvanceBalance { get; set; }
         public List<FeeInvoiceDto> Invoices { get; set; } = new();
         public List<FeePaymentDto> Payments { get; set; } = new();
     }
@@ -418,6 +459,9 @@ namespace IMS.Models.Portal
         public decimal BalanceAmount { get; set; }
         public string Status { get; set; } = string.Empty;
         public string? Notes { get; set; }
+        public string? InvoiceType { get; set; }
+        public string? BillingPeriod { get; set; }
+        public string? FeeItemsSummary { get; set; }
     }
 
     public class FeePaymentDto
@@ -430,6 +474,7 @@ namespace IMS.Models.Portal
         public string? TransactionReference { get; set; }
         public string? PaymentMethodName { get; set; }
         public string? Notes { get; set; }
+        public string? AllocatedInvoicesSummary { get; set; }
     }
 
     public class PortalReceiptViewModel
@@ -438,7 +483,9 @@ namespace IMS.Models.Portal
         public string ReceiptNumber { get; set; } = string.Empty;
         public DateTime PaymentDate { get; set; }
         public decimal PaidAmount { get; set; }
+        public string? PaymentStatus { get; set; }
         public string? TransactionRef { get; set; }
+        public string? Notes { get; set; }
         public string? PaymentMode { get; set; }
         public string StudentName { get; set; } = string.Empty;
         public string? StudentCode { get; set; }
@@ -457,6 +504,8 @@ namespace IMS.Models.Portal
     {
         public string InvoiceNumber { get; set; } = string.Empty;
         public decimal AmountPaid { get; set; }
+        public string? BillingPeriod { get; set; }
+        public string? FeeItemsSummary { get; set; }
     }
 
     public class PortalLeaveApplyViewModel

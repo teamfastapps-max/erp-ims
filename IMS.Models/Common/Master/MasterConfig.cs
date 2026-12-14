@@ -26,6 +26,9 @@ namespace IMS.Models.Common.Master
         public string LookupValueField { get; set; }  // e.g. "Id"
         public string LookupTextField { get; set; }   // e.g. "Name"
         public System.Collections.Generic.Dictionary<string, string> DropdownOptions { get; set; } // static options (e.g. Percentage, Fixed)
+        public decimal? MinValue { get; set; }
+        public decimal? MaxValue { get; set; }
+        public string Format { get; set; }            // e.g. "email", "phone"
 
         // Date-specific configuration (only applies when FieldType == MasterFieldType.Date)
         public DateTime? MinDate { get; set; }
@@ -62,7 +65,13 @@ namespace IMS.Models.Common.Master
         public string SpName { get; set; }   // e.g. "USP_Bank" — single multi-action SP for this entity
 
         public string IsActiveColumn =>
-            Fields.FirstOrDefault(f => f.ColumnName.EndsWith("_IsActive", StringComparison.OrdinalIgnoreCase) || string.Equals(f.PropertyName, "IsActive", StringComparison.OrdinalIgnoreCase) || string.Equals(f.ColumnName, "IsActive", StringComparison.OrdinalIgnoreCase))?.ColumnName;
+            Fields.FirstOrDefault(f => f.ColumnName.EndsWith("_IsActive", StringComparison.OrdinalIgnoreCase) || string.Equals(f.PropertyName, "IsActive", StringComparison.OrdinalIgnoreCase) || string.Equals(f.ColumnName, "IsActive", StringComparison.OrdinalIgnoreCase))?.ColumnName
+            ?? (KeyColumn.EndsWith("_Id", StringComparison.OrdinalIgnoreCase) ? KeyColumn.Substring(0, KeyColumn.Length - 3) + "_IsActive" : null);
+
+        public string TenantColumn =>
+            KeyColumn.EndsWith("_Id", StringComparison.OrdinalIgnoreCase)
+                ? KeyColumn.Substring(0, KeyColumn.Length - 3) + "_TenantId"
+                : null;
 
 
         public List<MasterFieldConfig> Fields { get; set; } = new List<MasterFieldConfig>();

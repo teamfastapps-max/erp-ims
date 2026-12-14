@@ -1,0 +1,216 @@
+@model IMS.Models.Operations.OpsWorkspaceViewModel
+@{
+    ViewData["Title"] = "Budgets, Petty Cash & Recurring Expenses";
+}
+
+<div class="container-fluid py-3">
+    @Html.AntiForgeryToken()
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-wallet text-primary me-2"></i>Budgets, Petty Cash &amp; Recurring Schedules</h4>
+            <p class="text-muted small mb-0">Monitor 80% warning / 100% hard limits, custodian cash floats, and automated recurring bills.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i>Expenses</a>
+            <a asp-action="Reports" class="btn btn-outline-dark btn-sm"><i class="fa-solid fa-chart-line me-1"></i>Reports</a>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <!-- Budget Heads -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold small text-uppercase text-muted">Budget Controls (Warn 80% / Block 100%)</span>
+                    <button type="button" id="btnNewBudget" class="btn btn-sm btn-primary"><i class="fa-solid fa-plus me-1"></i>Add Budget Head</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Budget Head</th>
+                                <th>Category / Dept</th>
+                                <th class="text-end">Allocated</th>
+                                <th class="text-end">Spent</th>
+                                <th>Utilization</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblBudgetsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Recurring Expenses -->
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold small text-uppercase text-muted">Recurring Expense Schedules</span>
+                    <div class="d-flex gap-2">
+                        <button type="button" id="btnRunRecurring" class="btn btn-sm btn-outline-success"><i class="fa-solid fa-play me-1"></i>Generate Due Drafts</button>
+                        <button type="button" id="btnNewRecurring" class="btn btn-sm btn-primary"><i class="fa-solid fa-plus me-1"></i>Add Schedule</button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Title</th>
+                                <th>Category</th>
+                                <th>Frequency</th>
+                                <th>Next Due</th>
+                                <th class="text-end">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblRecurringBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Petty Cash -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold small text-uppercase text-muted">Petty Cash Custodians</span>
+                    <button type="button" id="btnNewPcTxn" class="btn btn-sm btn-primary"><i class="fa-solid fa-money-bill-transfer me-1"></i>Top-Up / Spend</button>
+                </div>
+                <div class="card-body p-2" id="pcAccountsBox"></div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date</th>
+                                <th>Type</th>
+                                <th>Description</th>
+                                <th class="text-end">Amount</th>
+                                <th class="text-end">Balance</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblPcTxnsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: BUDGET -->
+<div class="modal fade" id="modalBudget" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h6 class="modal-title fw-bold">Configure Budget Head</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body row g-2 small">
+                <div class="col-md-6"><label class="form-label fw-semibold">Session *</label><select id="bSession" class="form-select form-select-sm" asp-items="Model.SessionOptions"></select></div>
+                <div class="col-md-6"><label class="form-label fw-semibold">Budget Name *</label><input id="bName" class="form-control form-control-sm" /></div>
+                <div class="col-md-6"><label class="form-label fw-semibold">Category</label><select id="bCategory" class="form-select form-select-sm"><option value="">All Categories</option>@foreach (var c in Model.CategoryOptions) { <option value="@c.Value">@c.Text</option> }</select></div>
+                <div class="col-md-6"><label class="form-label fw-semibold">Department</label><select id="bDept" class="form-select form-select-sm"><option value="">All Departments</option>@foreach (var d in Model.DepartmentOptions) { <option value="@d.Value">@d.Text</option> }</select></div>
+                <div class="col-md-6"><label class="form-label fw-semibold">Allocated Amount (₹) *</label><input type="number" step="0.01" id="bAlloc" class="form-control form-control-sm" /></div>
+                <div class="col-md-6"><label class="form-label fw-semibold">Warn Threshold %</label><input type="number" id="bWarn" class="form-control form-control-sm" value="80" /></div>
+            </div>
+            <div class="modal-footer"><button type="button" id="btnSaveBudget" class="btn btn-sm btn-primary">Save Budget</button></div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: PETTY CASH TXN -->
+<div class="modal fade" id="modalPcTxn" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header"><h6 class="modal-title fw-bold">Petty Cash Transaction</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body row g-2 small">
+                <input type="hidden" id="pcAccountId" />
+                <div class="col-12"><label class="form-label fw-semibold">Action</label><select id="pcType" class="form-select form-select-sm"><option value="SPEND">Spend (Deduct)</option><option value="TOPUP">Top-Up Float</option></select></div>
+                <div class="col-12"><label class="form-label fw-semibold">Amount (₹) *</label><input type="number" step="0.01" id="pcAmt" class="form-control form-control-sm" /></div>
+                <div class="col-12"><label class="form-label fw-semibold">Description *</label><input id="pcDesc" class="form-control form-control-sm" /></div>
+            </div>
+            <div class="modal-footer"><button type="button" id="btnSavePcTxn" class="btn btn-sm btn-primary">Post Entry</button></div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: RECURRING -->
+<div class="modal fade" id="modalRecurring" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header"><h6 class="modal-title fw-bold">Recurring Schedule</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body row g-2 small">
+                <div class="col-12"><label class="form-label fw-semibold">Title *</label><input id="rTitle" class="form-control form-control-sm" /></div>
+                <div class="col-12"><label class="form-label fw-semibold">Category *</label><select id="rCategory" class="form-select form-select-sm">@foreach (var c in Model.CategoryOptions) { <option value="@c.Value">@c.Text</option> }</select></div>
+                <div class="col-12"><label class="form-label fw-semibold">Amount (₹) *</label><input type="number" step="0.01" id="rAmt" class="form-control form-control-sm" /></div>
+                <div class="col-12"><label class="form-label fw-semibold">Frequency</label><select id="rFreq" class="form-select form-select-sm"><option value="Monthly">Monthly</option><option value="Quarterly">Quarterly</option><option value="Annual">Annual</option></select></div>
+                <div class="col-12"><label class="form-label fw-semibold">Next Due Date</label><input type="date" id="rDue" class="form-control form-control-sm" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" /></div>
+            </div>
+            <div class="modal-footer"><button type="button" id="btnSaveRecurring" class="btn btn-sm btn-primary">Save</button></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const token = () => $('input[name="__RequestVerificationToken"]').val();
+            const budModal = new bootstrap.Modal(document.getElementById('modalBudget'));
+            const pcModal = new bootstrap.Modal(document.getElementById('modalPcTxn'));
+            const recModal = new bootstrap.Modal(document.getElementById('modalRecurring'));
+            let selectedPcId = null;
+
+            function loadBudgets() {
+                $.get('/ExpenseOps/ListBudgets').done(res => {
+                    const $tb = $('#tblBudgetsBody').empty();
+                    (res.rows || []).forEach(b => {
+                        const pct = Math.min(100, Number(b.usedPercent || 0));
+                        const cls = b.usedPercent >= 100 ? 'bg-danger' : (b.usedPercent >= b.bH_WarnPercent ? 'bg-warning' : 'bg-success');
+                        $tb.append(`<tr><td class="fw-semibold">${b.bH_Name}<div class="text-muted">${b.sessionName || ''}</div></td><td>${b.categoryName || 'All'} / ${b.departmentName || 'All'}</td><td class="text-end">₹${Number(b.bH_AllocatedAmount).toFixed(2)}</td><td class="text-end">₹${Number(b.spentAmount).toFixed(2)}</td><td style="min-width:130px"><div class="progress" style="height:8px"><div class="progress-bar ${cls}" style="width:${pct}%"></div></div><div class="small text-muted">${Number(b.usedPercent).toFixed(1)}%</div></td></tr>`);
+                    });
+                });
+            }
+
+            function loadPettyCash() {
+                $.get('/ExpenseOps/ListPettyCash').done(res => {
+                    const $box = $('#pcAccountsBox').empty();
+                    (res.rows || []).forEach((a, idx) => {
+                        if (!selectedPcId && idx === 0) selectedPcId = a.pcA_Id;
+                        $box.append(`<div class="border rounded p-2 mb-1 bg-light d-flex justify-content-between align-items-center"><div><div class="fw-semibold">${a.pcA_AccountName}</div><div class="small text-muted">Custodian: ${a.pcA_CustodianName} | Float: ₹${Number(a.pcA_FloatLimit).toFixed(2)}</div></div><div class="fs-5 fw-bold text-primary">₹${Number(a.pcA_CurrentBalance).toFixed(2)}</div></div>`);
+                    });
+                    if (selectedPcId) {
+                        $('#pcAccountId').val(selectedPcId);
+                        $.get('/ExpenseOps/ListPettyCashTxns?accountId=' + selectedPcId).done(tr => {
+                            const $tb = $('#tblPcTxnsBody').empty();
+                            (tr.rows || []).forEach(t => $tb.append(`<tr><td>${t.pcT_TxnDate.substring(0, 10)}</td><td>${t.pcT_TxnType}</td><td>${t.pcT_Description}</td><td class="text-end">₹${Number(t.pcT_Amount).toFixed(2)}</td><td class="text-end fw-semibold">₹${Number(t.pcT_BalanceAfter).toFixed(2)}</td></tr>`));
+                        });
+                    }
+                });
+            }
+
+            function loadRecurring() {
+                $.get('/ExpenseOps/ListRecurring').done(res => {
+                    const $tb = $('#tblRecurringBody').empty();
+                    (res.rows || []).forEach(r => $tb.append(`<tr><td class="fw-semibold">${r.rE_Title}</td><td>${r.categoryName || '-'}</td><td>${r.rE_Frequency}</td><td>${r.rE_NextDueDate.substring(0, 10)}</td><td class="text-end">₹${Number(r.rE_Amount).toFixed(2)}</td></tr>`));
+                });
+            }
+
+            $('#btnNewBudget').on('click', () => budModal.show());
+            $('#btnSaveBudget').on('click', () => {
+                $.ajax({ url: '/ExpenseOps/SaveBudget', type: 'POST', contentType: 'application/json', headers: { RequestVerificationToken: token() },
+                    data: JSON.stringify({ BH_AcademicYearId: $('#bSession').val(), BH_Name: $('#bName').val(), BH_ExpenseCategoryId: $('#bCategory').val() || null, BH_DepartmentId: $('#bDept').val() || null, BH_AllocatedAmount: parseFloat($('#bAlloc').val() || 0), BH_WarnPercent: parseFloat($('#bWarn').val() || 80), BH_BlockAtHundred: true, BH_AllowOverride: true, BH_IsActive: true }) })
+                    .done(r => { IMSAlert.success(r.message); budModal.hide(); loadBudgets(); });
+            });
+
+            $('#btnNewPcTxn').on('click', () => pcModal.show());
+            $('#btnSavePcTxn').on('click', () => {
+                $.post('/ExpenseOps/TransactPettyCash', { accountId: $('#pcAccountId').val(), txnType: $('#pcType').val(), amount: $('#pcAmt').val(), description: $('#pcDesc').val(), __RequestVerificationToken: token() })
+                    .done(r => { IMSAlert.success(r.message); pcModal.hide(); loadPettyCash(); });
+            });
+
+            $('#btnNewRecurring').on('click', () => recModal.show());
+            $('#btnSaveRecurring').on('click', () => {
+                $.ajax({ url: '/ExpenseOps/SaveRecurring', type: 'POST', contentType: 'application/json', headers: { RequestVerificationToken: token() },
+                    data: JSON.stringify({ RE_Title: $('#rTitle').val(), RE_ExpenseCategoryId: $('#rCategory').val(), RE_Amount: parseFloat($('#rAmt').val() || 0), RE_Frequency: $('#rFreq').val(), RE_NextDueDate: $('#rDue').val(), RE_IsActive: true }) })
+                    .done(r => { IMSAlert.success(r.message); recModal.hide(); loadRecurring(); });
+            });
+            $('#btnRunRecurring').on('click', () => $.post('/ExpenseOps/GenerateDueDrafts', { __RequestVerificationToken: token() }).done(r => { IMSAlert.success(r.message); loadRecurring(); }));
+
+            loadBudgets(); loadPettyCash(); loadRecurring();
+        })();
+    </script>
+}

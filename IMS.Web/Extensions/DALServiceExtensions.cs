@@ -19,10 +19,15 @@ namespace IMS.Web.Extensions
             services.AddScoped<ICourseSubjectDAL, CourseSubjectDAL>();
             services.AddScoped<IEnrollmentDAL, EnrollmentDAL>();
             services.AddScoped<ITimetableDAL, TimetableDAL>();
+            services.AddScoped<IAcademicDeliveryDAL, AcademicDeliveryDAL>();
+            services.AddScoped<IAdmissionWindowDAL, AdmissionWindowDAL>();
+            services.AddScoped<IIdCardDAL, IdCardDAL>();
             services.AddScoped<IAdmissionApplicationDAL, AdmissionApplicationDAL>();
 
             services.AddScoped<IExpenseDAL, ExpenseDAL>();
             services.AddScoped<IExpenseCategoryDAL, ExpenseCategoryDAL>();
+            services.AddScoped<IExpenseOpsDAL, ExpenseOpsDAL>();
+            services.AddScoped<IInventoryOpsDAL, InventoryOpsDAL>();
             services.AddScoped<IStaffDAL, StaffDAL>();
             services.AddScoped<IAttendanceSessionDAL, AttendanceSessionDAL>();
             services.AddScoped<IAttendanceRecordDAL, AttendanceRecordDAL>();
@@ -30,6 +35,14 @@ namespace IMS.Web.Extensions
             services.AddScoped<IExamSubjectDAL, ExamSubjectDAL>();
             services.AddScoped<IMarkDAL, MarkDAL>();
             services.AddScoped<IResultDAL, ResultDAL>();
+            services.AddScoped<IExamRollNumberDAL, ExamRollNumberDAL>();
+            services.AddScoped<IExamAttendanceDAL, ExamAttendanceDAL>();
+            services.AddScoped<IExamMarksDAL, ExamMarksDAL>();
+            services.AddScoped<IExamResultsDAL, ExamResultsDAL>();
+            services.AddScoped<IExamAnalyticsDAL, ExamAnalyticsDAL>();
+            services.AddScoped<IPortalExaminationDAL, PortalExaminationDAL>();
+            services.AddScoped<IExamPromotionDAL, ExamPromotionDAL>();
+            services.AddScoped<IExamManagementDAL, ExamManagementDAL>();
             services.AddScoped<IFeeStructureDAL, FeeStructureDAL>();
             services.AddScoped<IFeeStructureItemDAL, FeeStructureItemDAL>();
             services.AddScoped<IFeeInvoiceDAL, FeeInvoiceDAL>();
@@ -39,7 +52,7 @@ namespace IMS.Web.Extensions
             services.AddScoped<ITeacherLeaveDAL, TeacherLeaveDAL>();
             services.AddScoped<IStudentLeaveDAL, StudentLeaveDAL>();
             services.AddScoped<ITransferCertificateDAL, TransferCertificateDAL>();
-            services.AddScoped<IStudentPortalDAL, StudentStudentPortalDAL>();
+            services.AddScoped<IStudentPortalDAL, StudentPortalDAL>();
             services.AddScoped<IAnnouncementDAL, AnnouncementDAL>();
             services.AddScoped<ISubjectSyllabusDAL, SubjectSyllabusDAL>();
             services.AddScoped<IHomeTaskDAL, HomeTaskDAL>();
@@ -48,6 +61,8 @@ namespace IMS.Web.Extensions
             services.AddScoped<INotificationDAL, NotificationDAL>();
             services.AddScoped<IDataBackupDAL, DataBackupDAL>();
             services.AddScoped<ISidebarMenuDAL, SidebarMenuDAL>();
+            services.AddScoped<ITenantWebsiteDAL, TenantWebsiteDAL>();
+            services.AddScoped<IAdminDashboardDAL, AdminDashboardDAL>();
 
             return services;
         }

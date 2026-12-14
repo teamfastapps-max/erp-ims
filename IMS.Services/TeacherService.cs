@@ -52,9 +52,14 @@ namespace IMS.Services
                 PageSize = pageSize,
                 //TotalCount = apiPage.Meta?.TotalDocs ?? apiPage.Docs.Count,
                 TotalCount = teacherDocs.Count,
-                BranchOptions = HardcodedMasterData.GetBranchSelectList(branchId),
+                BranchOptions = Common.MasterSelectListHelper.BuildSelectList(_dropdownService, null, "Branch", branchId?.ToString(), activeOnly: true),
                 StatusOptions = BuildTeacherStatusOptions(status)
             };
+
+            var branchLookup = (vm.BranchOptions ?? new List<SelectListItem>())
+                .Where(b => !string.IsNullOrWhiteSpace(b.Value))
+                .GroupBy(b => b.Value)
+                .ToDictionary(g => g.Key, g => g.First().Text ?? "-", StringComparer.OrdinalIgnoreCase);
 
             foreach (var u in teacherDocs)
             {
@@ -70,6 +75,10 @@ namespace IMS.Services
                     if (haystack.IndexOf(searchTerm, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 }
 
+                var bName = "-";
+                if (!isPending && profile != null && branchLookup.TryGetValue(profile.T_BranchId.ToString(), out var foundBranch))
+                    bName = foundBranch;
+
                 vm.Teachers.Add(new TeacherListItemViewModel
                 {
                     T_Id = id,
@@ -77,7 +86,7 @@ namespace IMS.Services
                     FullName = u.FullName,
                     Email = u.Email,
                     Phone = u.Phone,
-                    BranchName = isPending ? "-" : HardcodedMasterData.GetBranchName(profile.T_BranchId),
+                    BranchName = bName,
                     Designation = isPending ? "-" : (profile?.DesignationName ?? profile?.T_Designation ?? "-"),
                     Department = isPending ? "-" : (profile?.DepartmentName ?? profile?.T_Department ?? "-"),
                     T_Status = isPending ? PendingSetupLabel : profile.T_Status,
@@ -129,7 +138,8 @@ namespace IMS.Services
         {
             var identityTask = _userApi.GetTenantUserByIdAsync(id.ToString(), accessToken);
             var profileTask = _repo.GetByIdAsync(id, tenantId);
-            await Task.WhenAll(identityTask, profileTask);
+            var rolesTask = _roleApi.GetTenantRolesAsync(accessToken);
+            await Task.WhenAll(identityTask, profileTask, rolesTask);
 
             var identity = identityTask.Result;
             if (identity == null) return null;
@@ -159,14 +169,23 @@ namespace IMS.Services
                 T_ExperienceYears = hasProfile ? profile.T_ExperienceYears : null,
                 T_BloodGroup = hasProfile ? profile.T_BloodGroup : null,
                 T_Status = hasProfile ? profile.T_Status : "Active",
+                IsPendingSetup = !hasProfile
             };
 
-            await PopulateDropdownsAsync(vm, accessToken);
+            PopulateDropdowns(vm, rolesTask.Result);
             return vm;
         }
 
         public async Task<ServiceResult> CreateTeacherAsync(TeacherFormViewModel model, Guid tenantId, string accessToken)
         {
+            if (string.IsNullOrWhiteSpace(model.FirstName)) return ServiceResult.Fail("First Name is required.");
+            if (string.IsNullOrWhiteSpace(model.LastName)) return ServiceResult.Fail("Last Name is required.");
+            if (string.IsNullOrWhiteSpace(model.CustomRoleId)) return ServiceResult.Fail("Role is required.");
+            if (model.T_BranchId == Guid.Empty) return ServiceResult.Fail("Branch is required.");
+            if (string.IsNullOrWhiteSpace(model.T_Designation)) return ServiceResult.Fail("Designation is required.");
+            if (string.IsNullOrWhiteSpace(model.T_Department)) return ServiceResult.Fail("Department is required.");
+            if (string.IsNullOrWhiteSpace(model.T_Status)) return ServiceResult.Fail("Status is required.");
+
             if (!IsStrongPassword(model.Password))
                 return ServiceResult.Fail("Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.");
 
@@ -190,12 +209,16 @@ namespace IMS.Services
             if (!created.Success || created.Data == null || !Guid.TryParse(created.Data.Id, out var newId))
                 return ServiceResult.Fail(created.ErrorMessage ?? "Could not create the teacher's login account. Please try again.");
 
+            var fullName = $"{model.FirstName} {model.LastName}".Trim();
             var entity = new Teacher
             {
                 T_Id = newId,
                 T_TenantId = tenantId,
                 T_BranchId = model.T_BranchId,
                 T_EmployeeCode = employeeCode,
+                T_FullName = fullName,
+                T_Email = model.Email?.Trim(),
+                T_Phone = model.Phone?.Trim(),
                 T_Designation = model.T_Designation,
                 T_Department = model.T_Department,
                 T_JoiningDate = model.T_JoiningDate,
@@ -222,6 +245,13 @@ namespace IMS.Services
         {
             if (!model.T_Id.HasValue)
                 return ServiceResult.Fail("Teacher Id is required for update.");
+            if (string.IsNullOrWhiteSpace(model.FirstName)) return ServiceResult.Fail("First Name is required.");
+            if (string.IsNullOrWhiteSpace(model.LastName)) return ServiceResult.Fail("Last Name is required.");
+            if (string.IsNullOrWhiteSpace(model.CustomRoleId)) return ServiceResult.Fail("Role is required.");
+            if (model.T_BranchId == Guid.Empty) return ServiceResult.Fail("Branch is required.");
+            if (string.IsNullOrWhiteSpace(model.T_Designation)) return ServiceResult.Fail("Designation is required.");
+            if (string.IsNullOrWhiteSpace(model.T_Department)) return ServiceResult.Fail("Department is required.");
+            if (string.IsNullOrWhiteSpace(model.T_Status)) return ServiceResult.Fail("Status is required.");
 
             var employeeCode = string.IsNullOrWhiteSpace(model.T_EmployeeCode)? GenerateEmployeeCode() : model.T_EmployeeCode;
 
@@ -242,12 +272,16 @@ namespace IMS.Services
             if (!updated.Success || updated.Data == null)
                 return ServiceResult.Fail(updated.ErrorMessage ?? "Could not update the teacher's account. Please try again.");
 
+            var fullName = $"{model.FirstName} {model.LastName}".Trim();
             var entity = new Teacher
             {
                 T_Id = model.T_Id.Value,
                 T_TenantId = tenantId,
                 T_BranchId = model.T_BranchId,
                 T_EmployeeCode = employeeCode,
+                T_FullName = fullName,
+                T_Email = model.Email?.Trim(),
+                T_Phone = model.Phone?.Trim(),
                 T_Designation = model.T_Designation,
                 T_Department = model.T_Department,
                 T_JoiningDate = model.T_JoiningDate,
@@ -278,13 +312,18 @@ namespace IMS.Services
 
         private async Task PopulateDropdownsAsync(TeacherFormViewModel vm, string accessToken)
         {
+            var roles = await _roleApi.GetTenantRolesAsync(accessToken);
+            PopulateDropdowns(vm, roles);
+        }
+
+        private static void PopulateDropdowns(TeacherFormViewModel vm, List<TenantRoleModel> roles)
+        {
             vm.BranchOptions = HardcodedMasterData.GetBranchSelectList(vm.T_BranchId);
             vm.StatusOptions = BuildTeacherStatusOptions(vm.T_Status);
             vm.DesignationOptions = BuildDesignationOptions(vm.T_Designation);
             vm.BloodGroupOptions = HardcodedMasterData.GetBloodGroupSelectList(vm.T_BloodGroup);
 
-            var roles = await _roleApi.GetTenantRolesAsync(accessToken);
-            vm.RoleOptions = roles.Select(r => new SelectListItem
+            vm.RoleOptions = (roles ?? new List<TenantRoleModel>()).Select(r => new SelectListItem
             {
                 Value = r.Id,
                 Text = r.Name,

@@ -10,21 +10,23 @@ using IMS.Models.Portal;
 
 namespace IMS.DAL
 {
-    public class StudentStudentPortalDAL : IStudentPortalDAL
+    public class StudentPortalDAL : IStudentPortalDAL
     {
         private readonly DBHelper _dbHelper;
 
-        public StudentStudentPortalDAL(DBHelper dbHelper)
+        public StudentPortalDAL(DBHelper dbHelper)
         {
             _dbHelper = dbHelper;
         }
 
-        public async Task<PortalAuthResult> AuthenticateByEmailAsync(string email)
+        public async Task<PortalAuthResult> AuthenticateByEmailAsync(string email, Guid? tenantId = null)
         {
             var result = new PortalAuthResult { Email = email };
             using var conn = _dbHelper.GetConnection();
             using var cmd = _dbHelper.CreateCommand("SP_Portal_Authenticate", conn);
             cmd.Parameters.Add("@Email", SqlDbType.NVarChar, 255).Value = email.Trim();
+            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value =
+                tenantId.HasValue && tenantId.Value != Guid.Empty ? tenantId.Value : DBNull.Value;
 
             await conn.OpenAsync();
             using var reader = await cmd.ExecuteReaderAsync();
@@ -263,14 +265,16 @@ namespace IMS.DAL
                 vm.StudentName = reader["StudentName"]?.ToString() ?? string.Empty;
                 vm.StudentCode = reader["StudentCode"]?.ToString();
                 vm.AdmissionNumber = reader["AdmissionNumber"]?.ToString();
-                vm.DateOfBirth = reader["DateOfBirth"] != DBNull.Value ? Convert.ToDateTime(reader["DateOfBirth"]).ToString("dd/MM/yyyy") : null;
+                vm.DateOfBirth = reader["DateOfBirth"] != DBNull.Value ? Convert.ToDateTime(reader["DateOfBirth"]).ToString("dd MMM yyyy") : null;
                 vm.BloodGroup = reader["BloodGroup"]?.ToString();
                 vm.StudentPhone = reader["StudentPhone"]?.ToString();
                 vm.StudentEmail = reader["StudentEmail"]?.ToString();
+                vm.StudentPhotoUrl = reader["StudentPhotoUrl"] != DBNull.Value ? reader["StudentPhotoUrl"]?.ToString() : null;
                 vm.Address = reader["Address"]?.ToString();
                 vm.City = reader["City"]?.ToString();
                 vm.CourseName = reader["CourseName"]?.ToString();
                 vm.BatchName = reader["BatchName"]?.ToString();
+                vm.SectionName = reader["SectionName"] != DBNull.Value ? reader["SectionName"]?.ToString() : null;
                 vm.AcademicYearName = reader["AcademicYearName"]?.ToString();
                 vm.BranchName = reader["BranchName"]?.ToString();
                 vm.BranchPhone = reader["BranchPhone"]?.ToString();
@@ -282,6 +286,19 @@ namespace IMS.DAL
             }
 
             return vm;
+        }
+
+        public async Task<bool> UpdateStudentPhotoAsync(Guid studentId, Guid tenantId, string photoUrl)
+        {
+            using var conn = _dbHelper.GetConnection();
+            using var cmd = _dbHelper.CreateCommand("SP_Portal_UpdateStudentPhoto", conn);
+            cmd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
+            cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            cmd.Parameters.Add("@PhotoUrl", SqlDbType.NVarChar, 500).Value = photoUrl;
+
+            await conn.OpenAsync();
+            var rows = Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
+            return rows > 0;
         }
 
         public async Task<GuardianIdCardViewModel> GetGuardianIdCardDataAsync(Guid? guardianId, Guid? studentId, Guid tenantId)
@@ -427,8 +444,9 @@ namespace IMS.DAL
                 vm.CourseName = reader["CourseName"]?.ToString() ?? string.Empty;
                 vm.CourseCode = reader["CourseCode"]?.ToString();
                 vm.CourseDescription = reader["CourseDescription"]?.ToString();
-                vm.AcademicYearName = reader["AcademicYearName"]?.ToString() ?? string.Empty;
+                    vm.AcademicYearName = reader["AcademicYearName"]?.ToString() ?? string.Empty;
                 vm.BranchName = reader["BranchName"]?.ToString();
+                vm.ClassTeacherName = HasColumn(reader, "ClassTeacherName") ? reader["ClassTeacherName"]?.ToString() : null;
             }
 
             if (await reader.NextResultAsync())
@@ -443,7 +461,9 @@ namespace IMS.DAL
                         Credits = reader["Credits"] != DBNull.Value ? (decimal?)reader["Credits"] : null,
                         MaxMarks = reader["MaxMarks"] != DBNull.Value ? (decimal?)reader["MaxMarks"] : null,
                         PassMarks = reader["PassMarks"] != DBNull.Value ? (decimal?)reader["PassMarks"] : null,
-                        IsMandatory = Convert.ToBoolean(reader["IsMandatory"])
+                        IsMandatory = Convert.ToBoolean(reader["IsMandatory"]),
+                        SubjectType = HasColumn(reader, "SubjectType") ? (reader["SubjectType"]?.ToString() ?? "Core") : (Convert.ToBoolean(reader["IsMandatory"]) ? "Core" : "Elective"),
+                        AssignedTeacherName = HasColumn(reader, "AssignedTeacherName") ? reader["AssignedTeacherName"]?.ToString() : null
                     });
                 }
             }
@@ -522,7 +542,9 @@ namespace IMS.DAL
                     SyllabusId = (Guid)reader["SyllabusId"],
                     UnitNumber = Convert.ToInt32(reader["UnitNumber"]),
                     UnitTitle = reader["UnitTitle"]?.ToString() ?? string.Empty,
+                    ChapterName = HasColumn(reader, "ChapterName") ? reader["ChapterName"]?.ToString() : null,
                     Description = reader["Description"]?.ToString(),
+                    Topics = HasColumn(reader, "Topics") ? reader["Topics"]?.ToString() : null,
                     TotalHours = reader["TotalHours"] != DBNull.Value ? (int?)reader["TotalHours"] : null,
                     FileUrl = reader["FileUrl"]?.ToString(),
                     IsCompleted = Convert.ToBoolean(reader["IsCompleted"]),
@@ -570,13 +592,14 @@ namespace IMS.DAL
             return vm;
         }
 
-        public async Task<PortalAdmitCardViewModel> GetAdmitCardAsync(Guid studentId, Guid tenantId)
+        public async Task<PortalAdmitCardViewModel> GetAdmitCardAsync(Guid studentId, Guid tenantId, Guid? examId = null)
         {
             var vm = new PortalAdmitCardViewModel();
             using var conn = _dbHelper.GetConnection();
             using var cmd = _dbHelper.CreateCommand("SP_Portal_GetAdmitCard", conn);
             cmd.Parameters.Add("@StudentId", SqlDbType.UniqueIdentifier).Value = studentId;
             cmd.Parameters.Add("@TenantId", SqlDbType.UniqueIdentifier).Value = tenantId;
+            cmd.Parameters.Add("@ExamId", SqlDbType.UniqueIdentifier).Value = (object?)examId ?? DBNull.Value;
 
             await conn.OpenAsync();
             using var reader = await cmd.ExecuteReaderAsync();
@@ -584,15 +607,25 @@ namespace IMS.DAL
             if (await reader.ReadAsync())
             {
                 vm.HasAdmitCard = true;
+                vm.ExamId = reader["ExamId"] != DBNull.Value ? (Guid)reader["ExamId"] : Guid.Empty;
                 vm.ExamName = reader["ExamName"]?.ToString();
                 vm.ExamCode = reader["ExamCode"]?.ToString();
-                vm.StartDate = Convert.ToDateTime(reader["StartDate"]);
-                vm.EndDate = Convert.ToDateTime(reader["EndDate"]);
+                vm.ExamStatus = reader["ExamStatus"]?.ToString();
+                vm.StartDate = reader["StartDate"] != DBNull.Value ? Convert.ToDateTime(reader["StartDate"]) : DateTime.Today;
+                vm.EndDate = reader["EndDate"] != DBNull.Value ? Convert.ToDateTime(reader["EndDate"]) : vm.StartDate;
+                vm.StudentId = reader["StudentId"] != DBNull.Value ? (Guid)reader["StudentId"] : studentId;
                 vm.StudentName = reader["StudentName"]?.ToString() ?? string.Empty;
                 vm.StudentCode = reader["StudentCode"]?.ToString();
+                vm.AdmissionNumber = reader["AdmissionNumber"]?.ToString();
                 vm.RollNumber = reader["RollNumber"]?.ToString();
+                vm.IsEligible = reader["IsEligible"] == DBNull.Value || Convert.ToBoolean(reader["IsEligible"]);
+                vm.EligibilityRemarks = reader["EligibilityRemarks"]?.ToString();
+                vm.DateOfBirth = reader["DateOfBirth"] != DBNull.Value ? Convert.ToDateTime(reader["DateOfBirth"]) : null;
+                vm.Gender = reader["Gender"]?.ToString();
+                vm.StudentPhotoUrl = reader["StudentPhotoUrl"]?.ToString();
                 vm.CourseName = reader["CourseName"]?.ToString();
                 vm.BatchName = reader["BatchName"]?.ToString();
+                vm.AcademicYearName = reader["AcademicYearName"]?.ToString();
                 vm.CenterName = reader["CenterName"]?.ToString();
                 vm.CenterAddress = reader["CenterAddress"]?.ToString();
                 vm.OrganizationName = reader["OrganizationName"]?.ToString();
@@ -605,15 +638,30 @@ namespace IMS.DAL
                 {
                     vm.Schedules.Add(new AdmitCardScheduleDto
                     {
-                        ExamSubjectId = (Guid)reader["ExamSubjectId"],
+                        ExamSubjectId = reader["ExamSubjectId"] != DBNull.Value ? (Guid)reader["ExamSubjectId"] : Guid.Empty,
                         SubjectName = reader["SubjectName"]?.ToString() ?? string.Empty,
                         SubjectCode = reader["SubjectCode"]?.ToString(),
-                        MaxMarks = Convert.ToDecimal(reader["MaxMarks"]),
-                        PassMarks = Convert.ToDecimal(reader["PassMarks"]),
-                        ExamDate = Convert.ToDateTime(reader["ExamDate"]),
-                        StartTime = (TimeSpan)reader["StartTime"],
-                        EndTime = (TimeSpan)reader["EndTime"],
+                        MaxMarks = reader["MaxMarks"] != DBNull.Value ? Convert.ToDecimal(reader["MaxMarks"]) : 0m,
+                        PassMarks = reader["PassMarks"] != DBNull.Value ? Convert.ToDecimal(reader["PassMarks"]) : 0m,
+                        ExamDate = reader["ExamDate"] != DBNull.Value ? Convert.ToDateTime(reader["ExamDate"]) : null,
+                        StartTime = reader["StartTime"] != DBNull.Value ? (TimeSpan)reader["StartTime"] : null,
+                        EndTime = reader["EndTime"] != DBNull.Value ? (TimeSpan)reader["EndTime"] : null,
                         RoomNumber = reader["RoomNumber"]?.ToString()
+                    });
+                }
+            }
+
+            if (await reader.NextResultAsync())
+            {
+                while (await reader.ReadAsync())
+                {
+                    vm.AvailableExams.Add(new AdmitCardExamOptionDto
+                    {
+                        ExamId = reader["ExamId"] != DBNull.Value ? (Guid)reader["ExamId"] : Guid.Empty,
+                        ExamName = reader["ExamName"]?.ToString() ?? string.Empty,
+                        ExamCode = reader["ExamCode"]?.ToString(),
+                        StartDate = reader["StartDate"] != DBNull.Value ? Convert.ToDateTime(reader["StartDate"]) : DateTime.Today,
+                        EndDate = reader["EndDate"] != DBNull.Value ? Convert.ToDateTime(reader["EndDate"]) : DateTime.Today
                     });
                 }
             }
@@ -685,6 +733,7 @@ namespace IMS.DAL
             using var reader = await cmd.ExecuteReaderAsync();
 
             // Invoices
+            decimal invoicePaid = 0m;
             while (await reader.ReadAsync())
             {
                 var inv = new FeeInvoiceDto
@@ -700,20 +749,27 @@ namespace IMS.DAL
                     PaidAmount = Convert.ToDecimal(reader["PaidAmount"]),
                     BalanceAmount = Convert.ToDecimal(reader["BalanceAmount"]),
                     Status = reader["Status"]?.ToString() ?? string.Empty,
-                    Notes = reader["Notes"]?.ToString()
+                    Notes = reader["Notes"]?.ToString(),
+                    InvoiceType = HasColumn(reader, "InvoiceType") ? reader["InvoiceType"]?.ToString() : null,
+                    BillingPeriod = HasColumn(reader, "BillingPeriod") ? reader["BillingPeriod"]?.ToString() : null,
+                    FeeItemsSummary = HasColumn(reader, "FeeItemsSummary") ? reader["FeeItemsSummary"]?.ToString() : null
                 };
-                vm.TotalBilled += inv.TotalAmount;
-                vm.TotalPaid += inv.PaidAmount;
-                vm.OutstandingBalance += inv.BalanceAmount;
+                if (!string.Equals(inv.Status, "cancelled", StringComparison.OrdinalIgnoreCase))
+                {
+                    vm.TotalBilled += inv.TotalAmount;
+                    invoicePaid += inv.PaidAmount;
+                    vm.OutstandingBalance += inv.BalanceAmount;
+                }
                 vm.Invoices.Add(inv);
             }
 
             // Payments
+            decimal completedPayments = 0m;
             if (await reader.NextResultAsync())
             {
                 while (await reader.ReadAsync())
                 {
-                    vm.Payments.Add(new FeePaymentDto
+                    var pay = new FeePaymentDto
                     {
                         PaymentId = (Guid)reader["PaymentId"],
                         PaymentNumber = reader["PaymentNumber"]?.ToString() ?? string.Empty,
@@ -722,8 +778,29 @@ namespace IMS.DAL
                         Status = reader["Status"]?.ToString() ?? string.Empty,
                         TransactionReference = reader["TransactionReference"]?.ToString(),
                         PaymentMethodName = reader["PaymentMethodName"]?.ToString(),
-                        Notes = reader["Notes"]?.ToString()
-                    });
+                        Notes = reader["Notes"]?.ToString(),
+                        AllocatedInvoicesSummary = HasColumn(reader, "AllocatedInvoicesSummary") ? reader["AllocatedInvoicesSummary"]?.ToString() : null
+                    };
+                    var st = pay.Status.Trim().ToLowerInvariant();
+                    if (st != "cancelled" && st != "failed" && st != "refunded" && st != "pending")
+                    {
+                        completedPayments += pay.Amount;
+                    }
+                    vm.Payments.Add(pay);
+                }
+            }
+
+            vm.TotalPaid = Math.Max(invoicePaid, completedPayments);
+
+            // Authoritative summary snapshot (Result Set 3)
+            if (await reader.NextResultAsync() && await reader.ReadAsync())
+            {
+                vm.TotalBilled = Convert.ToDecimal(reader["TotalBilled"]);
+                vm.TotalPaid = Convert.ToDecimal(reader["TotalPaid"]);
+                vm.OutstandingBalance = Convert.ToDecimal(reader["OutstandingBalance"]);
+                if (HasColumn(reader, "AdvanceBalance"))
+                {
+                    vm.AdvanceBalance = Convert.ToDecimal(reader["AdvanceBalance"]);
                 }
             }
 
@@ -748,7 +825,9 @@ namespace IMS.DAL
                 ReceiptNumber = reader["ReceiptNumber"]?.ToString() ?? string.Empty,
                 PaymentDate = Convert.ToDateTime(reader["PaymentDate"]),
                 PaidAmount = Convert.ToDecimal(reader["PaidAmount"]),
+                PaymentStatus = HasColumn(reader, "PaymentStatus") ? reader["PaymentStatus"]?.ToString() : null,
                 TransactionRef = reader["TransactionRef"]?.ToString(),
+                Notes = HasColumn(reader, "Notes") ? reader["Notes"]?.ToString() : null,
                 PaymentMode = reader["PaymentMode"]?.ToString(),
                 StudentName = reader["StudentName"]?.ToString() ?? string.Empty,
                 StudentCode = reader["StudentCode"]?.ToString(),
@@ -769,7 +848,9 @@ namespace IMS.DAL
                     vm.AllocatedInvoices.Add(new ReceiptAllocationDto
                     {
                         InvoiceNumber = reader["InvoiceNumber"]?.ToString() ?? string.Empty,
-                        AmountPaid = Convert.ToDecimal(reader["AmountPaid"])
+                        AmountPaid = Convert.ToDecimal(reader["AmountPaid"]),
+                        BillingPeriod = HasColumn(reader, "BillingPeriod") ? reader["BillingPeriod"]?.ToString() : null,
+                        FeeItemsSummary = HasColumn(reader, "FeeItemsSummary") ? reader["FeeItemsSummary"]?.ToString() : null
                     });
                 }
             }
@@ -792,7 +873,10 @@ namespace IMS.DAL
 
             await conn.OpenAsync();
             var res = await cmd.ExecuteScalarAsync();
-            return res != null;
+            if (res == null || res == DBNull.Value) return false;
+            if (res is Guid guidVal) return guidVal != Guid.Empty;
+            if (int.TryParse(res.ToString(), out int rows)) return rows > 0;
+            return Guid.TryParse(res.ToString(), out var parsedGuid) && parsedGuid != Guid.Empty;
         }
 
         public async Task<List<StudentLeaveDto>> GetLeavesAsync(Guid studentId, Guid tenantId)
@@ -871,7 +955,10 @@ namespace IMS.DAL
 
             await conn.OpenAsync();
             var res = await cmd.ExecuteScalarAsync();
-            return res != null;
+            if (res == null || res == DBNull.Value) return false;
+            if (res is Guid guidVal) return guidVal != Guid.Empty;
+            if (int.TryParse(res.ToString(), out int rows)) return rows > 0;
+            return Guid.TryParse(res.ToString(), out var parsedGuid) && parsedGuid != Guid.Empty;
         }
 
         public async Task<List<TransferCertificateDto>> GetTCStatusAsync(Guid studentId, Guid tenantId)

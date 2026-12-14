@@ -1,0 +1,486 @@
+@model IMS.Models.Operations.OpsWorkspaceViewModel
+@{
+    ViewData["Title"] = "Inventory, Requisitions, PO & Stock Ledger";
+    var u = Model.User;
+    var s = Model.Summary;
+}
+
+<div class="container-fluid py-3">
+    @Html.AntiForgeryToken()
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-boxes-stacked text-primary me-2"></i>Inventory &amp; Procurement Operations</h4>
+            <p class="text-muted small mb-0">Immutable FIFO/FEFO stock ledger, requisitions, PO -> partial/full GRN, inter-store transfers, audits &amp; write-offs.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="AssetsAndSales" class="btn btn-outline-primary btn-sm"><i class="fa-solid fa-laptop me-1"></i>Fixed Assets &amp; Student Store POS</a>
+            <a asp-controller="ExpenseOps" asp-action="Index" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-file-invoice-dollar me-1"></i>Expenses</a>
+            @if (u.IsAdmin || u.CanRequisition)
+            {
+                <button type="button" id="btnOpenReq" class="btn btn-success btn-sm"><i class="fa-solid fa-hand-holding-box me-1"></i>Raise Requisition</button>
+            }
+            @if (u.IsAdmin || u.CanIssue)
+            {
+                <button type="button" id="btnOpenIssue" class="btn btn-primary btn-sm"><i class="fa-solid fa-dolly me-1"></i>Issue Stock</button>
+            }
+        </div>
+    </div>
+
+    <!-- Alert Strip: Low Stock & Expiring Batches -->
+    @if (s.LowStockCount > 0 || s.ExpiringSoonCount > 0)
+    {
+        <div class="alert alert-warning border-0 shadow-sm py-2 small mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <i class="fa-solid fa-triangle-exclamation me-2"></i>
+                <strong>Stock Alerts:</strong> @s.LowStockCount item(s) at or below reorder level. @s.ExpiringSoonCount batch(es) expiring within 30 days.
+            </div>
+            <span class="fw-semibold">Total Closing Valuation: ₹@s.TotalInventoryValuation.ToString("N2")</span>
+        </div>
+    }
+
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#invTabCatalog" type="button">Items &amp; Stores</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#invTabReq" type="button">Requisitions (@s.PendingRequisitions pending)</button></li>
+        @if (!u.IsTeacherOnly || u.IsAdmin)
+        {
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#invTabProc" type="button">Purchase Orders &amp; GRN</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#invTabAudits" type="button">Transfers, Audits &amp; Write-Offs</button></li>
+        }
+    </ul>
+
+    <div class="tab-content">
+        <!-- CATALOG -->
+        <div class="tab-pane fade show active" id="invTabCatalog">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-2 row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1">Store</label>
+                        <select id="fltInvStore" class="form-select form-select-sm"><option value="">All Stores</option>@foreach (var st in Model.StoreOptions) { <option value="@st.Value">@st.Text</option> }</select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Type</label>
+                        <select id="fltInvType" class="form-select form-select-sm"><option value="">All Types</option><option value="CONSUMABLE">Consumable</option><option value="ASSET">Asset</option><option value="SALEABLE">Saleable</option></select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1">Search SKU / Name</label>
+                        <input id="fltInvSearch" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-2 form-check ms-2 mb-1">
+                        <input type="checkbox" class="form-check-input" id="fltInvLowStock" />
+                        <label class="form-check-label small" for="fltInvLowStock">Low Stock Only</label>
+                    </div>
+                    <div class="col-md-1 ms-auto d-flex gap-1 justify-content-end">
+                        <button type="button" id="btnFilterItems" class="btn btn-sm btn-primary">Go</button>
+                        @if (u.IsAdmin || u.CanInventoryMaster)
+                        {
+                            <button type="button" id="btnAddItem" class="btn btn-sm btn-outline-primary">+Item</button>
+                        }
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>SKU</th>
+                                <th>Item Name</th>
+                                <th>Category / Unit</th>
+                                <th>Type / Pick</th>
+                                <th class="text-end">Stock</th>
+                                <th class="text-end">Reorder</th>
+                                <th class="text-end">Price</th>
+                                <th class="text-end">Valuation</th>
+                                <th class="text-end">Ledger</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblItemsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- REQUISITIONS -->
+        <div class="tab-pane fade" id="invTabReq">
+            <div class="card border-0 shadow-sm">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light"><tr><th>Req #</th><th>Date</th><th>Requester</th><th>Store</th><th>Lines</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+                        <tbody id="tblReqBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- PROCUREMENT: PO & GRN -->
+        <div class="tab-pane fade" id="invTabProc">
+            <div class="row g-3">
+                <div class="col-lg-6">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold small text-uppercase text-muted">Purchase Orders</span>
+                            @if (u.IsAdmin || u.CanPurchase)
+                            {
+                                <button type="button" id="btnOpenPoModal" class="btn btn-sm btn-primary"><i class="fa-solid fa-plus me-1"></i>New PO</button>
+                            }
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0 small"><thead class="table-light"><tr><th>PO #</th><th>Vendor</th><th>Store</th><th class="text-end">Total</th><th>Status</th><th class="text-end">GRN</th></tr></thead><tbody id="tblPoBody"></tbody></table>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold small text-uppercase text-muted">Goods Receipts (GRN) &amp; Vendor Pay</span>
+                            <button type="button" id="btnOpenDirectGrn" class="btn btn-sm btn-outline-success">+ Direct GRN</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0 small"><thead class="table-light"><tr><th>GRN #</th><th>Vendor</th><th class="text-end">Total</th><th class="text-end">Paid</th><th class="text-end">Pay</th></tr></thead><tbody id="tblGrnBody"></tbody></table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AUDITS & WRITE-OFFS -->
+        <div class="tab-pane fade" id="invTabAudits">
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-white py-2 d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                    <span class="fw-semibold small text-uppercase text-muted">Physical Stock Audits, Transfers &amp; Write-Offs</span>
+                    <div class="d-flex gap-2">
+                        <button type="button" id="btnOpenTransfer" class="btn btn-sm btn-outline-primary">Inter-Store Transfer</button>
+                        <button type="button" id="btnOpenAudit" class="btn btn-sm btn-primary">Submit Physical Audit</button>
+                        <button type="button" id="btnOpenWriteOff" class="btn btn-sm btn-outline-danger">Damage / Expiry Write-Off</button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0 small"><thead class="table-light"><tr><th>Audit #</th><th>Date</th><th>Store</th><th>Reason</th><th class="text-end">Net Variance</th><th>Status</th><th class="text-end">Actions</th></tr></thead><tbody id="tblAuditBody"></tbody></table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODALS: ITEM, REQUISITION, ISSUE, PO, GRN, AUDIT, WRITE-OFF, LEDGER -->
+<div class="modal fade" id="modalItem" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Inventory Item Master</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-2 small">
+        <div class="col-md-4"><label class="form-label fw-semibold">SKU (blank = auto)</label><input id="itSku" class="form-control form-control-sm" /></div>
+        <div class="col-md-8"><label class="form-label fw-semibold">Item Name *</label><input id="itName" class="form-control form-control-sm" /></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Category *</label><select id="itCat" class="form-select form-select-sm">@foreach (var c in Model.InventoryCategoryOptions) { <option value="@c.Value">@c.Text</option> }</select></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Unit *</label><select id="itUnit" class="form-select form-select-sm">@foreach (var un in Model.UnitOptions) { <option value="@un.Value">@un.Text</option> }</select></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Type</label><select id="itType" class="form-select form-select-sm"><option value="CONSUMABLE">Consumable</option><option value="ASSET">Fixed Asset</option><option value="SALEABLE">Saleable</option></select></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Default Store *</label><select id="itStore" class="form-select form-select-sm">@foreach (var st in Model.StoreOptions) { <option value="@st.Value">@st.Text</option> }</select></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Purchase Price</label><input type="number" step="0.01" id="itBuy" class="form-control form-control-sm" value="100" /></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Selling Price</label><input type="number" step="0.01" id="itSell" class="form-control form-control-sm" value="0" /></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Opening Stock</label><input type="number" step="0.01" id="itOpen" class="form-control form-control-sm" value="0" /></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Reorder Level</label><input type="number" step="0.01" id="itReorder" class="form-control form-control-sm" value="5" /></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Batch Pick Strategy</label><select id="itPick" class="form-select form-select-sm"><option value="FIFO">FIFO</option><option value="FEFO">FEFO</option></select></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnSaveItem" class="btn btn-sm btn-primary">Save Item</button></div>
+</div></div></div>
+
+<div class="modal fade" id="modalReq" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Raise Item Requisition</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-2 small">
+        <div class="col-12"><label class="form-label fw-semibold">Store *</label><select id="rqStore" class="form-select form-select-sm">@foreach (var st in Model.StoreOptions) { <option value="@st.Value">@st.Text</option> }</select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Item *</label><select id="rqItem" class="form-select form-select-sm item-dropdown"></select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Quantity *</label><input type="number" step="0.01" id="rqQty" class="form-control form-control-sm" value="1" /></div>
+        <div class="col-12"><label class="form-label fw-semibold">Reason *</label><textarea id="rqReason" class="form-control form-control-sm" rows="2"></textarea></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnSaveReq" class="btn btn-sm btn-success">Submit Requisition</button></div>
+</div></div></div>
+
+<div class="modal fade" id="modalIssue" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Issue Stock</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-2 small">
+        <div class="col-12"><label class="form-label fw-semibold">Store *</label><select id="isStore" class="form-select form-select-sm">@foreach (var st in Model.StoreOptions) { <option value="@st.Value">@st.Text</option> }</select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Item *</label><select id="isItem" class="form-select form-select-sm item-dropdown"></select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Quantity *</label><input type="number" step="0.01" id="isQty" class="form-control form-control-sm" value="1" /></div>
+        <div class="col-12"><label class="form-label fw-semibold">Issued To (Staff / Class / Event) *</label><input id="isToName" class="form-control form-control-sm" /></div>
+        <div class="col-12"><label class="form-label fw-semibold">Requisition ID (optional)</label><input id="isReqId" class="form-control form-control-sm" /></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnSaveIssue" class="btn btn-sm btn-primary">Issue Stock</button></div>
+</div></div></div>
+
+<div class="modal fade" id="modalPo" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Create Purchase Order</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-2 small">
+        <div class="col-md-6"><label class="form-label fw-semibold">Vendor *</label><select id="poVendor" class="form-select form-select-sm">@foreach (var v in Model.VendorOptions) { <option value="@v.Value">@v.Text</option> }</select></div>
+        <div class="col-md-6"><label class="form-label fw-semibold">Receiving Store *</label><select id="poStore" class="form-select form-select-sm">@foreach (var st in Model.StoreOptions) { <option value="@st.Value">@st.Text</option> }</select></div>
+        <div class="col-md-6"><label class="form-label fw-semibold">Item *</label><select id="poItem" class="form-select form-select-sm item-dropdown"></select></div>
+        <div class="col-md-3"><label class="form-label fw-semibold">Qty *</label><input type="number" step="0.01" id="poQty" class="form-control form-control-sm" value="10" /></div>
+        <div class="col-md-3"><label class="form-label fw-semibold">Unit Price *</label><input type="number" step="0.01" id="poRate" class="form-control form-control-sm" value="100" /></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnSavePo" class="btn btn-sm btn-primary">Issue PO</button></div>
+</div></div></div>
+
+<div class="modal fade" id="modalGrn" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Receive Goods (GRN) &amp; Link Expense</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-2 small">
+        <input type="hidden" id="grnPoId" /><input type="hidden" id="grnPoItemId" />
+        <div class="col-md-6"><label class="form-label fw-semibold">Vendor *</label><select id="grnVendor" class="form-select form-select-sm">@foreach (var v in Model.VendorOptions) { <option value="@v.Value">@v.Text</option> }</select></div>
+        <div class="col-md-6"><label class="form-label fw-semibold">Store *</label><select id="grnStore" class="form-select form-select-sm">@foreach (var st in Model.StoreOptions) { <option value="@st.Value">@st.Text</option> }</select></div>
+        <div class="col-md-6"><label class="form-label fw-semibold">Item *</label><select id="grnItem" class="form-select form-select-sm item-dropdown"></select></div>
+        <div class="col-md-3"><label class="form-label fw-semibold">Received Qty *</label><input type="number" step="0.01" id="grnQty" class="form-control form-control-sm" value="5" /></div>
+        <div class="col-md-3"><label class="form-label fw-semibold">Rate *</label><input type="number" step="0.01" id="grnRate" class="form-control form-control-sm" value="100" /></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Batch #</label><input id="grnBatch" class="form-control form-control-sm" placeholder="Auto" /></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Expiry Date</label><input type="date" id="grnExpiry" class="form-control form-control-sm" /></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Bill #</label><input id="grnBill" class="form-control form-control-sm" /></div>
+        <div class="col-md-6"><label class="form-label fw-semibold">Expense Category (for Auto Expense)</label><select id="grnExpCat" class="form-select form-select-sm">@foreach (var c in Model.CategoryOptions) { <option value="@c.Value">@c.Text</option> }</select></div>
+        <div class="col-md-6 form-check pt-4 ms-2"><input type="checkbox" class="form-check-input" id="grnLinkExp" checked /><label class="form-check-label" for="grnLinkExp">Create Linked Approved Expense (once)</label></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnSaveGrn" class="btn btn-sm btn-success">Confirm GRN &amp; Update Stock</button></div>
+</div></div></div>
+
+<div class="modal fade" id="modalAudit" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Submit Physical Stock Count</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-2 small">
+        <div class="col-12"><label class="form-label fw-semibold">Store *</label><select id="auStore" class="form-select form-select-sm">@foreach (var st in Model.StoreOptions) { <option value="@st.Value">@st.Text</option> }</select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Item *</label><select id="auItem" class="form-select form-select-sm item-dropdown"></select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Physical Count Qty *</label><input type="number" step="0.01" id="auQty" class="form-control form-control-sm" /></div>
+        <div class="col-12"><label class="form-label fw-semibold">Reason *</label><input id="auReason" class="form-control form-control-sm" /></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnSaveAudit" class="btn btn-sm btn-primary">Submit Audit</button></div>
+</div></div></div>
+
+<div class="modal fade" id="modalWriteOff" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Damage / Loss / Expiry Write-Off</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-2 small">
+        <div class="col-12"><label class="form-label fw-semibold">Store *</label><select id="woStore" class="form-select form-select-sm">@foreach (var st in Model.StoreOptions) { <option value="@st.Value">@st.Text</option> }</select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Item *</label><select id="woItem" class="form-select form-select-sm item-dropdown"></select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Type</label><select id="woType" class="form-select form-select-sm"><option value="DAMAGE">Damage</option><option value="LOSS">Loss / Shrinkage</option><option value="EXPIRY">Expired</option></select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Quantity *</label><input type="number" step="0.01" id="woQty" class="form-control form-control-sm" /></div>
+        <div class="col-12"><label class="form-label fw-semibold">Mandatory Reason *</label><input id="woReason" class="form-control form-control-sm" /></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnSaveWriteOff" class="btn btn-sm btn-danger">Post Write-Off</button></div>
+</div></div></div>
+
+<div class="modal fade" id="modalTransfer" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Inter-Store Transfer</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-2 small">
+        <div class="col-12"><label class="form-label fw-semibold">From Store *</label><select id="trFrom" class="form-select form-select-sm">@foreach (var st in Model.StoreOptions) { <option value="@st.Value">@st.Text</option> }</select></div>
+        <div class="col-12"><label class="form-label fw-semibold">To Store *</label><select id="trTo" class="form-select form-select-sm">@foreach (var st in Model.StoreOptions) { <option value="@st.Value">@st.Text</option> }</select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Item *</label><select id="trItem" class="form-select form-select-sm item-dropdown"></select></div>
+        <div class="col-12"><label class="form-label fw-semibold">Quantity *</label><input type="number" step="0.01" id="trQty" class="form-control form-control-sm" /></div>
+    </div>
+    <div class="modal-footer"><button type="button" id="btnSaveTransfer" class="btn btn-sm btn-primary">Dispatch Transfer</button></div>
+</div></div></div>
+
+<div class="modal fade" id="modalLedger" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Immutable Stock Ledger Movements</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body p-0"><div class="table-responsive"><table class="table table-sm mb-0 small"><thead class="table-light"><tr><th>Date</th><th>Store</th><th>Type</th><th class="text-end">Delta</th><th class="text-end">Balance</th><th>Reference</th></tr></thead><tbody id="tblLedgerBody"></tbody></table></div></div>
+</div></div></div>
+
+<div class="modal fade" id="modalReqReject" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title fw-bold">Reject Requisition</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body small"><input type="hidden" id="rejReqId" /><label class="form-label fw-semibold">Rejection Reason *</label><textarea id="rejReqReason" class="form-control form-control-sm" rows="3"></textarea></div>
+    <div class="modal-footer"><button type="button" id="btnConfirmReqReject" class="btn btn-sm btn-danger">Reject Requisition</button></div>
+</div></div></div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const token = () => $('input[name="__RequestVerificationToken"]').val();
+            const canApprove = @(u.IsAdmin || u.CanIssue || u.CanExpenseApprove || u.IsApprover ? "true" : "false");
+            const canAdjust = @(u.IsAdmin || u.CanAdjust || u.CanExpenseApprove || u.IsApprover ? "true" : "false");
+
+            const itemModal = new bootstrap.Modal(document.getElementById('modalItem'));
+            const reqModal = new bootstrap.Modal(document.getElementById('modalReq'));
+            const issueModal = new bootstrap.Modal(document.getElementById('modalIssue'));
+            const poModal = new bootstrap.Modal(document.getElementById('modalPo'));
+            const grnModal = new bootstrap.Modal(document.getElementById('modalGrn'));
+            const auditModal = new bootstrap.Modal(document.getElementById('modalAudit'));
+            const woModal = new bootstrap.Modal(document.getElementById('modalWriteOff'));
+            const trModal = new bootstrap.Modal(document.getElementById('modalTransfer'));
+            const ledgerModal = new bootstrap.Modal(document.getElementById('modalLedger'));
+            const reqRejModal = new bootstrap.Modal(document.getElementById('modalReqReject'));
+
+            function populateItemDropdowns(rows) {
+                $('.item-dropdown').each(function () {
+                    const $s = $(this).empty();
+                    rows.forEach(it => $s.append(`<option value="${it.iI_Id}">[${it.iI_Sku}] ${it.iI_Name} (Stock: ${it.currentStock})</option>`));
+                });
+            }
+
+            function loadItems() {
+                const q = $.param({ storeId: $('#fltInvStore').val(), itemType: $('#fltInvType').val(), lowStockOnly: $('#fltInvLowStock').is(':checked'), search: $('#fltInvSearch').val() });
+                $.get('/Inventory/ListItems?' + q).done(res => {
+                    const rows = res.rows || [];
+                    if (!$('#fltInvStore').val() && !$('#fltInvType').val() && !$('#fltInvLowStock').is(':checked') && !$('#fltInvSearch').val()) {
+                        populateItemDropdowns(rows);
+                    }
+                    const $tb = $('#tblItemsBody').empty();
+                    rows.forEach(it => {
+                        const lowCls = it.currentStock <= it.iI_ReorderLevel ? 'text-danger fw-bold' : '';
+                        $tb.append(`<tr>
+                            <td>${it.iI_Sku}</td>
+                            <td class="fw-semibold">${it.iI_Name}</td>
+                            <td>${it.categoryName || '-'} / ${it.unitName || '-'}</td>
+                            <td><span class="badge bg-light text-dark border">${it.iI_ItemType}</span> <span class="text-muted">${it.iI_PickStrategy}</span></td>
+                            <td class="text-end ${lowCls}">${Number(it.currentStock).toFixed(2)}</td>
+                            <td class="text-end">${Number(it.iI_ReorderLevel).toFixed(2)}</td>
+                            <td class="text-end">₹${Number(it.iI_PurchasePrice).toFixed(2)}</td>
+                            <td class="text-end">₹${Number(it.stockValuation).toFixed(2)}</td>
+                            <td class="text-end"><button class="btn btn-xs btn-outline-dark py-0 px-2 btn-ledger" data-id="${it.iI_Id}">Ledger</button></td>
+                        </tr>`);
+                    });
+                });
+            }
+
+            function loadRequisitions() {
+                $.get('/Inventory/ListRequisitions').done(res => {
+                    const $tb = $('#tblReqBody').empty();
+                    (res.rows || []).forEach(r => {
+                        const lineTxt = (r.lines || []).map(l => `${l.itemName} x ${l.irI_RequestedQty}`).join(', ');
+                        let act = '';
+                        if (r.iR_Status === 'Pending' && canApprove) {
+                            act = `<button class="btn btn-xs btn-success py-0 px-2 me-1 btn-req-app" data-id="${r.iR_Id}">Approve</button><button class="btn btn-xs btn-outline-danger py-0 px-2 btn-req-rej" data-id="${r.iR_Id}">Reject</button>`;
+                        }
+                        $tb.append(`<tr><td class="fw-semibold">${r.iR_ReqNumber}</td><td>${r.iR_ReqDate.substring(0, 10)}</td><td>${r.iR_RequestedByName}</td><td>${r.storeName}</td><td>${lineTxt}</td><td><span class="badge bg-secondary">${r.iR_Status}</span></td><td class="text-end">${act}</td></tr>`);
+                    });
+                });
+            }
+
+            function loadProcurement() {
+                $.get('/Inventory/ListPurchaseOrders').done(res => {
+                    const $tb = $('#tblPoBody').empty();
+                    (res.rows || []).forEach(p => {
+                        const line = (p.lines || [])[0] || {};
+                        const btn = p.pO_Status !== 'Received' ? `<button class="btn btn-xs btn-success py-0 px-2 btn-po-grn" data-po='${JSON.stringify(p)}' data-line='${JSON.stringify(line)}'>Receive GRN</button>` : '';
+                        $tb.append(`<tr><td class="fw-semibold">${p.pO_PoNumber}</td><td>${p.vendorName}</td><td>${p.storeName}</td><td class="text-end">₹${Number(p.pO_TotalAmount).toFixed(2)}</td><td><span class="badge bg-info text-dark">${p.pO_Status}</span></td><td class="text-end">${btn}</td></tr>`);
+                    });
+                });
+                $.get('/Inventory/ListGrns').done(res => {
+                    const $tb = $('#tblGrnBody').empty();
+                    (res.rows || []).forEach(g => {
+                        const btn = g.balanceDue > 0 ? `<button class="btn btn-xs btn-primary py-0 px-2 btn-pay-vendor" data-ven="${g.grN_VendorId}" data-grn="${g.grN_Id}" data-due="${g.balanceDue}">Pay ₹${Number(g.balanceDue).toFixed(0)}</button>` : '<span class="badge bg-success">Settled</span>';
+                        $tb.append(`<tr><td class="fw-semibold">${g.grN_GrnNumber}</td><td>${g.vendorName}</td><td class="text-end">₹${Number(g.grN_TotalAmount).toFixed(2)}</td><td class="text-end">₹${Number(g.grN_PaidAmount).toFixed(2)}</td><td class="text-end">${btn}</td></tr>`);
+                    });
+                });
+            }
+
+            function loadAudits() {
+                $.get('/Inventory/ListAudits').done(res => {
+                    const $tb = $('#tblAuditBody').empty();
+                    (res.rows || []).forEach(a => {
+                        let act = '';
+                        if (a.sA_Status === 'Submitted' && canAdjust) {
+                            act = `<button class="btn btn-xs btn-success py-0 px-2 me-1 btn-au-app" data-id="${a.sA_Id}">Approve Adjustment</button>`;
+                        }
+                        $tb.append(`<tr><td class="fw-semibold">${a.sA_AuditNumber}</td><td>${a.sA_AuditDate.substring(0, 10)}</td><td>${a.storeName}</td><td>${a.sA_Reason || '-'}</td><td class="text-end fw-bold">${Number(a.netVariance).toFixed(2)}</td><td><span class="badge bg-secondary">${a.sA_Status}</span></td><td class="text-end">${act}</td></tr>`);
+                    });
+                });
+            }
+
+            // Events
+            $('#btnFilterItems').on('click', loadItems);
+            $('#btnAddItem').on('click', () => itemModal.show());
+            $('#btnSaveItem').on('click', () => {
+                $.ajax({ url: '/Inventory/SaveItem', type: 'POST', contentType: 'application/json', headers: { RequestVerificationToken: token() },
+                    data: JSON.stringify({ II_Sku: $('#itSku').val(), II_Name: $('#itName').val(), II_CategoryId: $('#itCat').val(), II_UnitId: $('#itUnit').val(), II_ItemType: $('#itType').val(), II_DefaultStoreId: $('#itStore').val(), II_PurchasePrice: parseFloat($('#itBuy').val() || 0), II_SellingPrice: parseFloat($('#itSell').val() || 0), II_OpeningStock: parseFloat($('#itOpen').val() || 0), II_ReorderLevel: parseFloat($('#itReorder').val() || 5), II_PickStrategy: $('#itPick').val(), II_IsActive: true }) })
+                    .done(r => { IMSAlert.success(r.message); itemModal.hide(); loadItems(); });
+            });
+
+            $('#btnOpenReq').on('click', () => reqModal.show());
+            $('#btnSaveReq').on('click', () => {
+                $.ajax({ url: '/Inventory/CreateRequisition', type: 'POST', contentType: 'application/json', headers: { RequestVerificationToken: token() },
+                    data: JSON.stringify({ StoreId: $('#rqStore').val(), Reason: $('#rqReason').val(), Lines: [{ ItemId: $('#rqItem').val(), Quantity: parseFloat($('#rqQty').val() || 0) }] }) })
+                    .done(r => { IMSAlert.success(r.message); reqModal.hide(); loadRequisitions(); });
+            });
+            $(document).on('click', '.btn-req-app', function () {
+                $.post('/Inventory/ApproveRejectRequisition', { id: $(this).data('id'), approve: true, __RequestVerificationToken: token() }).done(r => { IMSAlert.success(r.message); loadRequisitions(); });
+            });
+            $(document).on('click', '.btn-req-rej', function () {
+                $('#rejReqId').val($(this).data('id'));
+                $('#rejReqReason').val('');
+                reqRejModal.show();
+            });
+            $('#btnConfirmReqReject').on('click', function () {
+                const reason = $('#rejReqReason').val().trim();
+                if (!reason) { IMSAlert.warning('Please enter a rejection reason.'); return; }
+                $.post('/Inventory/ApproveRejectRequisition', { id: $('#rejReqId').val(), approve: false, reason, __RequestVerificationToken: token() })
+                    .done(r => { IMSAlert.success(r.message); reqRejModal.hide(); loadRequisitions(); });
+            });
+
+            $('#btnOpenIssue').on('click', () => issueModal.show());
+            $('#btnSaveIssue').on('click', () => {
+                $.ajax({ url: '/Inventory/IssueStock', type: 'POST', contentType: 'application/json', headers: { RequestVerificationToken: token() },
+                    data: JSON.stringify({ StoreId: $('#isStore').val(), RequisitionId: $('#isReqId').val() || null, IssuedToName: $('#isToName').val(), Lines: [{ ItemId: $('#isItem').val(), Quantity: parseFloat($('#isQty').val() || 0) }] }) })
+                    .done(r => { IMSAlert.success(r.message); issueModal.hide(); loadItems(); });
+            });
+
+            $('#btnOpenPoModal').on('click', () => poModal.show());
+            $('#btnSavePo').on('click', () => {
+                $.ajax({ url: '/Inventory/CreatePurchaseOrder', type: 'POST', contentType: 'application/json', headers: { RequestVerificationToken: token() },
+                    data: JSON.stringify({ VendorId: $('#poVendor').val(), StoreId: $('#poStore').val(), Lines: [{ ItemId: $('#poItem').val(), OrderedQty: parseFloat($('#poQty').val() || 0), UnitPrice: parseFloat($('#poRate').val() || 0), TaxRate: 5 }] }) })
+                    .done(r => { IMSAlert.success(r.message); poModal.hide(); loadProcurement(); });
+            });
+
+            $('#btnOpenDirectGrn').on('click', () => { $('#grnPoId').val(''); $('#grnPoItemId').val(''); grnModal.show(); });
+            $(document).on('click', '.btn-po-grn', function () {
+                const p = $(this).data('po'); const l = $(this).data('line');
+                $('#grnPoId').val(p.pO_Id); $('#grnPoItemId').val(l.poI_Id || '');
+                $('#grnVendor').val(p.pO_VendorId); $('#grnStore').val(p.pO_StoreId);
+                if (l.poI_ItemId) $('#grnItem').val(l.poI_ItemId);
+                $('#grnQty').val(Math.max(1, (l.poI_OrderedQty || 5) - (l.poI_ReceivedQty || 0)));
+                $('#grnRate').val(l.poI_UnitPrice || 100);
+                grnModal.show();
+            });
+            $('#btnSaveGrn').on('click', () => {
+                $.ajax({ url: '/Inventory/ReceiveGrn', type: 'POST', contentType: 'application/json', headers: { RequestVerificationToken: token() },
+                    data: JSON.stringify({ PurchaseOrderId: $('#grnPoId').val() || null, VendorId: $('#grnVendor').val(), StoreId: $('#grnStore').val(), BillNumber: $('#grnBill').val(), CreateLinkedExpense: $('#grnLinkExp').is(':checked'), ExpenseCategoryId: $('#grnExpCat').val(), Lines: [{ PoItemId: $('#grnPoItemId').val() || null, ItemId: $('#grnItem').val(), OrderedQty: parseFloat($('#grnQty').val() || 0), ReceivedQty: parseFloat($('#grnQty').val() || 0), BatchNo: $('#grnBatch').val(), ExpiryDate: $('#grnExpiry').val() || null, UnitRate: parseFloat($('#grnRate').val() || 0), TaxRate: 5 }] }) })
+                    .done(r => { IMSAlert.success(r.message); grnModal.hide(); loadProcurement(); loadItems(); });
+            });
+
+            $(document).on('click', '.btn-pay-vendor', function () {
+                const vendorId = $(this).data('ven'), grnId = $(this).data('grn'), amount = $(this).data('due');
+                IMSAlert.confirm(`Record vendor payment of ₹${amount}?`, () => {
+                    $.post('/Inventory/RecordVendorPayment', { vendorId, grnId, amount, mode: 'Bank', reference: 'VP-' + Date.now(), __RequestVerificationToken: token() })
+                        .done(r => { IMSAlert.success(r.message); loadProcurement(); });
+                });
+            });
+
+            $('#btnOpenAudit').on('click', () => auditModal.show());
+            $('#btnSaveAudit').on('click', () => {
+                $.ajax({ url: '/Inventory/SubmitAudit', type: 'POST', contentType: 'application/json', headers: { RequestVerificationToken: token() },
+                    data: JSON.stringify({ StoreId: $('#auStore').val(), Reason: $('#auReason').val(), Lines: [{ ItemId: $('#auItem').val(), PhysicalQty: parseFloat($('#auQty').val() || 0) }] }) })
+                    .done(r => { IMSAlert.success(r.message); auditModal.hide(); loadAudits(); });
+            });
+            $(document).on('click', '.btn-au-app', function () {
+                const id = $(this).data('id');
+                $.post('/Inventory/ApproveRejectAudit', { id, approve: true, reason: 'Verified against physical count sheet', __RequestVerificationToken: token() })
+                    .done(r => { IMSAlert.success(r.message); loadAudits(); loadItems(); });
+            });
+
+            $('#btnOpenWriteOff').on('click', () => woModal.show());
+            $('#btnSaveWriteOff').on('click', () => {
+                $.ajax({ url: '/Inventory/SubmitWriteOff', type: 'POST', contentType: 'application/json', headers: { RequestVerificationToken: token() },
+                    data: JSON.stringify({ StoreId: $('#woStore').val(), ItemId: $('#woItem').val(), WriteOffType: $('#woType').val(), Quantity: parseFloat($('#woQty').val() || 0), Reason: $('#woReason').val() }) })
+                    .done(r => { IMSAlert.success(r.message); woModal.hide(); loadItems(); });
+            });
+
+            $('#btnOpenTransfer').on('click', () => trModal.show());
+            $('#btnSaveTransfer').on('click', () => {
+                $.ajax({ url: '/Inventory/InitiateTransfer', type: 'POST', contentType: 'application/json', headers: { RequestVerificationToken: token() },
+                    data: JSON.stringify({ FromStoreId: $('#trFrom').val(), ToStoreId: $('#trTo').val(), Lines: [{ ItemId: $('#trItem').val(), Quantity: parseFloat($('#trQty').val() || 0) }] }) })
+                    .done(r => {
+                        IMSAlert.success(r.message); trModal.hide();
+                        IMSAlert.confirm('Confirm receipt at destination store now?', () => {
+                            $.post('/Inventory/ReceiveTransfer', { id: r.id, __RequestVerificationToken: token() }).done(rr => { IMSAlert.success(rr.message); loadItems(); });
+                        });
+                    });
+            });
+
+            $(document).on('click', '.btn-ledger', function () {
+                $.get('/Inventory/StockLedger?itemId=' + $(this).data('id')).done(res => {
+                    const $tb = $('#tblLedgerBody').empty();
+                    (res.rows || []).forEach(l => $tb.append(`<tr><td>${l.isL_CreatedAt.substring(0, 16).replace('T', ' ')}</td><td>${l.storeName}</td><td>${l.isL_TxnType}</td><td class="text-end ${l.isL_QtyDelta < 0 ? 'text-danger' : 'text-success'}">${l.isL_QtyDelta > 0 ? '+' : ''}${Number(l.isL_QtyDelta).toFixed(2)}</td><td class="text-end fw-bold">${Number(l.isL_BalanceAfter).toFixed(2)}</td><td>${l.isL_ReferenceNumber || '-'}</td></tr>`));
+                    ledgerModal.show();
+                });
+            });
+
+            loadItems(); loadRequisitions(); loadProcurement(); loadAudits();
+        })();
+    </script>
+}

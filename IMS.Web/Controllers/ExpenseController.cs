@@ -6,7 +6,9 @@ using Microsoft.Extensions.Logging;
 using IMS.Models.ViewModels;
 using IMS.Services.Interfaces;
 using IMS.Helpers.Constants;
+using IMS.Models.Common;
 using IMS.Web.Authorization;
+using IMS.Web.Extensions;
 
 namespace IMS.Web.Controllers
 {
@@ -84,16 +86,18 @@ namespace IMS.Web.Controllers
         public async Task<IActionResult> AddExpense(ExpenseFormViewModel model)
         {
             if (CurrentTenantId == Guid.Empty)
-                return Json(new { success = false, message = "Your session has expired." });
+                return this.JsonAlertError("Your session has expired.", 401);
             try
             {
                 var result = await _expenseService.CreateExpenseAsync(model, CurrentTenantId, CurrentUserId);
-                return Json(new { success = result.Success, message = result.Message, id = result.Id });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message, result.Id)
+                    : this.JsonAlertWarning(result.Message, 422);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error creating expense for tenant {TenantId}", CurrentTenantId);
-                return Json(new { success = false, message = "Something went wrong while saving the expense." });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 
@@ -103,16 +107,18 @@ namespace IMS.Web.Controllers
         public async Task<IActionResult> EditExpense(ExpenseFormViewModel model)
         {
             if (CurrentTenantId == Guid.Empty)
-                return Json(new { success = false, message = "Your session has expired." });
+                return this.JsonAlertError("Your session has expired.", 401);
             try
             {
                 var result = await _expenseService.UpdateExpenseAsync(model, CurrentTenantId);
-                return Json(new { success = result.Success, message = result.Message, id = result.Id });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message, result.Id)
+                    : this.JsonAlertWarning(result.Message, 422);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error updating expense {ExpenseId} for tenant {TenantId}", model?.EXP_Id, CurrentTenantId);
-                return Json(new { success = false, message = "Something went wrong while saving the expense." });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
 
@@ -122,16 +128,18 @@ namespace IMS.Web.Controllers
         public async Task<IActionResult> DeleteExpense(Guid id)
         {
             if (CurrentTenantId == Guid.Empty)
-                return Json(new { success = false, message = "Your session has expired." });
+                return this.JsonAlertError("Your session has expired.", 401);
             try
             {
                 var result = await _expenseService.DeleteExpenseAsync(id, CurrentTenantId);
-                return Json(new { success = result.Success, message = result.Message });
+                return result.Success
+                    ? this.JsonAlertSuccess(result.Message, id)
+                    : this.JsonAlertWarning(result.Message, 409);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error deleting expense {ExpenseId} for tenant {TenantId}", id, CurrentTenantId);
-                return Json(new { success = false, message = "Something went wrong while removing the expense." });
+                return this.JsonAlertError(AlertMessages.Failed, 500);
             }
         }
     }

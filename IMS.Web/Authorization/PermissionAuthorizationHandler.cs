@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
@@ -74,7 +74,7 @@ namespace IMS.Web.Authorization
                 return cachedPermissions;
 
             var httpContext = _httpContextAccessor.HttpContext;
-            var accessToken = await httpContext.GetTokenAsync("access_token");
+            var accessToken = httpContext != null ? await httpContext.GetTokenAsync("access_token") : null;
             if (string.IsNullOrEmpty(accessToken))
             {
                 _logger.LogWarning("No access token available for permission fallback");
@@ -83,7 +83,9 @@ namespace IMS.Web.Authorization
 
             var permissions = await _roleApi.GetRolePermissionsAsync(roleId, accessToken);
             if (permissions.Count > 0)
+            {
                 await _redis.SetPermissionSetAsync(roleId, permissions, PermissionTtl);
+            }
 
             return permissions;
         }

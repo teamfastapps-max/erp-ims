@@ -12,6 +12,9 @@ namespace IMS.Models.Teacher
         public Guid T_TenantId { get; set; }
         public Guid T_BranchId { get; set; }
         public string T_EmployeeCode { get; set; }
+        public string? T_FullName { get; set; }
+        public string? T_Email { get; set; }
+        public string? T_Phone { get; set; }
         public string T_Designation { get; set; }
         public string T_Department { get; set; }
         public DateTime? T_JoiningDate { get; set; }

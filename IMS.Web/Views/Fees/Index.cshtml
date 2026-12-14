@@ -1,67 +1,127 @@
 @model IMS.Models.ViewModels.FeeStructureIndexViewModel
-@{ ViewData["Title"] = "Fee Structures"; }
+@{
+    ViewData["Title"] = "Fee Structures";
+}
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-indian-rupee-sign text-primary me-2"></i>Fee Structures</h4>
-        <p class="text-muted small mb-0">Configure fee plans, component breakdowns, and academic year schedules.</p>
+<div class="ims-page">
+    <div class="ims-header">
+        <h1 class="ims-title">Fee Structures</h1>
+        <div class="ims-header-actions">
+            <a asp-controller="Fees" asp-action="CollectFee" class="ims-btn">Collect Fee</a>
+            <a asp-controller="Fees" asp-action="Invoices" class="ims-btn">Invoices</a>
+            <a asp-controller="Fees" asp-action="Payments" class="ims-btn">Receipts</a>
+            <a asp-controller="Fees" asp-action="DailyScroll" class="ims-btn">Daily Scroll</a>
+            <a asp-controller="Fees" asp-action="Create" class="ims-btn ims-btn-primary">+ Add Fee Plan</a>
+        </div>
     </div>
-    <a asp-controller="Fees" asp-action="Create" class="btn btn-primary shadow-sm"><i class="fa-solid fa-plus me-1"></i> Add Fee Structure</a>
-</div>
 
-<div class="card shadow-sm mb-3">
-    <div class="card-body">
-        @using (Html.BeginForm("Index", "Fees", FormMethod.Get, new { @class = "row g-3 align-items-end" }))
-        {
-            <div class="col-md-4">
-                @Html.Label("searchTerm", "Search", new { @class = "form-label" })
-                @Html.TextBox("searchTerm", Model.SearchTerm, new { @class = "form-control", placeholder = "Name or code" })
-            </div>
-            <div class="col-md-3">
-                @Html.Label("academicYearId", "Academic Year", new { @class = "form-label" })
-                <select name="academicYearId" id="filterAcademicYearId" class="form-select" data-selected-value="@(Model.AcademicYearFilter?.ToString())">
-                </select>
-            </div>
-            <div class="col-md-2 d-grid">
-                <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-search me-1"></i> Filter</button>
-            </div>
-        }
-    </div>
-</div>
-
-<div class="card shadow-sm">
-    <div class="table-responsive p-3">
-        <table id="dataTable" class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr><th>Code</th><th>Name</th><th>Course</th><th>Batch</th><th>Year</th><th>Active</th><th class="text-end">Actions</th></tr>
-            </thead>
-            <tbody>
-                @foreach (var f in Model.FeeStructures)
+    <div class="ims-card">
+        <form asp-action="Index" asp-controller="Fees" method="get" class="ims-toolbar" id="feesFilterForm">
+            <div class="ims-toolbar-left">
+                <div class="ims-search">
+                    <span class="ims-search-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                    </span>
+                    <input type="text" id="feeSearchInput" name="searchTerm" value="@Model.SearchTerm" placeholder="Search plan name or code" data-submit-on-clear="true" autocomplete="off" />
+                    <button type="button" class="ims-search-clear" title="Clear search" aria-label="Clear search">×</button>
+                </div>
+                <select name="academicYearId" id="filterAcademicYearId" class="ims-select form-select" data-selected-value="@Model.AcademicYearFilter"></select>
+                <button type="submit" class="ims-btn">Filter</button>
+                @if (!string.IsNullOrWhiteSpace(Model.SearchTerm) || Model.AcademicYearFilter.HasValue)
                 {
-                    <tr id="fs-row-@f.FS_Id">
-                        <td>@f.FS_Code</td><td>@f.FS_Name</td><td>@f.CourseName</td><td>@f.BatchName</td><td>@f.AcademicYearName</td>
-                        <td><span class="badge @(f.FS_IsActive ? "bg-success" : "bg-secondary")">@(f.FS_IsActive ? "Active" : "Inactive")</span></td>
-                        <td class="text-end">
-                            <a asp-controller="Fees" asp-action="Edit" asp-route-id="@f.FS_Id" class="btn btn-sm btn-outline-primary" title="Edit"><i class="fa-solid fa-pen"></i></a>
-                            <button type="button" class="btn btn-sm btn-outline-danger confirm-delete-btn" data-id="@f.FS_Id" data-bs-toggle="modal" data-bs-target="#deleteModal-@f.FS_Id"><i class="fa-solid fa-trash"></i></button>
-                            <div class="modal fade" id="deleteModal-@f.FS_Id" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
-                                <div class="modal-header"><h5 class="modal-title">Delete Fee Structure</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-                                <div class="modal-body">Are you sure you want to delete <strong>@f.FS_Name</strong>?</div>
-                                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="button" class="btn btn-danger do-delete-btn">Delete</button></div>
-                            </div></div></div>
-                        </td>
-                    </tr>
+                    <a asp-action="Index" asp-controller="Fees" class="ims-btn ims-btn-ghost">Reset</a>
                 }
-            </tbody>
-        </table>
+            </div>
+            <div class="ims-toolbar-right">
+                <label class="ims-rows-label" for="feeRowsSelect">
+                    Rows
+                    <select id="feeRowsSelect" class="ims-rows-select">
+                        <option value="10" selected>10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                    </select>
+                </label>
+            </div>
+        </form>
+
+        <div class="ims-table-wrap">
+            <table id="dataTable" class="ims-table">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Fee Structure</th>
+                        <th>Class / Course</th>
+                        <th>Batch / Section</th>
+                        <th>Academic Year</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in Model.FeeStructures)
+                    {
+                        <tr id="fs-row-@f.FS_Id">
+                            <td class="ims-code">@f.FS_Code</td>
+                            <td>@f.FS_Name</td>
+                            <td>@(f.CourseName ?? "All Classes")</td>
+                            <td>@(f.BatchName ?? "All Sections")</td>
+                            <td>@f.AcademicYearName</td>
+                            <td>
+                                <span class="ims-pill @(f.FS_IsActive ? "ims-pill-ok" : "ims-pill-warn")">
+                                    @(f.FS_IsActive ? "Active" : "Inactive")
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                <div class="ims-actions">
+                                    <a asp-controller="Fees" asp-action="Edit" asp-route-id="@f.FS_Id" class="ims-icon-btn" title="Edit">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                                    </a>
+                                    <button type="button" class="ims-icon-btn danger confirm-delete-btn" data-id="@f.FS_Id" data-bs-toggle="modal" data-bs-target="#deleteModal-@f.FS_Id" title="Delete">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                    </button>
+                                </div>
+                                <div class="modal fade text-start" id="deleteModal-@f.FS_Id" tabindex="-1">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">Delete Fee Structure</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body">Delete fee structure <strong>@f.FS_Name</strong>?</div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="ims-btn" data-bs-dismiss="modal">Cancel</button>
+                                                <button type="button" class="ims-btn ims-btn-danger do-delete-btn">Delete</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
 @Html.AntiForgeryToken()
 
-@section Scripts { <script src="~/js/fees.js"></script>
-<script>$(function () {
-    $('#dataTable').DataTable({ pageLength: 10, lengthMenu: [10, 25, 50, 100], order: [[0, 'asc']] });
-    Dropdown.load({ element: '#filterAcademicYearId', entityType: 'AcademicYear', defaultText: 'All Years', includeDefault: true, selectedValue: $('#filterAcademicYearId').data('selected-value') });
-});</script>
+@section Scripts {
+    <script src="~/js/fees.js"></script>
+    <script>
+        $(function () {
+            IMSManage.initTable('#dataTable', {
+                searchInput: '#feeSearchInput',
+                rowsSelect: '#feeRowsSelect',
+                dtOptions: { order: [[0, 'asc']] }
+            });
+            Dropdown.load({
+                element: '#filterAcademicYearId',
+                entityType: 'AcademicYear',
+                defaultText: 'All Years',
+                includeDefault: true,
+                selectedValue: $('#filterAcademicYearId').data('selected-value')
+            });
+        });
+    </script>
 }

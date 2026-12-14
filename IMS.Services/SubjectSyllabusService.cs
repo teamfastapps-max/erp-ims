@@ -216,150 +216,39 @@ namespace IMS.Services
 
         public async Task<List<SelectListItem>> GetCoursesAsync(Guid tenantId)
         {
-            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var items = Common.MasterSelectListHelper.BuildSelectList(_dropdownService, _masterService, "Course", activeOnly: true);
+            if (items.Count > 0) return items.OrderBy(r => r.Text).ToList();
 
-            // 1. Try DropdownService
-            try
-            {
-                var req = new DropdownRequestModel { EntityType = "Course", ActiveOnly = false };
-                var items = _dropdownService.GetDropdown(req);
-                if (items != null)
-                {
-                    foreach (var itm in items)
-                    {
-                        if (!string.IsNullOrWhiteSpace(itm.Value) && !result.ContainsKey(itm.Value))
-                        {
-                            var text = !string.IsNullOrWhiteSpace(itm.Code) && !itm.Text.Contains(itm.Code) ? $"{itm.Text} ({itm.Code})" : itm.Text;
-                            result[itm.Value] = text;
-                        }
-                    }
-                }
-            }
-            catch { }
-
-            // 2. Try MasterService
-            try
-            {
-                var masterItems = _masterService.GetAll("Course");
-                if (masterItems != null)
-                {
-                    foreach (var item in masterItems)
-                    {
-                        var keyEntry = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_Id"));
-                        var id = keyEntry.Value?.ToString() ?? "";
-                        if (!string.IsNullOrWhiteSpace(id) && !result.ContainsKey(id))
-                        {
-                            string? displayName = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_Name")).Value?.ToString();
-                            result[id] = displayName ?? id;
-                        }
-                    }
-                }
-            }
-            catch { }
-
-            // 3. Try Repo direct query
-            try
-            {
-                var repoCourses = await _repo.GetCourseOptionsAsync(tenantId);
-                if (repoCourses != null)
-                {
-                    foreach (var c in repoCourses)
-                    {
-                        var id = c.Id.ToString();
-                        if (!result.ContainsKey(id))
-                        {
-                            result[id] = c.Name;
-                        }
-                    }
-                }
-            }
-            catch { }
-
-            return result.Select(r => new SelectListItem { Value = r.Key, Text = r.Value }).OrderBy(r => r.Text).ToList();
+            var repoCourses = await _repo.GetCourseOptionsAsync(tenantId);
+            return repoCourses.Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name }).OrderBy(r => r.Text).ToList();
         }
 
         public async Task<List<SelectListItem>> GetSubjectsByCourseAsync(Guid? courseId, Guid tenantId)
         {
-            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-            // 1. If courseId provided, first get subjects mapped to that course from CourseSubjects_CS
             if (courseId.HasValue && courseId.Value != Guid.Empty)
             {
-                try
-                {
-                    var courseSubjects = await _courseSubjectDAL.GetByCourseIdAsync(courseId.Value, tenantId);
-                    if (courseSubjects != null && courseSubjects.Count > 0)
+                var mapped = await _courseSubjectDAL.GetByCourseIdAsync(courseId.Value, tenantId);
+                return mapped
+                    .GroupBy(cs => cs.CS_SubjectId)
+                    .Select(g => g.First())
+                    .Select(cs => new SelectListItem
                     {
-                        foreach (var cs in courseSubjects)
-                        {
-                            var id = cs.CS_SubjectId.ToString();
-                            if (!result.ContainsKey(id))
-                            {
-                                result[id] = !string.IsNullOrWhiteSpace(cs.SubjectName) ? cs.SubjectName : "Subject";
-                            }
-                        }
-                    }
-                }
-                catch { }
+                        Value = cs.CS_SubjectId.ToString(),
+                        Text = !string.IsNullOrWhiteSpace(cs.SubjectName) ? cs.SubjectName : "Subject"
+                    })
+                    .OrderBy(s => s.Text)
+                    .ToList();
             }
 
-            // 2. Populate / merge with all system subjects
-            try
+            var items = Common.MasterSelectListHelper.BuildSelectList(_dropdownService, _masterService, "Subject", activeOnly: true);
+            if (items.Count > 0) return items.OrderBy(r => r.Text).ToList();
+
+            var repoSubjects = await _repo.GetSubjectOptionsAsync(tenantId);
+            return repoSubjects.Select(s => new SelectListItem
             {
-                var req = new DropdownRequestModel { EntityType = "Subject", ActiveOnly = false };
-                var items = _dropdownService.GetDropdown(req);
-                if (items != null)
-                {
-                    foreach (var itm in items)
-                    {
-                        if (!string.IsNullOrWhiteSpace(itm.Value) && !result.ContainsKey(itm.Value))
-                        {
-                            var text = !string.IsNullOrWhiteSpace(itm.Code) && !itm.Text.Contains(itm.Code) ? $"{itm.Text} ({itm.Code})" : itm.Text;
-                            result[itm.Value] = text;
-                        }
-                    }
-                }
-            }
-            catch { }
-
-            try
-            {
-                var masterItems = _masterService.GetAll("Subject");
-                if (masterItems != null)
-                {
-                    foreach (var item in masterItems)
-                    {
-                        var keyEntry = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_Id"));
-                        var id = keyEntry.Value?.ToString() ?? "";
-                        if (!string.IsNullOrWhiteSpace(id) && !result.ContainsKey(id))
-                        {
-                            string? displayName = item.FirstOrDefault(kvp => kvp.Key.EndsWith("_Name")).Value?.ToString();
-                            result[id] = displayName ?? id;
-                        }
-                    }
-                }
-            }
-            catch { }
-
-            try
-            {
-                var repoSubjects = await _repo.GetSubjectOptionsAsync(tenantId);
-                if (repoSubjects != null)
-                {
-                    foreach (var s in repoSubjects)
-                    {
-                        var id = s.Id.ToString();
-                        if (!result.ContainsKey(id))
-                        {
-                            var text = !string.IsNullOrWhiteSpace(s.Code) ? $"{s.Name} ({s.Code})" : s.Name;
-                            result[id] = text;
-                        }
-                    }
-                }
-            }
-            catch { }
-
-            return result.Select(r => new SelectListItem { Value = r.Key, Text = r.Value }).OrderBy(r => r.Text).ToList();
+                Value = s.Id.ToString(),
+                Text = !string.IsNullOrWhiteSpace(s.Code) ? $"{s.Name} ({s.Code})" : s.Name
+            }).OrderBy(r => r.Text).ToList();
         }
 
         private async Task PopulateDropdownsAsync(SyllabusFormViewModel vm, Guid tenantId)

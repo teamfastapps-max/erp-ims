@@ -26,12 +26,8 @@
                 success: function () {
                     window.location.reload();
                 },
-                error: function () {
-                    if (typeof toastr !== 'undefined') {
-                        toastr.error('Failed to switch active student.');
-                    } else {
-                        alert('Failed to switch student.');
-                    }
+                error: function (xhr) {
+                    if (window.IMSAlert) IMSAlert.handleAjaxError(xhr);
                 }
             });
         }
@@ -57,7 +53,7 @@
         var attachmentUrl = $('#hwAttachmentUrl').val();
 
         if (!content && !attachmentUrl) {
-            if (typeof toastr !== 'undefined') toastr.warning('Please enter submission details or an attachment link.');
+            if (window.IMSAlert) IMSAlert.warning('Please enter submission details or an attachment link.');
             return;
         }
 
@@ -77,20 +73,20 @@
             },
             success: function (res) {
                 btn.prop('disabled', false).text('Submit Task');
-                if (res.success) {
-                    if (typeof toastr !== 'undefined') toastr.success(res.message);
+                if (res && res.success) {
+                    if (window.IMSAlert) IMSAlert.success(res.message || 'Home task submitted successfully.');
                     var modalEl = document.getElementById('homeworkSubmitModal');
                     if (modalEl) {
                         bootstrap.Modal.getInstance(modalEl)?.hide();
                     }
                     setTimeout(function () { location.reload(); }, 600);
                 } else {
-                    if (typeof toastr !== 'undefined') toastr.error(res.message || 'Submission failed.');
+                    if (window.IMSAlert) IMSAlert.handleResponse(res, '');
                 }
             },
-            error: function () {
+            error: function (xhr) {
                 btn.prop('disabled', false).text('Submit Task');
-                if (typeof toastr !== 'undefined') toastr.error('Submission failed. Please check connection.');
+                if (window.IMSAlert) IMSAlert.handleAjaxError(xhr);
             }
         });
     };
@@ -99,5 +95,77 @@
     window.printDocument = function () {
         window.print();
     };
+
+    // 4. Collapsible Sidebar & Mobile Drawer
+    $(function () {
+        var STORAGE_COLLAPSE_KEY = 'ims_portal_sidebar_collapsed';
+        var STORAGE_SCROLL_KEY = 'ims_portal_sidebar_scroll';
+        var $body = $('body');
+        var $sidebar = $('#portalSidebar');
+        var $toggleBtn = $('#portalSidebarToggle');
+        var $backdrop = $('#portalBackdrop');
+
+        function isDesktop() {
+            return window.innerWidth >= 992;
+        }
+
+        // Restore desktop collapsed preference
+        if (isDesktop() && localStorage.getItem(STORAGE_COLLAPSE_KEY) === '1') {
+            $body.addClass('portal-sidebar-collapsed');
+        }
+
+        // Restore sidebar scroll position
+        if ($sidebar.length) {
+            var savedScroll = sessionStorage.getItem(STORAGE_SCROLL_KEY);
+            if (savedScroll !== null) {
+                $sidebar.scrollTop(parseInt(savedScroll, 10) || 0);
+            }
+            $sidebar.on('scroll', function () {
+                sessionStorage.setItem(STORAGE_SCROLL_KEY, String($sidebar.scrollTop()));
+            });
+        }
+
+        // Hamburger toggle: desktop collapses to rail, mobile/tablet slides drawer
+        $toggleBtn.on('click', function () {
+            if (isDesktop()) {
+                $body.toggleClass('portal-sidebar-collapsed');
+                localStorage.setItem(STORAGE_COLLAPSE_KEY, $body.hasClass('portal-sidebar-collapsed') ? '1' : '0');
+            } else {
+                $body.toggleClass('portal-sidebar-open');
+            }
+        });
+
+        // Clicking backdrop or any leaf nav link on mobile closes the drawer
+        $backdrop.on('click', function () {
+            $body.removeClass('portal-sidebar-open');
+        });
+
+        $sidebar.on('click', 'a.portal-nav-link', function () {
+            if (!isDesktop()) {
+                $body.removeClass('portal-sidebar-open');
+            }
+        });
+
+        // In desktop collapsed icon-rail mode, clicking a collapsible group icon expands the sidebar and opens that menu
+        $sidebar.on('click', '.portal-menu-toggle', function () {
+            if (isDesktop() && $body.hasClass('portal-sidebar-collapsed')) {
+                $body.removeClass('portal-sidebar-collapsed');
+                localStorage.setItem(STORAGE_COLLAPSE_KEY, '0');
+                var targetSelector = $(this).attr('data-bs-target');
+                if (targetSelector) {
+                    var targetEl = document.querySelector(targetSelector);
+                    if (targetEl && !targetEl.classList.contains('show')) {
+                        bootstrap.Collapse.getOrCreateInstance(targetEl).show();
+                    }
+                }
+            }
+        });
+
+        $(window).on('resize', function () {
+            if (isDesktop()) {
+                $body.removeClass('portal-sidebar-open');
+            }
+        });
+    });
 
 })(jQuery);

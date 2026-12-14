@@ -1,0 +1,443 @@
+@model IMS.Models.Common.TenantWebsiteSettingsModel
+@{
+    ViewData["Title"] = "School Website Settings";
+    var gallery = Model.GalleryItems ?? new List<IMS.Models.Common.WebsiteGalleryItem>();
+}
+
+<div class="ims-page">
+    <div class="ims-header">
+        <div>
+            <h1 class="ims-title">School website settings</h1>
+        </div>
+        <div class="ims-header-actions">
+            <a href="/" target="_blank" class="ims-btn">View public site</a>
+            <button type="button" id="btnSaveWebsiteSettings" class="ims-btn ims-btn-primary">Save changes</button>
+        </div>
+    </div>
+
+    <div class="ims-card">
+        <div class="ims-tabs" id="websiteSettingsTabs" role="tablist" aria-label="Website settings sections">
+            <button type="button" class="ims-tab active" data-tab-target="#tabBrandHero" role="tab" aria-selected="true">Branding &amp; Hero</button>
+            <button type="button" class="ims-tab" data-tab-target="#tabAboutStats" role="tab" aria-selected="false">About &amp; Stats</button>
+            <button type="button" class="ims-tab" data-tab-target="#tabContacts" role="tab" aria-selected="false">Contacts &amp; Location</button>
+            <button type="button" class="ims-tab" data-tab-target="#tabSocialMedia" role="tab" aria-selected="false">Social &amp; Video</button>
+            <button type="button" class="ims-tab" data-tab-target="#tabGallery" role="tab" aria-selected="false">
+                <span>Gallery</span>
+                <span class="ims-tab-count" id="galleryTabCount">@gallery.Count</span>
+            </button>
+        </div>
+
+        <form id="websiteSettingsForm" asp-controller="WebsiteSettings" asp-action="Save" method="post" class="p-4">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="TWS_Id" />
+            <input type="hidden" asp-for="TWS_TenantId" />
+
+            <div class="tab-content">
+                <!-- TAB 1: BRANDING & HERO -->
+                <div class="tab-pane fade show active" id="tabBrandHero" role="tabpanel">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="TWS_SchoolName" class="form-label">School name <span class="text-danger">*</span></label>
+                            <input asp-for="TWS_SchoolName" class="form-control" required maxlength="200" />
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="TWS_ShortName" class="form-label">Short code / name</label>
+                            <input asp-for="TWS_ShortName" class="form-control" maxlength="60" />
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="TWS_HeroBadge" class="form-label">Hero announcement badge</label>
+                            <input asp-for="TWS_HeroBadge" class="form-control" maxlength="150" />
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="TWS_Tagline" class="form-label">School tagline</label>
+                            <input asp-for="TWS_Tagline" class="form-control" maxlength="300" />
+                        </div>
+
+                        <!-- Logo Upload -->
+                        <div class="col-md-6">
+                            <label asp-for="TWS_LogoUrl" class="form-label">School logo</label>
+                            <div class="d-flex align-items-center gap-3 p-3 border rounded-3" style="background: var(--head, #f9fafb); border-color: var(--line, #e6e8ec) !important;">
+                                <div id="logoPreviewBox" class="d-flex align-items-center justify-content-center border rounded-2 bg-white overflow-hidden flex-shrink-0" style="width: 56px; height: 56px;">
+                                    @if (!string.IsNullOrWhiteSpace(Model.TWS_LogoUrl))
+                                    {
+                                        <img src="@Model.TWS_LogoUrl" alt="Logo" style="max-width:100%;max-height:100%;object-fit:contain;" />
+                                    }
+                                    else
+                                    {
+                                        <i class="fa-solid fa-graduation-cap" style="color: var(--brand, #0f766e); font-size: 1.4rem;"></i>
+                                    }
+                                </div>
+                                <div class="flex-grow-1 min-w-0">
+                                    <input asp-for="TWS_LogoUrl" id="TWS_LogoUrl" class="form-control form-control-sm mb-2" placeholder="/uploads/website/..." />
+                                    <div class="d-flex gap-2 flex-wrap">
+                                        <input type="file" id="logoFileInput" accept=".jpg,.jpeg,.png,.webp,.svg" class="d-none" />
+                                        <button type="button" class="ims-btn ims-btn-sm" onclick="document.getElementById('logoFileInput').click()">Upload logo</button>
+                                        <button type="button" class="ims-btn ims-btn-sm" onclick="clearWebsiteAsset('logo')">Clear</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Hero Banner Image Upload -->
+                        <div class="col-md-6">
+                            <label asp-for="TWS_HeroImageUrl" class="form-label">Hero image (optional)</label>
+                            <div class="d-flex align-items-center gap-3 p-3 border rounded-3" style="background: var(--head, #f9fafb); border-color: var(--line, #e6e8ec) !important;">
+                                <div id="heroPreviewBox" class="d-flex align-items-center justify-content-center border rounded-2 bg-white overflow-hidden flex-shrink-0" style="width: 84px; height: 56px;">
+                                    @if (!string.IsNullOrWhiteSpace(Model.TWS_HeroImageUrl))
+                                    {
+                                        <img src="@Model.TWS_HeroImageUrl" alt="Hero" style="width:100%;height:100%;object-fit:cover;" />
+                                    }
+                                    else
+                                    {
+                                        <i class="fa-regular fa-image text-muted"></i>
+                                    }
+                                </div>
+                                <div class="flex-grow-1 min-w-0">
+                                    <input asp-for="TWS_HeroImageUrl" id="TWS_HeroImageUrl" class="form-control form-control-sm mb-2" placeholder="/uploads/website/..." />
+                                    <div class="d-flex gap-2 flex-wrap">
+                                        <input type="file" id="heroFileInput" accept=".jpg,.jpeg,.png,.webp" class="d-none" />
+                                        <button type="button" class="ims-btn ims-btn-sm" onclick="document.getElementById('heroFileInput').click()">Upload banner</button>
+                                        <button type="button" class="ims-btn ims-btn-sm" onclick="clearWebsiteAsset('hero')">Clear</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="TWS_HeroTitle" class="form-label">Hero main headline</label>
+                            <input asp-for="TWS_HeroTitle" class="form-control" maxlength="250" />
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="TWS_HeroSubtitle" class="form-label">Hero description</label>
+                            <textarea asp-for="TWS_HeroSubtitle" class="form-control" rows="2" maxlength="600"></textarea>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="TWS_CtaTitle" class="form-label">Bottom call-to-action title</label>
+                            <input asp-for="TWS_CtaTitle" class="form-control" maxlength="250" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="TWS_CtaSubtitle" class="form-label">Bottom call-to-action subtitle</label>
+                            <input asp-for="TWS_CtaSubtitle" class="form-control" maxlength="400" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: ABOUT & STATS -->
+                <div class="tab-pane fade" id="tabAboutStats" role="tabpanel">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label asp-for="TWS_AboutLabel" class="form-label">About section label</label>
+                            <input asp-for="TWS_AboutLabel" class="form-control" maxlength="100" />
+                        </div>
+                        <div class="col-md-8">
+                            <label asp-for="TWS_AboutTitle" class="form-label">About heading</label>
+                            <input asp-for="TWS_AboutTitle" class="form-control" maxlength="250" />
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="TWS_AboutDescription" class="form-label">About summary</label>
+                            <textarea asp-for="TWS_AboutDescription" class="form-control" rows="3"></textarea>
+                        </div>
+
+                        <div class="col-12 pt-2">
+                            <div class="fw-semibold small text-muted text-uppercase">Homepage Highlights (4 Counters)</div>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label asp-for="TWS_Stat1Value" class="form-label">Stat 1 value</label>
+                            <input asp-for="TWS_Stat1Value" class="form-control mb-2" maxlength="40" />
+                            <input asp-for="TWS_Stat1Label" class="form-control form-control-sm" placeholder="Label" maxlength="100" />
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="TWS_Stat2Value" class="form-label">Stat 2 value</label>
+                            <input asp-for="TWS_Stat2Value" class="form-control mb-2" maxlength="40" />
+                            <input asp-for="TWS_Stat2Label" class="form-control form-control-sm" placeholder="Label" maxlength="100" />
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="TWS_Stat3Value" class="form-label">Stat 3 value</label>
+                            <input asp-for="TWS_Stat3Value" class="form-control mb-2" maxlength="40" />
+                            <input asp-for="TWS_Stat3Label" class="form-control form-control-sm" placeholder="Label" maxlength="100" />
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="TWS_Stat4Value" class="form-label">Stat 4 value</label>
+                            <input asp-for="TWS_Stat4Value" class="form-control mb-2" maxlength="40" />
+                            <input asp-for="TWS_Stat4Label" class="form-control form-control-sm" placeholder="Label" maxlength="100" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: CONTACTS & LOCATION -->
+                <div class="tab-pane fade" id="tabContacts" role="tabpanel">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label asp-for="TWS_Address" class="form-label">Street / campus address</label>
+                            <input asp-for="TWS_Address" class="form-control" maxlength="500" />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="TWS_CityStatePin" class="form-label">City, state &amp; PIN</label>
+                            <input asp-for="TWS_CityStatePin" class="form-control" maxlength="250" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="TWS_PrimaryPhone" class="form-label">Primary phone</label>
+                            <input asp-for="TWS_PrimaryPhone" class="form-control" maxlength="60" />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="TWS_SecondaryPhone" class="form-label">Secondary phone</label>
+                            <input asp-for="TWS_SecondaryPhone" class="form-control" maxlength="60" />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="TWS_OfficeHours" class="form-label">Office hours</label>
+                            <input asp-for="TWS_OfficeHours" class="form-control" maxlength="200" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="TWS_PrimaryEmail" class="form-label">Official contact email</label>
+                            <input asp-for="TWS_PrimaryEmail" type="email" class="form-control" maxlength="150" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="TWS_AdmissionsEmail" class="form-label">Admissions email</label>
+                            <input asp-for="TWS_AdmissionsEmail" type="email" class="form-control" maxlength="150" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="TWS_MapLocationLabel" class="form-label">Campus map label</label>
+                            <input asp-for="TWS_MapLocationLabel" class="form-control" maxlength="250" />
+                        </div>
+                        <div class="col-md-8">
+                            <label asp-for="TWS_MapEmbedUrl" class="form-label">Google Maps embed URL (optional)</label>
+                            <input asp-for="TWS_MapEmbedUrl" class="form-control" maxlength="800" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: SOCIAL & VIDEO -->
+                <div class="tab-pane fade" id="tabSocialMedia" role="tabpanel">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="TWS_FacebookUrl" class="form-label">Facebook URL</label>
+                            <input asp-for="TWS_FacebookUrl" class="form-control" maxlength="400" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="TWS_InstagramUrl" class="form-label">Instagram URL</label>
+                            <input asp-for="TWS_InstagramUrl" class="form-control" maxlength="400" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="TWS_YoutubeUrl" class="form-label">YouTube channel URL</label>
+                            <input asp-for="TWS_YoutubeUrl" class="form-control" maxlength="400" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="TWS_LinkedInUrl" class="form-label">LinkedIn URL</label>
+                            <input asp-for="TWS_LinkedInUrl" class="form-control" maxlength="400" />
+                        </div>
+
+                        <div class="col-12 pt-2">
+                            <div class="d-flex align-items-center justify-content-between p-3 border rounded-3" style="background: var(--head, #f9fafb); border-color: var(--line, #e6e8ec) !important;">
+                                <div>
+                                    <div class="fw-semibold" style="color: var(--text, #1b2230);">Campus tour video on homepage</div>
+                                    <div class="small text-muted">Display an embedded campus tour video section on the public homepage</div>
+                                </div>
+                                <div class="form-check form-switch mb-0">
+                                    <input asp-for="TWS_ShowCampusVideo" class="form-check-input" type="checkbox" role="switch" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="TWS_CampusVideoUrl" class="form-label">Campus tour YouTube embed URL</label>
+                            <input asp-for="TWS_CampusVideoUrl" class="form-control" maxlength="500" placeholder="https://www.youtube.com/embed/..." />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 5: GALLERY -->
+                <div class="tab-pane fade" id="tabGallery" role="tabpanel">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <div class="small text-muted">Upload campus photos or paste image URLs. Leave empty to hide gallery photos until uploaded.</div>
+                        <div class="d-flex gap-2">
+                            <input type="file" id="galleryUploadInput" accept=".jpg,.jpeg,.png,.webp" multiple class="d-none" />
+                            <button type="button" class="ims-btn" onclick="document.getElementById('galleryUploadInput').click()">Upload images</button>
+                            <button type="button" class="ims-btn ims-btn-primary" onclick="addGalleryRow('', 'Campus Photo', 'Campus')">+ Add image row</button>
+                        </div>
+                    </div>
+
+                    <div id="galleryRowsContainer" class="d-flex flex-column gap-2">
+                        @for (int i = 0; i < gallery.Count; i++)
+                        {
+                            <div class="gallery-admin-row d-flex align-items-center gap-3 p-2 border rounded-3 bg-white">
+                                <img src="@gallery[i].ImageUrl" alt="Gallery" class="rounded-2 border flex-shrink-0" style="width:64px;height:48px;object-fit:cover;" onerror="this.style.opacity='0.3'" />
+                                <div class="row g-2 flex-grow-1">
+                                    <div class="col-md-4">
+                                        <input type="text" name="GalleryItems[@i].Title" value="@gallery[i].Title" class="form-control form-control-sm" placeholder="Photo title" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <input type="text" name="GalleryItems[@i].Category" value="@gallery[i].Category" class="form-control form-control-sm" placeholder="Category (e.g. Campus)" />
+                                    </div>
+                                    <div class="col-md-5">
+                                        <input type="text" name="GalleryItems[@i].ImageUrl" value="@gallery[i].ImageUrl" class="form-control form-control-sm gallery-url-input" placeholder="/uploads/website/..." />
+                                    </div>
+                                </div>
+                                <button type="button" class="ims-icon-btn danger" onclick="removeGalleryRow(this)" title="Remove photo">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function getAntiForgeryToken() {
+        return $('input[name="__RequestVerificationToken"]').first().val();
+    }
+
+    function uploadWebsiteFile(file, assetType, onSuccess) {
+        var fd = new FormData();
+        fd.append('file', file);
+        fd.append('assetType', assetType);
+        fd.append('__RequestVerificationToken', getAntiForgeryToken());
+
+        $.ajax({
+            url: '@Url.Action("UploadAsset", "WebsiteSettings")',
+            type: 'POST',
+            data: fd,
+            processData: false,
+            contentType: false,
+            success: function (res) {
+                if (res && res.success && res.data && res.data.url) {
+                    onSuccess(res.data.url);
+                } else {
+                    IMSAlert.handleResponse(res, '');
+                }
+            },
+            error: function (xhr) {
+                IMSAlert.handleAjaxError(xhr);
+            }
+        });
+    }
+
+    function clearWebsiteAsset(kind) {
+        if (kind === 'logo') {
+            $('#TWS_LogoUrl').val('');
+            $('#logoPreviewBox').html('<i class="fa-solid fa-graduation-cap" style="color: var(--brand, #0f766e); font-size: 1.4rem;"></i>');
+        } else {
+            $('#TWS_HeroImageUrl').val('');
+            $('#heroPreviewBox').html('<i class="fa-regular fa-image text-muted"></i>');
+        }
+    }
+
+    function reindexGalleryRows() {
+        var rows = $('#galleryRowsContainer .gallery-admin-row');
+        rows.each(function (idx) {
+            $(this).find('input').each(function () {
+                var n = $(this).attr('name');
+                if (n) $(this).attr('name', n.replace(/GalleryItems\[\d+\]/, 'GalleryItems[' + idx + ']'));
+            });
+        });
+        $('#galleryTabCount').text(rows.length);
+    }
+
+    function addGalleryRow(url, title, category) {
+        var idx = $('#galleryRowsContainer .gallery-admin-row').length;
+        var escUrl = $('<div>').text(url || '').html();
+        var escTitle = $('<div>').text(title || 'Campus Photo').html();
+        var escCat = $('<div>').text(category || 'Campus').html();
+        var html = `
+            <div class="gallery-admin-row d-flex align-items-center gap-3 p-2 border rounded-3 bg-white">
+                <img src="${escUrl}" alt="Gallery" class="rounded-2 border flex-shrink-0" style="width:64px;height:48px;object-fit:cover;" onerror="this.style.opacity='0.3'" />
+                <div class="row g-2 flex-grow-1">
+                    <div class="col-md-4"><input type="text" name="GalleryItems[${idx}].Title" value="${escTitle}" class="form-control form-control-sm" placeholder="Photo title" /></div>
+                    <div class="col-md-3"><input type="text" name="GalleryItems[${idx}].Category" value="${escCat}" class="form-control form-control-sm" placeholder="Category" /></div>
+                    <div class="col-md-5"><input type="text" name="GalleryItems[${idx}].ImageUrl" value="${escUrl}" class="form-control form-control-sm gallery-url-input" placeholder="/uploads/website/..." /></div>
+                </div>
+                <button type="button" class="ims-icon-btn danger" onclick="removeGalleryRow(this)" title="Remove photo">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                </button>
+            </div>`;
+        $('#galleryRowsContainer').append(html);
+        $('#galleryTabCount').text($('#galleryRowsContainer .gallery-admin-row').length);
+    }
+
+    function removeGalleryRow(btn) {
+        $(btn).closest('.gallery-admin-row').remove();
+        reindexGalleryRows();
+    }
+
+    $(function () {
+        // Tab switcher for .ims-tabs (works reliably independent of Bootstrap .nav wrapper)
+        $('#websiteSettingsTabs').on('click', '.ims-tab', function () {
+            var target = $(this).attr('data-tab-target');
+            if (!target) return;
+
+            $('#websiteSettingsTabs .ims-tab').removeClass('active').attr('aria-selected', 'false');
+            $(this).addClass('active').attr('aria-selected', 'true');
+
+            $('#websiteSettingsForm .tab-pane').removeClass('show active');
+            $(target).addClass('show active');
+        });
+
+        $('#logoFileInput').on('change', function () {
+            if (!this.files || !this.files.length) return;
+            uploadWebsiteFile(this.files[0], 'logo', function (url) {
+                $('#TWS_LogoUrl').val(url);
+                $('#logoPreviewBox').html('<img src="' + url + '?t=' + Date.now() + '" alt="Logo" style="max-width:100%;max-height:100%;object-fit:contain;" />');
+                IMSAlert.success('Logo uploaded. Remember to click Save changes.');
+            });
+            this.value = '';
+        });
+
+        $('#heroFileInput').on('change', function () {
+            if (!this.files || !this.files.length) return;
+            uploadWebsiteFile(this.files[0], 'hero', function (url) {
+                $('#TWS_HeroImageUrl').val(url);
+                $('#heroPreviewBox').html('<img src="' + url + '?t=' + Date.now() + '" alt="Hero" style="width:100%;height:100%;object-fit:cover;" />');
+                IMSAlert.success('Hero image uploaded. Remember to click Save changes.');
+            });
+            this.value = '';
+        });
+
+        $('#galleryUploadInput').on('change', function () {
+            var files = Array.from(this.files || []);
+            if (!files.length) return;
+            files.forEach(function (file) {
+                uploadWebsiteFile(file, 'gallery', function (url) {
+                    var cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ');
+                    addGalleryRow(url, cleanName, 'Campus');
+                });
+            });
+            IMSAlert.success('Gallery photo(s) uploaded. Remember to click Save changes.');
+            this.value = '';
+        });
+
+        $(document).on('change', '.gallery-url-input', function () {
+            var row = $(this).closest('.gallery-admin-row');
+            row.find('img').attr('src', $(this).val()).css('opacity', '1');
+        });
+
+        $('#btnSaveWebsiteSettings').on('click', function () {
+            reindexGalleryRows();
+            var $btn = $(this);
+            $btn.prop('disabled', true).text('Saving...');
+            $.ajax({
+                url: '@Url.Action("Save", "WebsiteSettings")',
+                type: 'POST',
+                data: $('#websiteSettingsForm').serialize(),
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                success: function (res) {
+                    $btn.prop('disabled', false).text('Save changes');
+                    IMSAlert.handleResponse(res, 'School website settings saved.');
+                },
+                error: function (xhr) {
+                    $btn.prop('disabled', false).text('Save changes');
+                    IMSAlert.handleAjaxError(xhr);
+                }
+            });
+        });
+    });
+</script>
+}

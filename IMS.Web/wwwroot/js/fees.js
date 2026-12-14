@@ -87,7 +87,7 @@
                 e.preventDefault();
                 var $row = $(this).closest(".fee-item-row");
                 if ($("#feeItemsContainer .fee-item-row").length <= 1) {
-                    if (window.toastr) toastr.warning("Fee structure must contain at least one item.");
+                    IMSAlert.warning("Fee structure must contain at least one item.");
                     return;
                 }
                 $row.remove();
@@ -109,22 +109,16 @@
                     type: "POST",
                     data: $form.serialize(),
                     success: function (r) {
-                        if (r.success) {
-                            if (window.toastr) toastr.success(r.message || "Fee structure saved successfully.");
+                        if (IMSAlert.handleResponse(r, "Fee structure saved successfully.", $form)) {
                             setTimeout(function () {
                                 window.location.href = "/Fees/Index";
                             }, 700);
                         } else {
-                            if (window.toastr) toastr.error(r.message || "Please correct the form errors.");
                             $btn.prop("disabled", false).html(originalText);
                         }
                     },
                     error: function (xhr) {
-                        var msg = "Request failed. Please try again.";
-                        if (xhr.responseJSON && xhr.responseJSON.message) {
-                            msg = xhr.responseJSON.message;
-                        }
-                        if (window.toastr) toastr.error(msg);
+                        IMSAlert.handleAjaxError(xhr, $form);
                         $btn.prop("disabled", false).html(originalText);
                     }
                 });
@@ -168,14 +162,30 @@
             + '  <input type="number" name="Items[' + nextIdx + '].FSI_DueDays" class="form-control form-control-sm" min="0" value="0" placeholder="e.g. 15" />'
             + '</td>'
             + '<td>'
+            + '  <select name="Items[' + nextIdx + '].FSI_ApplicableFor" class="form-select form-select-sm applicable-select">'
+            + '    <option value="All" selected>All</option>'
+            + '    <option value="New Admission">New Admission</option>'
+            + '    <option value="Readmission">Readmission</option>'
+            + '    <option value="Transport">Transport</option>'
+            + '    <option value="Hostel">Hostel</option>'
+            + '  </select>'
+            + '</td>'
+            + '<td>'
+            + '  <select name="Items[' + nextIdx + '].FSI_IsAdmissionTime" class="form-select form-select-sm admtime-select">'
+            + '    <option value="true" selected>Yes (Upfront)</option>'
+            + '    <option value="false">Later Term</option>'
+            + '  </select>'
+            + '  <input type="hidden" name="Items[' + nextIdx + '].FSI_InstallmentNo" value="1" />'
+            + '</td>'
+            + '<td>'
             + '  <select name="Items[' + nextIdx + '].FSI_IsMandatory" class="form-select form-select-sm mandatory-select">'
             + '    <option value="true" selected>Mandatory</option>'
             + '    <option value="false">Optional</option>'
             + '  </select>'
             + '</td>'
             + '<td class="text-center">'
-            + '  <button type="button" class="btn btn-sm btn-outline-danger remove-fee-item" title="Remove Item">'
-            + '    <i class="fa-solid fa-trash-can"></i>'
+            + '  <button type="button" class="ims-icon-btn danger remove-fee-item" title="Remove item">'
+            + '    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>'
             + '  </button>'
             + '</td>'
             + '</tr>';
@@ -206,11 +216,11 @@
             $amt.attr("name", "Items[" + idx + "].FSI_Amount");
             $row.find(".field-error[data-for*='FSI_Amount']").attr("data-for", "Items[" + idx + "].FSI_Amount");
 
-            var $due = $row.find("input[name*='.FSI_DueDays']");
-            $due.attr("name", "Items[" + idx + "].FSI_DueDays");
-
-            var $mand = $row.find(".mandatory-select");
-            $mand.attr("name", "Items[" + idx + "].FSI_IsMandatory");
+            $row.find("input[name*='.FSI_DueDays']").attr("name", "Items[" + idx + "].FSI_DueDays");
+            $row.find(".applicable-select").attr("name", "Items[" + idx + "].FSI_ApplicableFor");
+            $row.find(".admtime-select").attr("name", "Items[" + idx + "].FSI_IsAdmissionTime");
+            $row.find("input[name*='.FSI_InstallmentNo']").attr("name", "Items[" + idx + "].FSI_InstallmentNo");
+            $row.find(".mandatory-select").attr("name", "Items[" + idx + "].FSI_IsMandatory");
         });
     }
 
@@ -254,7 +264,7 @@
 
         var $rows = $("#feeItemsContainer .fee-item-row");
         if ($rows.length === 0) {
-            if (window.toastr) toastr.error("Please add at least one fee item.");
+            IMSAlert.warning("Please add at least one fee item.");
             valid = false;
         } else {
             $rows.each(function (idx) {
@@ -277,8 +287,8 @@
             });
         }
 
-        if (!valid && window.toastr) {
-            toastr.error("Please fill in all required fields.");
+        if (!valid) {
+            IMSAlert.warning(IMSAlert.messages.validation);
         }
         return valid;
     }
@@ -298,19 +308,16 @@
                     type: "POST",
                     data: { __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val() },
                     success: function (r) {
-                        if (r.success) {
-                            if (window.toastr) toastr.success(r.message || "Deleted.");
+                        if (IMSAlert.handleResponse(r, IMSAlert.messages.deleted("Fee Structure"))) {
                             setTimeout(function () {
                                 $("[id$='row-" + id + "']").fadeOut(300, function () { $(this).remove(); });
                             }, 500);
-                        } else {
-                            if (window.toastr) toastr.error(r.message || "Delete failed.");
                         }
                         $btn.prop("disabled", false).html("Delete");
                         $modal.modal("hide");
                     },
-                    error: function () {
-                        if (window.toastr) toastr.error("Request failed.");
+                    error: function (xhr) {
+                        IMSAlert.handleAjaxError(xhr);
                         $btn.prop("disabled", false).html("Delete");
                         $modal.modal("hide");
                     }

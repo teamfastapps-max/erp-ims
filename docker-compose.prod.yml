@@ -1,0 +1,30 @@
+services:
+  ims-app:
+    image: ${IMS_IMAGE}
+    container_name: ims-app
+    depends_on:
+      ims-db:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Server=ims-db,1433;Database=IMS;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=False;TrustServerCertificate=True;
+    ports:
+      - "${IMS_HTTP_PORT:-81}:8080"
+    restart: unless-stopped
+
+  ims-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: ims-db
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+    ports:
+      - "1434:1433"
+    volumes:
+      - ims_mssql_data:/var/opt/mssql
+    restart: unless-stopped
+
+volumes:
+  ims_mssql_data:

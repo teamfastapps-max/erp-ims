@@ -1,4 +1,6 @@
 @using IMS.Models.Portal
+@inject IMS.Services.Interfaces.ITenantWebsiteService WebsiteService
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     var activeWard = ViewBag.ActiveWard as LinkedStudentDto;
     var linkedStudents = ViewBag.LinkedStudents as List<LinkedStudentDto> ?? new List<LinkedStudentDto>();
@@ -7,13 +9,22 @@
     var currentStudentId = (Guid)(ViewBag.CurrentStudentId ?? Guid.Empty);
     var currentCtrl = ViewContext.RouteData.Values["controller"]?.ToString();
     var currentAct = ViewContext.RouteData.Values["action"]?.ToString();
+
+    var portalTenantRaw = User.FindFirst("TenantId")?.Value ?? User.FindFirst("tenant_id")?.Value;
+    var portalTenantId = Guid.TryParse(portalTenantRaw, out var ptid) && ptid != Guid.Empty
+        ? ptid
+        : (Guid.TryParse(Configuration["AppSettings:TenantId"], out var cfgPtid) && cfgPtid != Guid.Empty ? cfgPtid : IMS.Helpers.Constants.HardcodedMasterData.CurrentTenantId);
+    var portalSite = await WebsiteService.GetByTenantIdAsync(portalTenantId);
+    var portalShortName = !string.IsNullOrWhiteSpace(portalSite.TWS_ShortName)
+        ? portalSite.TWS_ShortName.Trim()
+        : (!string.IsNullOrWhiteSpace(portalSite.TWS_SchoolName) ? portalSite.TWS_SchoolName.Trim() : "IMS");
 }
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>@ViewData["Title"] - Student &amp; Guardian Portal</title>
+    <title>@ViewData["Title"] - @portalShortName</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,38 +33,57 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css" />
+    <link rel="stylesheet" href="~/css/alerts.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/studentPortal.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/loader.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="portal-body">
+    <div id="imsPageLoader" role="alertdialog" aria-busy="true" aria-label="Loading">
+        <div class="ims-loader-card">
+            <span class="ims-spin lg" aria-hidden="true"></span>
+            <span id="imsPageLoaderText">Loading…</span>
+        </div>
+    </div>
 
     <!-- Top Navigation Bar -->
-    <nav class="portal-navbar">
-        <div class="container-fluid d-flex align-items-center justify-content-between p-0">
-            <!-- Brand -->
-            <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Index" class="portal-brand">
-                <i class="fa-solid fa-graduation-cap text-primary fs-4"></i>
-                <span>ERP-IMS</span>
-                <span class="portal-brand-badge">Student Portal</span>
-            </a>
+    <nav class="portal-navbar no-print">
+        <div class="portal-navbar-inner">
+            <!-- Left: Sidebar Toggle & Brand -->
+            <div class="portal-nav-left">
+                <button type="button" id="portalSidebarToggle" class="portal-sidebar-toggle" aria-label="Toggle sidebar menu" title="Toggle menu">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Index" class="portal-brand" title="@portalSite.TWS_SchoolName">
+                    @if (!string.IsNullOrWhiteSpace(portalSite.TWS_LogoUrl))
+                    {
+                        <span class="portal-brand-logo" style="background:#ffffff;padding:2px;"><img src="@portalSite.TWS_LogoUrl" alt="@portalShortName" style="width:100%;height:100%;object-fit:contain;" /></span>
+                    }
+                    else
+                    {
+                        <span class="portal-brand-logo"><i class="fa-solid fa-graduation-cap"></i></span>
+                    }
+                    <span>@portalShortName</span>
+                    <span class="portal-brand-badge">Student Portal</span>
+                </a>
+            </div>
 
-            <!-- Center/Right: Ward Switcher & Profile Dropdown -->
-            <div class="d-flex align-items-center gap-3">
+            <!-- Right: Ward Switcher & Profile Dropdown -->
+            <div class="portal-nav-right">
                 @if (userType == "GUARDIAN" && linkedStudents.Count > 1)
                 {
-                    <div class="d-flex align-items-center gap-1">
-                        <label for="wardSelect" class="d-none d-md-inline small text-muted fw-semibold">Ward:</label>
-                        <select id="wardSelect" class="ward-switcher-select shadow-sm" onchange="switchActiveStudent(this.value)">
+                    <div class="d-flex align-items-center gap-2">
+                        <label for="wardSelect" class="d-none d-md-inline small text-muted fw-semibold mb-0">Ward:</label>
+                        <select id="wardSelect" class="ward-switcher-select" onchange="switchActiveStudent(this.value)">
                             @foreach (var ward in linkedStudents)
                             {
                                 if (ward.StudentId == currentStudentId)
                                 {
-                                    <option value="@ward.StudentId" selected>👤 @ward.StudentName (@(ward.BatchName ?? "Active"))</option>
+                                    <option value="@ward.StudentId" selected>@ward.StudentName (@(ward.BatchName ?? "Active"))</option>
                                 }
                                 else
                                 {
-                                    <option value="@ward.StudentId">👤 @ward.StudentName (@(ward.BatchName ?? "Active"))</option>
+                                    <option value="@ward.StudentId">@ward.StudentName (@(ward.BatchName ?? "Active"))</option>
                                 }
                             }
                         </select>
@@ -61,26 +91,28 @@
                 }
                 else if (activeWard != null)
                 {
-                    <div class="d-none d-sm-flex align-items-center gap-2 px-3 py-1 bg-light border rounded-pill small">
-                        <i class="fa-solid fa-user-graduate text-primary"></i>
-                        <span class="fw-semibold">@activeWard.StudentName</span>
+                    <div class="d-none d-lg-flex portal-ward-box small">
+                        <i class="fa-solid fa-user-graduate" style="color: var(--brand);"></i>
+                        <span class="fw-semibold" style="color: var(--text);">@activeWard.StudentName</span>
                         @if (!string.IsNullOrEmpty(activeWard.BatchName))
                         {
-                            <span class="badge bg-primary-subtle text-primary">@activeWard.BatchName</span>
+                            <span class="portal-brand-badge">@activeWard.BatchName</span>
                         }
                     </div>
                 }
 
                 <!-- User Dropdown Menu -->
                 <div class="dropdown">
-                    <button class="btn btn-sm btn-outline-secondary rounded-pill d-flex align-items-center gap-2 px-3 py-1 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="fa-solid fa-circle-user fs-5 text-primary"></i>
-                        <span class="d-none d-md-inline fw-semibold">@userFullName</span>
+                    <button class="portal-user-chip dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="portal-user-avatar">@(string.IsNullOrWhiteSpace(userFullName) ? "S" : userFullName.Substring(0, 1).ToUpper())</span>
+                        <span class="portal-user-info d-none d-md-flex flex-column align-items-start text-start">
+                            <span class="portal-user-name">@userFullName</span>
+                        </span>
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-2">
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-2" style="border: 1px solid var(--line); border-radius: 10px;">
                         <li class="px-3 py-2 border-bottom">
-                            <div class="fw-bold text-dark">@userFullName</div>
-                            <div class="text-muted small">@userType.ToUpper()</div>
+                            <div class="fw-semibold" style="color: var(--text); font-size: 0.88rem;">@userFullName</div>
+                            <div class="portal-user-role">@userType.ToUpper()</div>
                         </li>
                         <li>
                             <a class="dropdown-item py-2" asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Profile">
@@ -107,155 +139,211 @@
         </div>
     </nav>
 
-    <!-- Main Wrapper with Sidebar & Content Canvas -->
+    <div id="portalBackdrop" class="portal-backdrop no-print"></div>
+
+    <!-- Main Wrapper with Collapsible Sidebar & Content Canvas -->
     <div class="portal-wrapper">
+        @{
+            bool isProfileGroup = currentCtrl == "Dashboard" && (currentAct == "Profile" || currentAct == "IdCard" || currentAct == "GuardianIdCard");
+            bool isAcademicsGroup = currentCtrl == "Academics" || currentCtrl == "Tasks";
+            bool isExamsGroup = currentCtrl == "Exams";
+            bool isRequestsGroup = currentCtrl == "Requests";
+        }
 
-        <!-- Sidebar Navigation (Desktop) -->
-        <aside class="portal-sidebar no-print">
+        <aside id="portalSidebar" class="portal-sidebar no-print">
 
-            <!-- ═══════════════════════════════════════════════ -->
-            <!-- SECTION 1: Dashboard                           -->
-            <!-- ═══════════════════════════════════════════════ -->
+            <!-- Dashboard -->
             <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Index"
+               title="Dashboard"
                class="portal-nav-link @(currentCtrl == "Dashboard" && currentAct == "Index" ? "active" : "")">
                 <i class="fa-solid fa-house"></i>
-                <span>Dashboard</span>
+                <span class="portal-nav-text">Dashboard</span>
             </a>
 
-            <!-- ═══════════════════════════════════════════════ -->
-            <!-- SECTION 2: My Profile                          -->
-            <!-- Identity & ID cards                           -->
-            <!-- ═══════════════════════════════════════════════ -->
-            <div class="portal-nav-section">My Profile</div>
-            <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Profile"
-               class="portal-nav-link @(currentCtrl == "Dashboard" && currentAct == "Profile" ? "active" : "")">
-                <i class="fa-solid fa-user-graduate"></i>
-                <span>Student Info</span>
-            </a>
-            <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="IdCard"
-               class="portal-nav-link @(currentCtrl == "Dashboard" && currentAct == "IdCard" ? "active" : "")">
-                <i class="fa-solid fa-address-card"></i>
-                <span>Student I-Card</span>
-            </a>
-            <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="GuardianIdCard"
-               class="portal-nav-link @(currentCtrl == "Dashboard" && currentAct == "GuardianIdCard" ? "active" : "")">
-                <i class="fa-solid fa-id-card-clip"></i>
-                <span>Guardian I-Card</span>
-            </a>
+            <!-- Collapsible: My Profile -->
+            <div class="portal-menu-group">
+                <button type="button"
+                        class="portal-menu-toggle @(isProfileGroup ? "has-active" : "")"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#portalMenuProfile"
+                        aria-expanded="@(isProfileGroup ? "true" : "false")"
+                        aria-controls="portalMenuProfile"
+                        title="My Profile">
+                    <span class="portal-menu-toggle-label">
+                        <i class="fa-solid fa-id-card"></i>
+                        <span class="portal-nav-text">My Profile</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right portal-menu-arrow"></i>
+                </button>
+                <div id="portalMenuProfile" class="collapse @(isProfileGroup ? "show" : "")" data-bs-parent="#portalSidebar">
+                    <div class="portal-sub-nav">
+                        <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Profile"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Dashboard" && currentAct == "Profile" ? "active" : "")">
+                            <i class="fa-solid fa-user-graduate"></i>
+                            <span class="portal-nav-text">Student Info</span>
+                        </a>
+                        <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="IdCard"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Dashboard" && currentAct == "IdCard" ? "active" : "")">
+                            <i class="fa-solid fa-address-card"></i>
+                            <span class="portal-nav-text">Student I-Card</span>
+                        </a>
+                        <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="GuardianIdCard"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Dashboard" && currentAct == "GuardianIdCard" ? "active" : "")">
+                            <i class="fa-solid fa-id-card-clip"></i>
+                            <span class="portal-nav-text">Guardian I-Card</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
 
-            <!-- ═══════════════════════════════════════════════ -->
-            <!-- SECTION 3: My Academics                        -->
-            <!-- Day-to-day academic life + learning tasks      -->
-            <!-- ═══════════════════════════════════════════════ -->
-            <div class="portal-nav-section">My Academics</div>
-            <a asp-area="StudentPortal" asp-controller="Academics" asp-action="Attendance"
-               class="portal-nav-link @(currentCtrl == "Academics" && currentAct == "Attendance" ? "active" : "")">
-                <i class="fa-solid fa-calendar-check"></i>
-                <span>Attendance</span>
-            </a>
-            <a asp-area="StudentPortal" asp-controller="Academics" asp-action="Timetable"
-               class="portal-nav-link @(currentCtrl == "Academics" && currentAct == "Timetable" ? "active" : "")">
-                <i class="fa-solid fa-clock"></i>
-                <span>Class Schedule</span>
-            </a>
-            <a asp-area="StudentPortal" asp-controller="Academics" asp-action="Syllabus"
-               class="portal-nav-link @(currentCtrl == "Academics" && currentAct == "Syllabus" ? "active" : "")">
-                <i class="fa-solid fa-book-open"></i>
-                <span>Syllabus</span>
-            </a>
-            <a asp-area="StudentPortal" asp-controller="Academics" asp-action="ClassDetails"
-               class="portal-nav-link @(currentCtrl == "Academics" && currentAct == "ClassDetails" ? "active" : "")">
-                <i class="fa-solid fa-chalkboard-user"></i>
-                <span>Class Details</span>
-            </a>
-            <a asp-area="StudentPortal" asp-controller="Tasks" asp-action="HomeTasks"
-               class="portal-nav-link @(currentCtrl == "Tasks" && currentAct == "HomeTasks" ? "active" : "")">
-                <i class="fa-solid fa-list-check"></i>
-                <span>Home Tasks</span>
-            </a>
-            <a asp-area="StudentPortal" asp-controller="Tasks" asp-action="MockTests"
-               class="portal-nav-link @(currentCtrl == "Tasks" && currentAct == "MockTests" ? "active" : "")">
-                <i class="fa-solid fa-laptop-file"></i>
-                <span>Mock Tests</span>
-            </a>
+            <!-- Collapsible: My Academics -->
+            <div class="portal-menu-group">
+                <button type="button"
+                        class="portal-menu-toggle @(isAcademicsGroup ? "has-active" : "")"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#portalMenuAcademics"
+                        aria-expanded="@(isAcademicsGroup ? "true" : "false")"
+                        aria-controls="portalMenuAcademics"
+                        title="My Academics">
+                    <span class="portal-menu-toggle-label">
+                        <i class="fa-solid fa-book-open-reader"></i>
+                        <span class="portal-nav-text">My Academics</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right portal-menu-arrow"></i>
+                </button>
+                <div id="portalMenuAcademics" class="collapse @(isAcademicsGroup ? "show" : "")" data-bs-parent="#portalSidebar">
+                    <div class="portal-sub-nav">
+                        <a asp-area="StudentPortal" asp-controller="Academics" asp-action="Attendance"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Academics" && currentAct == "Attendance" ? "active" : "")">
+                            <i class="fa-solid fa-calendar-check"></i>
+                            <span class="portal-nav-text">Attendance</span>
+                        </a>
+                        <a asp-area="StudentPortal" asp-controller="Academics" asp-action="Timetable"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Academics" && currentAct == "Timetable" ? "active" : "")">
+                            <i class="fa-solid fa-clock"></i>
+                            <span class="portal-nav-text">Class Schedule</span>
+                        </a>
+                        <a asp-area="StudentPortal" asp-controller="Academics" asp-action="Syllabus"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Academics" && currentAct == "Syllabus" ? "active" : "")">
+                            <i class="fa-solid fa-book-open"></i>
+                            <span class="portal-nav-text">Syllabus</span>
+                        </a>
+                        <a asp-area="StudentPortal" asp-controller="Academics" asp-action="ClassDetails"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Academics" && currentAct == "ClassDetails" ? "active" : "")">
+                            <i class="fa-solid fa-chalkboard-user"></i>
+                            <span class="portal-nav-text">Class Details</span>
+                        </a>
+                        <a asp-area="StudentPortal" asp-controller="Tasks" asp-action="HomeTasks"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Tasks" && currentAct == "HomeTasks" ? "active" : "")">
+                            <i class="fa-solid fa-list-check"></i>
+                            <span class="portal-nav-text">Home Tasks</span>
+                        </a>
+                        <a asp-area="StudentPortal" asp-controller="Tasks" asp-action="MockTests"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Tasks" && currentAct == "MockTests" ? "active" : "")">
+                            <i class="fa-solid fa-laptop-file"></i>
+                            <span class="portal-nav-text">Mock Tests</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
 
-            <!-- ═══════════════════════════════════════════════ -->
-            <!-- SECTION 4: Examinations & Results              -->
-            <!-- ═══════════════════════════════════════════════ -->
-            <div class="portal-nav-section">Examinations &amp; Results</div>
-            <a asp-area="StudentPortal" asp-controller="Exams" asp-action="AdmitCard"
-               class="portal-nav-link @(currentCtrl == "Exams" && currentAct == "AdmitCard" ? "active" : "")">
-                <i class="fa-solid fa-ticket"></i>
-                <span>Admit Card</span>
-            </a>
-            <a asp-area="StudentPortal" asp-controller="Exams" asp-action="MarkSheet"
-               class="portal-nav-link @(currentCtrl == "Exams" && currentAct == "MarkSheet" ? "active" : "")">
-                <i class="fa-solid fa-square-poll-vertical"></i>
-                <span>Mark Sheet</span>
-            </a>
+            <!-- Collapsible: Examinations & Results -->
+            <div class="portal-menu-group">
+                <button type="button"
+                        class="portal-menu-toggle @(isExamsGroup ? "has-active" : "")"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#portalMenuExams"
+                        aria-expanded="@(isExamsGroup ? "true" : "false")"
+                        aria-controls="portalMenuExams"
+                        title="Examinations & Results">
+                    <span class="portal-menu-toggle-label">
+                        <i class="fa-solid fa-graduation-cap"></i>
+                        <span class="portal-nav-text">Examinations</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right portal-menu-arrow"></i>
+                </button>
+                <div id="portalMenuExams" class="collapse @(isExamsGroup ? "show" : "")" data-bs-parent="#portalSidebar">
+                    <div class="portal-sub-nav">
+                        <a asp-area="StudentPortal" asp-controller="Exams" asp-action="Routine"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Exams" && (currentAct == "Routine" || currentAct == "ExamSchedule" || currentAct == "ExamAttendance") ? "active" : "")">
+                            <i class="fa-solid fa-calendar-days"></i>
+                            <span class="portal-nav-text">Exam Routine</span>
+                        </a>
+                        <a asp-area="StudentPortal" asp-controller="Exams" asp-action="AdmitCard"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Exams" && currentAct == "AdmitCard" ? "active" : "")">
+                            <i class="fa-solid fa-ticket"></i>
+                            <span class="portal-nav-text">Admit Card</span>
+                        </a>
+                        <a asp-area="StudentPortal" asp-controller="Exams" asp-action="Results"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Exams" && (currentAct == "Results" || currentAct == "ExamMarksheet") ? "active" : "")">
+                            <i class="fa-solid fa-square-poll-vertical"></i>
+                            <span class="portal-nav-text">Exam Results</span>
+                        </a>
+                        <a asp-area="StudentPortal" asp-controller="Exams" asp-action="MarkSheet"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Exams" && currentAct == "MarkSheet" ? "active" : "")">
+                            <i class="fa-solid fa-file-invoice"></i>
+                            <span class="portal-nav-text">Mark Sheet</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
 
-            <!-- ═══════════════════════════════════════════════ -->
-            <!-- SECTION 5: Fees & Payments                     -->
-            <!-- Financial items only                           -->
-            <!-- ═══════════════════════════════════════════════ -->
-            <div class="portal-nav-section">Fees &amp; Payments</div>
+            <!-- Fees & Payments -->
             <a asp-area="StudentPortal" asp-controller="Finance" asp-action="Transactions"
+               title="Fee Statement & Receipts"
                class="portal-nav-link @(currentCtrl == "Finance" && (currentAct == "Transactions" || currentAct == "Receipt") ? "active" : "")">
                 <i class="fa-solid fa-receipt"></i>
-                <span>Fee Statement &amp; Receipts</span>
+                <span class="portal-nav-text">Fees &amp; Receipts</span>
             </a>
 
-            <!-- ═══════════════════════════════════════════════ -->
-            <!-- SECTION 6: My Requests                         -->
-            <!-- All student self-service requests + tracking   -->
-            <!-- ═══════════════════════════════════════════════ -->
-            <div class="portal-nav-section">My Requests</div>
-            <a asp-area="StudentPortal" asp-controller="Requests" asp-action="LeaveApply"
-               class="portal-nav-link @(currentCtrl == "Requests" && currentAct == "LeaveApply" ? "active" : "")">
-                <i class="fa-solid fa-person-walking-arrow-right"></i>
-                <span>Apply Leave</span>
-            </a>
-            <a asp-area="StudentPortal" asp-controller="Requests" asp-action="Transport"
-               class="portal-nav-link @(currentCtrl == "Requests" && currentAct == "Transport" ? "active" : "")">
-                <i class="fa-solid fa-bus"></i>
-                <span>Bus Portal</span>
-            </a>
-            <a asp-area="StudentPortal" asp-controller="Requests" asp-action="TCApply"
-               class="portal-nav-link @(currentCtrl == "Requests" && currentAct == "TCApply" ? "active" : "")">
-                <i class="fa-solid fa-file-signature"></i>
-                <span>TC Apply</span>
-            </a>
+            <!-- Collapsible: My Requests -->
+            <div class="portal-menu-group">
+                <button type="button"
+                        class="portal-menu-toggle @(isRequestsGroup ? "has-active" : "")"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#portalMenuRequests"
+                        aria-expanded="@(isRequestsGroup ? "true" : "false")"
+                        aria-controls="portalMenuRequests"
+                        title="My Requests">
+                    <span class="portal-menu-toggle-label">
+                        <i class="fa-solid fa-clipboard-list"></i>
+                        <span class="portal-nav-text">My Requests</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right portal-menu-arrow"></i>
+                </button>
+                <div id="portalMenuRequests" class="collapse @(isRequestsGroup ? "show" : "")" data-bs-parent="#portalSidebar">
+                    <div class="portal-sub-nav">
+                        <a asp-area="StudentPortal" asp-controller="Requests" asp-action="LeaveApply"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Requests" && currentAct == "LeaveApply" ? "active" : "")">
+                            <i class="fa-solid fa-person-walking-arrow-right"></i>
+                            <span class="portal-nav-text">Apply Leave</span>
+                        </a>
+                        <a asp-area="StudentPortal" asp-controller="Requests" asp-action="Transport"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Requests" && currentAct == "Transport" ? "active" : "")">
+                            <i class="fa-solid fa-bus"></i>
+                            <span class="portal-nav-text">Bus Portal</span>
+                        </a>
+                        <a asp-area="StudentPortal" asp-controller="Requests" asp-action="TCApply"
+                           class="portal-nav-link portal-nav-sublink @(currentCtrl == "Requests" && currentAct == "TCApply" ? "active" : "")">
+                            <i class="fa-solid fa-file-signature"></i>
+                            <span class="portal-nav-text">TC Apply</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
 
-            <!-- ═══════════════════════════════════════════════ -->
-            <!-- SECTION 7: Notice Board                        -->
-            <!-- Campus announcements — separate from profile   -->
-            <!-- ═══════════════════════════════════════════════ -->
-            <div class="portal-nav-section">Notice Board</div>
+            <!-- Notices & Announcements -->
             <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Notices"
+               title="Notices & Announcements"
                class="portal-nav-link @(currentCtrl == "Dashboard" && currentAct == "Notices" ? "active" : "")">
                 <i class="fa-solid fa-bullhorn"></i>
-                <span>Notices &amp; Announcements</span>
+                <span class="portal-nav-text">Notices</span>
             </a>
 
         </aside>
 
         <!-- Main Content Area -->
         <main class="portal-content">
-            @if (TempData["SuccessMessage"] != null)
-            {
-                <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm mb-4" role="alert">
-                    <i class="fa-solid fa-circle-check me-2"></i>@TempData["SuccessMessage"]
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            }
-            @if (TempData["ErrorMessage"] != null)
-            {
-                <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm mb-4" role="alert">
-                    <i class="fa-solid fa-circle-exclamation me-2"></i>@TempData["ErrorMessage"]
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            }
-
             @RenderBody()
         </main>
     </div>
@@ -265,27 +353,27 @@
     <nav class="portal-bottom-nav no-print">
         <div class="portal-bottom-nav-inner">
             <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Index"
-               class="bottom-nav-item @(currentCtrl == "Dashboard" && currentAct == "Index" ? "active" : "")">
+               class="portal-bottom-item @(currentCtrl == "Dashboard" && currentAct == "Index" ? "active" : "")">
                 <i class="fa-solid fa-house"></i>
                 <span>Home</span>
             </a>
             <a asp-area="StudentPortal" asp-controller="Academics" asp-action="Attendance"
-               class="bottom-nav-item @(currentCtrl == "Academics" && currentAct == "Attendance" ? "active" : "")">
+               class="portal-bottom-item @(currentCtrl == "Academics" && currentAct == "Attendance" ? "active" : "")">
                 <i class="fa-solid fa-calendar-check"></i>
                 <span>Attendance</span>
             </a>
             <a asp-area="StudentPortal" asp-controller="Exams" asp-action="MarkSheet"
-               class="bottom-nav-item @(currentCtrl == "Exams" ? "active" : "")">
+               class="portal-bottom-item @(currentCtrl == "Exams" ? "active" : "")">
                 <i class="fa-solid fa-square-poll-vertical"></i>
                 <span>Exams</span>
             </a>
             <a asp-area="StudentPortal" asp-controller="Requests" asp-action="LeaveApply"
-               class="bottom-nav-item @(currentCtrl == "Requests" ? "active" : "")">
+               class="portal-bottom-item @(currentCtrl == "Requests" ? "active" : "")">
                 <i class="fa-solid fa-paper-plane"></i>
                 <span>Requests</span>
             </a>
             <a asp-area="StudentPortal" asp-controller="Dashboard" asp-action="Profile"
-               class="bottom-nav-item @(currentCtrl == "Dashboard" && currentAct == "Profile" ? "active" : "")">
+               class="portal-bottom-item @(currentCtrl == "Dashboard" && currentAct == "Profile" ? "active" : "")">
                 <i class="fa-solid fa-user"></i>
                 <span>Profile</span>
             </a>
@@ -338,7 +426,32 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/common/dropdown.js" asp-append-version="true"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <script src="~/js/common/loader.js" asp-append-version="true"></script>
+    <script src="~/js/common/alerts.js" asp-append-version="true"></script>
+    @await Html.PartialAsync("_GlobalAlertFlash")
+    @if (TempData["SuccessMessage"] != null || TempData["ErrorMessage"] != null || TempData["WarningMessage"] != null)
+    {
+        var portalSuccess = TempData["SuccessMessage"] as string;
+        var portalError = TempData["ErrorMessage"] as string;
+        var portalWarning = TempData["WarningMessage"] as string;
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                if (!window.IMSAlert) return;
+                @if (!string.IsNullOrWhiteSpace(portalSuccess))
+                {
+                    <text>IMSAlert.success(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(portalSuccess)));</text>
+                }
+                @if (!string.IsNullOrWhiteSpace(portalError))
+                {
+                    <text>IMSAlert.error(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(portalError)));</text>
+                }
+                @if (!string.IsNullOrWhiteSpace(portalWarning))
+                {
+                    <text>IMSAlert.warning(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(portalWarning)));</text>
+                }
+            });
+        </script>
+    }
     <script src="~/js/student-portal.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

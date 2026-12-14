@@ -19,15 +19,15 @@
                     data: $form.serialize(),
                     success: function (response) {
                         if (response.success) {
-                            if (window.toastr) toastr.success(response.message || "Saved successfully.");
+                            IMSAlert.success(response.message || "Saved successfully.");
                             setTimeout(function () { window.location.href = "/Exam/Index"; }, 700);
                         } else {
-                            if (window.toastr) toastr.error(response.message || "Something went wrong.");
+                            IMSAlert.error(response.message || "Something went wrong.");
                             $submitBtn.prop("disabled", false).html(originalText);
                         }
                     },
                     error: function (xhr) {
-                        if (window.toastr) toastr.error("Request failed: " + (xhr.responseText || xhr.statusText));
+                        IMSAlert.handleAjaxError(xhr);
                         $submitBtn.prop("disabled", false).html(originalText);
                     }
                 });
@@ -49,15 +49,15 @@
                     data: $form.serialize(),
                     success: function (r) {
                         if (r.success) {
-                            if (window.toastr) toastr.success(r.message || "Marks saved.");
+                            IMSAlert.success(r.message || "Marks saved.");
                             setTimeout(function () { window.location.href = "/Exam/Index"; }, 700);
                         } else {
-                            if (window.toastr) toastr.error(r.message || "Save failed.");
+                            IMSAlert.error(r.message || "Save failed.");
                             $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Marks');
                         }
                     },
-                    error: function () {
-                        if (window.toastr) toastr.error("Request failed.");
+                    error: function (xhr) {
+                        IMSAlert.handleAjaxError(xhr);
                         $btn.prop("disabled", false).html('<i class="fa-solid fa-check me-1"></i> Save Marks');
                     }
                 });
@@ -94,7 +94,7 @@
             valid = false;
         }
 
-        if (!valid && window.toastr) toastr.error("Please correct the highlighted fields.");
+        if (!valid) IMSAlert.warning("Please correct the highlighted fields.");
         return valid;
     }
 
@@ -111,16 +111,16 @@
                     data: { __RequestVerificationToken: $("input[name='__RequestVerificationToken']").val() },
                     success: function (r) {
                         if (r.success) {
-                            if (window.toastr) toastr.success(r.message || "Deleted.");
+                            IMSAlert.success(r.message || "Deleted.");
                             setTimeout(function () { $("#exam-row-" + id).fadeOut(300, function () { $(this).remove(); }); }, 500);
                         } else {
-                            if (window.toastr) toastr.error(r.message || "Delete failed.");
+                            IMSAlert.error(r.message || "Delete failed.");
                         }
                         $btn.prop("disabled", false).html("Delete");
                         $modal.modal("hide");
                     },
-                    error: function () {
-                        if (window.toastr) toastr.error("Request failed.");
+                    error: function (xhr) {
+                        IMSAlert.handleAjaxError(xhr);
                         $btn.prop("disabled", false).html("Delete");
                         $modal.modal("hide");
                     }

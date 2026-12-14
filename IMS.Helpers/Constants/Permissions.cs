@@ -1,10 +1,3 @@
-using Microsoft.AspNetCore.Http.Features;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
 namespace IMS.Helpers.Constants
 {
     public class AppPermissionDefinition
@@ -16,6 +9,8 @@ namespace IMS.Helpers.Constants
         public string ServiceName { get; set; }
     }
 
+
+
     public static class Permissions
     {
         // ─── Dashboard ───────────────────────────────────────────────────
@@ -26,13 +21,15 @@ namespace IMS.Helpers.Constants
         public const string AddAdmissionApplication = "AddAdmissionApplication";
         public const string UpdateAdmissionApplication = "UpdateAdmissionApplication";
         public const string DeleteAdmissionApplication = "DeleteAdmissionApplication";
+        public const string ManageAdmissionWindow = "ManageAdmissionWindow";
+        public const string OverrideAdmissionWindow = "admission.override_window";
 
         public const string ViewEnrollment = "ViewEnrollment";
         public const string AddEnrollment = "AddEnrollment";
         public const string UpdateEnrollment = "UpdateEnrollment";
         public const string DeleteEnrollment = "DeleteEnrollment";
 
-        public const string ViewStudent = "ViewStudent";      
+        public const string ViewStudent = "ViewStudent";
         public const string AddStudent = "AddStudent";
         public const string UpdateStudent = "UpdateStudent";
         public const string DeleteStudent = "DeleteStudent";
@@ -40,6 +37,7 @@ namespace IMS.Helpers.Constants
         public const string ViewStudentLeave = "ViewStudentLeave";
         public const string ApproveStudentLeave = "ApproveStudentLeave";
         public const string ViewTransferCertificate = "ViewTransferCertificate";
+        public const string ManageTransferCertificate = "ManageTransferCertificate";
 
         // ─── Academic Delivery ───────────────────────────────────────────
         public const string ViewBatch = "ViewBatch";
@@ -72,6 +70,15 @@ namespace IMS.Helpers.Constants
         public const string UpdateMockTests = "UpdateMockTests";
         public const string DeleteMockTests = "DeleteMockTests";
 
+        public const string ViewAcademicWorkspace = "ViewAcademicWorkspace";
+        public const string ViewTeacherAllocations = "ViewTeacherAllocations";
+        public const string ManageTeacherAllocations = "ManageTeacherAllocations";
+        public const string ViewStudentElectives = "ViewStudentElectives";
+        public const string ManageStudentElectives = "ManageStudentElectives";
+        public const string ViewLearningHub = "ViewLearningHub";
+        public const string ManageLearningHub = "ManageLearningHub";
+        public const string ViewAcademicReports = "ViewAcademicReports";
+
         // ─── Attendance Centre ───────────────────────────────────────────
         public const string ViewAttendance = "ViewAttendance";
         public const string ManageAttendance = "ManageAttendance";
@@ -81,7 +88,7 @@ namespace IMS.Helpers.Constants
         public const string MarkOwnTeacherAttendance = "MarkOwnTeacherAttendance";
 
         // ─── HR & Faculty ────────────────────────────────────────────────
-        public const string ViewTeacher = "ViewTeacher";     
+        public const string ViewTeacher = "ViewTeacher";
         public const string AddTeacher = "AddTeacher";
         public const string UpdateTeacher = "UpdateTeacher";
         public const string DeleteTeacher = "DeleteTeacher";
@@ -92,14 +99,32 @@ namespace IMS.Helpers.Constants
         public const string DeleteStaff = "DeleteStaff";
 
         public const string ViewTeacherLeave = "ViewTeacherLeave";
-        public const string ApplyTeacherLeave = "ApplyTeacherLeave";      
-        public const string ApproveTeacherLeave = "ApproveTeacherLeave";  
+        public const string ApplyTeacherLeave = "ApplyTeacherLeave";
+        public const string ApproveTeacherLeave = "ApproveTeacherLeave";
 
         // ─── Examinations ────────────────────────────────────────────────
         public const string ViewExam = "ViewExam";
         public const string AddExam = "AddExam";
         public const string UpdateExam = "UpdateExam";
         public const string DeleteExam = "DeleteExam";
+        public const string ManageExamRoutine = "ManageExamRoutine";
+        public const string ManageExamEligibility = "ManageExamEligibility";
+        public const string ManageAdmitCards = "ManageAdmitCards";
+        public const string ViewAdmitCards = "ViewAdmitCards";
+        public const string ManageExamAttendance = "ManageExamAttendance";
+        public const string ViewExamAttendance = "ViewExamAttendance";
+        public const string EnterMarks = "EnterMarks";
+        public const string SubmitMarks = "SubmitMarks";
+        public const string VerifyMarks = "VerifyMarks";
+        public const string ApproveMarks = "ApproveMarks";
+        public const string LockMarks = "LockMarks";
+        public const string CalculateResults = "CalculateResults";
+        public const string PublishResults = "PublishResults";
+        public const string ViewExamResults = "ViewExamResults";
+        public const string ManageMarksheet = "ManageMarksheet";
+        public const string ManagePromotion = "ManagePromotion";
+        public const string ViewExamAnalytics = "ViewExamAnalytics";
+        public const string ManageExamNotifications = "ManageExamNotifications";
 
         // ─── Finance ─────────────────────────────────────────────────────
         public const string ViewFees = "ViewFees";
@@ -133,9 +158,46 @@ namespace IMS.Helpers.Constants
 
         public const string ViewSidebarMenu = "ViewSidebarMenu";
         public const string ManageSidebarMenu = "ManageSidebarMenu";
+        public const string ManageSchoolWebsite = "website.manage";
 
         // ─── Insights ────────────────────────────────────────────────────
         public const string ViewReports = "ViewReports";
+
+        // ─── Bulk ID Card Print ──────────────────────────────────────────
+        public const string ManageIdCardTemplates = "idcard.template.manage";
+        public const string PrintIdCards = "idcard.print";
+        public const string ReprintIdCards = "idcard.reprint";
+        public const string ViewIdCardHistory = "idcard.history.view";
+
+        // ─── Expense Control & Inventory Operations ──────────────────────
+        public const string ExpenseOpsCreate = "expense.create";
+        public const string ExpenseOpsApprove = "expense.approve";
+        public const string ExpenseOpsPay = "expense.pay";
+        public const string PettyCashManage = "pettycash.manage";
+        public const string BudgetManage = "budget.manage";
+        public const string InventoryMasterManage = "inventory.master";
+        public const string InventoryRequisition = "inventory.requisition";
+        public const string InventoryPurchase = "inventory.purchase";
+        public const string InventoryIssue = "inventory.issue";
+        public const string InventoryAdjust = "inventory.adjust";
+        public const string AssetManage = "asset.manage";
+        public const string InventorySale = "inventory.sale";
+        public const string ExpenseInventoryReports = "expenseinventory.report.view";
+
+        // ─── Isolated Hostel Management ──────────────────────────────────
+        public const string HostelView = IMS.Helpers.Modules.Hostel.HostelPermissions.View;
+        public const string HostelAdmin = IMS.Helpers.Modules.Hostel.HostelPermissions.Admin;
+        public const string HostelAccountant = IMS.Helpers.Modules.Hostel.HostelPermissions.Accountant;
+        public const string HostelStudent = IMS.Helpers.Modules.Hostel.HostelPermissions.StudentReadOnly;
+
+        // ─── Clean Admission Module ──────────────────────────────────────
+        public const string AdmissionView = IMS.Helpers.Modules.Admission.AdmissionPermissions.View;
+        public const string AdmissionReview = IMS.Helpers.Modules.Admission.AdmissionPermissions.Review;
+        public const string AdmissionApprove = IMS.Helpers.Modules.Admission.AdmissionPermissions.Approve;
+        public const string AdmissionEnroll = IMS.Helpers.Modules.Admission.AdmissionPermissions.Enroll;
+        public const string AdmissionOverride = IMS.Helpers.Modules.Admission.AdmissionPermissions.Override;
+        public const string AdmissionFeeCollect = IMS.Helpers.Modules.Admission.AdmissionPermissions.FeeCollect;
+        public const string AdmissionExport = IMS.Helpers.Modules.Admission.AdmissionPermissions.Export;
 
         // ─── Feature Key & Display Name ──────────────────────────────────
         private const string Feature = "IMS_FEATURE_MANAGEMENT";
@@ -153,6 +215,8 @@ namespace IMS.Helpers.Constants
             new() { Id = AddAdmissionApplication,    FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Create admission application", ServiceName = ServiceName },
             new() { Id = UpdateAdmissionApplication, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Update admission application", ServiceName = ServiceName },
             new() { Id = DeleteAdmissionApplication, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Delete admission application", ServiceName = ServiceName },
+            new() { Id = ManageAdmissionWindow,      FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Configure admission activity windows and view override reports", ServiceName = ServiceName },
+            new() { Id = OverrideAdmissionWindow,    FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Override closed admission windows with mandatory audit reason (never teachers/students)", ServiceName = ServiceName },
 
             new() { Id = ViewEnrollment,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View student enrollments", ServiceName = ServiceName },
             new() { Id = AddEnrollment,    FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Enroll a student", ServiceName = ServiceName },
@@ -164,9 +228,10 @@ namespace IMS.Helpers.Constants
             new() { Id = UpdateStudent, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Update a student", ServiceName = ServiceName },
             new() { Id = DeleteStudent, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Delete a student", ServiceName = ServiceName },
 
-            new() { Id = ViewStudentLeave,        FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View student leave applications", ServiceName = ServiceName },
-            new() { Id = ApproveStudentLeave,     FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Approve or reject student leave", ServiceName = ServiceName },
-            new() { Id = ViewTransferCertificate, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View transfer certificate applications", ServiceName = ServiceName },
+            new() { Id = ViewStudentLeave,          FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View student leave applications", ServiceName = ServiceName },
+            new() { Id = ApproveStudentLeave,       FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Approve or reject student leave", ServiceName = ServiceName },
+            new() { Id = ViewTransferCertificate,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View transfer certificate applications", ServiceName = ServiceName },
+            new() { Id = ManageTransferCertificate, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Review, approve, reject, and delete transfer certificates", ServiceName = ServiceName },
 
             // Academic Delivery
             new() { Id = ViewBatch,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View batches", ServiceName = ServiceName },
@@ -199,6 +264,15 @@ namespace IMS.Helpers.Constants
             new() { Id = UpdateMockTests, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Update a mock test", ServiceName = ServiceName },
             new() { Id = DeleteMockTests, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Delete a mock test", ServiceName = ServiceName },
 
+            new() { Id = ViewAcademicWorkspace,    FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View academic operations workspace", ServiceName = ServiceName },
+            new() { Id = ViewTeacherAllocations,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View teacher allocations and substitutions", ServiceName = ServiceName },
+            new() { Id = ManageTeacherAllocations, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Assign, update, and delete teacher allocations and substitutions", ServiceName = ServiceName },
+            new() { Id = ViewStudentElectives,     FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View student elective enrollments", ServiceName = ServiceName },
+            new() { Id = ManageStudentElectives,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Assign and update student elective subjects", ServiceName = ServiceName },
+            new() { Id = ViewLearningHub,          FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View academic learning hub", ServiceName = ServiceName },
+            new() { Id = ManageLearningHub,        FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage lesson plans, study materials, online classes, and diary entries", ServiceName = ServiceName },
+            new() { Id = ViewAcademicReports,      FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View academic delivery health reports", ServiceName = ServiceName },
+
             // Attendance Centre
             new() { Id = ViewAttendance,           FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View student attendance", ServiceName = ServiceName },
             new() { Id = ManageAttendance,         FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Mark and manage student attendance", ServiceName = ServiceName },
@@ -226,6 +300,24 @@ namespace IMS.Helpers.Constants
             new() { Id = AddExam,    FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Schedule examinations", ServiceName = ServiceName },
             new() { Id = UpdateExam, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Update examinations", ServiceName = ServiceName },
             new() { Id = DeleteExam, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Delete examinations", ServiceName = ServiceName },
+            new() { Id = ManageExamRoutine,       FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage exam routine and schedules", ServiceName = ServiceName },
+            new() { Id = ManageExamEligibility,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage exam eligibility and roll numbers", ServiceName = ServiceName },
+            new() { Id = ManageAdmitCards,        FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Generate and manage admit cards", ServiceName = ServiceName },
+            new() { Id = ViewAdmitCards,          FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View admit cards", ServiceName = ServiceName },
+            new() { Id = ManageExamAttendance,    FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Mark and manage exam attendance", ServiceName = ServiceName },
+            new() { Id = ViewExamAttendance,      FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View exam attendance records", ServiceName = ServiceName },
+            new() { Id = EnterMarks,              FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Enter marks for assigned subjects", ServiceName = ServiceName },
+            new() { Id = SubmitMarks,             FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Submit marks for verification", ServiceName = ServiceName },
+            new() { Id = VerifyMarks,             FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Verify submitted marks", ServiceName = ServiceName },
+            new() { Id = ApproveMarks,            FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Approve verified marks", ServiceName = ServiceName },
+            new() { Id = LockMarks,               FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Lock approved marks to prevent changes", ServiceName = ServiceName },
+            new() { Id = CalculateResults,        FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Calculate examination results", ServiceName = ServiceName },
+            new() { Id = PublishResults,          FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Publish examination results", ServiceName = ServiceName },
+            new() { Id = ViewExamResults,         FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View examination results", ServiceName = ServiceName },
+            new() { Id = ManageMarksheet,         FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Generate and view marksheets", ServiceName = ServiceName },
+            new() { Id = ManagePromotion,         FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage student promotions", ServiceName = ServiceName },
+            new() { Id = ViewExamAnalytics,       FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View exam analytics and reports", ServiceName = ServiceName },
+            new() { Id = ManageExamNotifications, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage exam notifications", ServiceName = ServiceName },
 
             // Finance
             new() { Id = ViewFees,     FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View fees and payments", ServiceName = ServiceName },
@@ -257,11 +349,48 @@ namespace IMS.Helpers.Constants
             new() { Id = ViewUserRoles,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View users and roles", ServiceName = ServiceName },
             new() { Id = ManageUserRoles, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage users and roles", ServiceName = ServiceName },
 
-            new() { Id = ViewSidebarMenu,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View sidebar menu configuration", ServiceName = ServiceName },
-            new() { Id = ManageSidebarMenu, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Add, edit, reorder, and toggle sidebar menu items", ServiceName = ServiceName },
+            new() { Id = ViewSidebarMenu,     FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View sidebar menu configuration", ServiceName = ServiceName },
+            new() { Id = ManageSidebarMenu,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Add, edit, reorder, and toggle sidebar menu items", ServiceName = ServiceName },
+            new() { Id = ManageSchoolWebsite, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage school public website branding, contacts, and gallery (Tenant Admin only)", ServiceName = ServiceName },
 
             // Insights / Reports
             new() { Id = ViewReports, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View reports and analytics", ServiceName = ServiceName },
+
+            // Bulk ID Card Print
+            new() { Id = ManageIdCardTemplates, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Create, edit, clone, and configure ID card templates", ServiceName = ServiceName },
+            new() { Id = PrintIdCards,          FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Select and generate bulk ID card prints", ServiceName = ServiceName },
+            new() { Id = ReprintIdCards,        FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Reprint existing ID cards and cancel issued cards", ServiceName = ServiceName },
+            new() { Id = ViewIdCardHistory,     FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View ID card print batches and download past PDFs", ServiceName = ServiceName },
+
+            // Expense Control & Inventory Operations
+            new() { Id = ExpenseOpsCreate,        FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Create, submit, and manage operational expenses & reimbursements", ServiceName = ServiceName },
+            new() { Id = ExpenseOpsApprove,       FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Approve, reject, and reverse submitted expenses & claims", ServiceName = ServiceName },
+            new() { Id = ExpenseOpsPay,           FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Mark expenses paid and record vendor payments", ServiceName = ServiceName },
+            new() { Id = PettyCashManage,         FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage petty cash floats, top-ups, and reconciliation", ServiceName = ServiceName },
+            new() { Id = BudgetManage,            FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Configure departmental/category budgets and overrides", ServiceName = ServiceName },
+            new() { Id = InventoryMasterManage,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage inventory items, stores, units, brands, and vendors", ServiceName = ServiceName },
+            new() { Id = InventoryRequisition,    FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Raise and view store item requisitions", ServiceName = ServiceName },
+            new() { Id = InventoryPurchase,       FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage purchase orders, GRN receipts, and vendor bills", ServiceName = ServiceName },
+            new() { Id = InventoryIssue,          FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Approve requisitions, issue stock, transfer, and process returns", ServiceName = ServiceName },
+            new() { Id = InventoryAdjust,         FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Conduct physical stock audits, adjustments, and write-offs", ServiceName = ServiceName },
+            new() { Id = AssetManage,             FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Register, assign, maintain, depreciate, and dispose fixed assets", ServiceName = ServiceName },
+            new() { Id = InventorySale,           FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Sell saleable items (uniforms/books) to students via Fee Master", ServiceName = ServiceName },
+            new() { Id = ExpenseInventoryReports, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View and export expense, stock, asset, and P&L reports", ServiceName = ServiceName },
+
+            // Isolated Hostel Management
+            new() { Id = HostelView,       FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View hostel dashboard and resident directory", ServiceName = ServiceName },
+            new() { Id = HostelAdmin,      FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage hostel blocks, rooms, beds, applications, admissions, and settings", ServiceName = ServiceName },
+            new() { Id = HostelAccountant, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Manage hostel fee plans, invoices, payments, expenses, and financial reports", ServiceName = ServiceName },
+            new() { Id = HostelStudent,    FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Read-only access to own hostel profile, invoices, and payments", ServiceName = ServiceName },
+
+            // Clean Admission Module
+            new() { Id = AdmissionView,       FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "View admission dashboard, queue, and application details", ServiceName = ServiceName },
+            new() { Id = AdmissionReview,     FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Review applications, verify documents, request documents, and recommend", ServiceName = ServiceName },
+            new() { Id = AdmissionApprove,    FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Approve, reject, waitlist, and reopen admission applications", ServiceName = ServiceName },
+            new() { Id = AdmissionEnroll,     FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Finalize student enrollment from approved applications", ServiceName = ServiceName },
+            new() { Id = AdmissionOverride,   FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Override admission window, fee minimum, or capacity gates with mandatory reason", ServiceName = ServiceName },
+            new() { Id = AdmissionFeeCollect, FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Record admission fee payments and issue receipts", ServiceName = ServiceName },
+            new() { Id = AdmissionExport,     FeatureKey = Feature, FeatureDisplayName = FeatureDisplay, Description = "Export admission applications queue to Excel", ServiceName = ServiceName },
         };
     }
 }

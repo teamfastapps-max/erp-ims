@@ -1,0 +1,135 @@
+@model IMS.Models.ViewModels.ReadmissionRequestViewModel
+@{
+    ViewData["Title"] = "Student Readmission";
+}
+
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="fa-solid fa-rotate-left text-primary me-2"></i>Student Readmission</h4>
+        <p class="text-muted small mb-0">Search existing, inactive, alumni, or TC-issued students to reuse their existing Student profile without creating duplicates.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back to Applications
+    </a>
+</div>
+
+@await Html.PartialAsync("_AdmissionWindowBanner", Model.WindowStatus)
+
+<div class="card border-0 shadow-sm rounded-3 mb-4">
+    <div class="card-body p-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-9">
+                <label class="form-label fw-bold small">Search by Admission No., Student Code, Full Name, or Mobile Number</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-primary"></i></span>
+                    <input type="text" id="readmitSearchInput" class="form-control" placeholder="e.g. ADM-2025-0001, Aarav, 9876543210..." />
+                </div>
+            </div>
+            <div class="col-md-3 d-grid">
+                <button type="button" id="btnReadmitSearch" class="btn btn-primary fw-semibold">
+                    <i class="fa-solid fa-search me-1"></i> Find Student Profile
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="ims-card">
+        <div class="ims-toolbar">
+            <div class="ims-toolbar-left">
+                <div class="ims-search" style="max-width:440px;">
+                    <span class="ims-search-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                    </span>
+                    <input type="text" id="readmitSearchInput" placeholder="Search admission no., student code, name or phone" autocomplete="off" />
+                    <button type="button" class="ims-search-clear" title="Clear search" aria-label="Clear search">×</button>
+                </div>
+                <button type="button" id="btnReadmitSearch" class="ims-btn ims-btn-primary">Find student</button>
+            </div>
+            <div class="ims-toolbar-right">
+                <span class="ims-pill ims-pill-neutral" id="readmitResultCount">0 results</span>
+            </div>
+        </div>
+
+        <div class="ims-table-wrap">
+            <table class="ims-table" id="readmitResultsTable">
+                <thead>
+                    <tr>
+                        <th>Adm # / Code</th>
+                        <th>Student</th>
+                        <th>Status &amp; Last Class</th>
+                        <th>Pending Dues</th>
+                        <th>TC Issued</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="6" class="ims-empty">Search a student by admission number, code, name, or mobile number.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+$(function () {
+    function escapeHtml(v) {
+        return $('<div>').text(v || '').html();
+    }
+
+    function runSearch() {
+        var term = ($('#readmitSearchInput').val() || '').trim();
+        if (!term) {
+            IMSAlert.warning("Please enter a search keyword.");
+            return;
+        }
+        var $btn = $('#btnReadmitSearch');
+        $btn.prop('disabled', true).text('Searching...');
+
+        $.get('/AdmissionApplication/SearchReadmissionCandidates', { term: term }, function (res) {
+            $btn.prop('disabled', false).text('Find student');
+            var list = (res && res.data) || [];
+            $('#readmitResultCount').text(list.length + ' result(s)');
+            var $tbody = $('#readmitResultsTable tbody').empty();
+
+            if (!list.length) {
+                $tbody.append('<tr><td colspan="6" class="ims-empty">No matching students found.</td></tr>');
+                return;
+            }
+
+            list.forEach(function (c) {
+                var duesBadge = c.pendingFeeDues > 0
+                    ? '<span class="ims-pill ims-pill-err">₹' + Number(c.pendingFeeDues).toFixed(2) + ' Due</span>'
+                    : '<span class="ims-pill ims-pill-ok">No Dues</span>';
+
+                var tcBadge = c.hasTcIssued
+                    ? '<span class="ims-pill ims-pill-warn">TC: ' + escapeHtml(c.tcNumber) + '</span>'
+                    : '<span class="ims-cell-sub">—</span>';
+
+                var rowHtml = '<tr>' +
+                    '<td><div class="ims-code">' + escapeHtml(c.admissionNumber) + '</div><div class="ims-cell-sub">' + escapeHtml(c.studentCode) + '</div></td>' +
+                    '<td><div class="ims-cell-main">' + escapeHtml(c.fullName) + '</div><div class="ims-cell-sub">' + escapeHtml(c.phone || '—') + '</div></td>' +
+                    '<td><span class="ims-pill ims-pill-brand">' + escapeHtml(c.currentStatus) + '</span><div class="ims-cell-sub">' + escapeHtml(c.lastCourseName || c.lastClassName || '—') + ' (' + escapeHtml(c.lastAcademicYearName || '—') + ')</div></td>' +
+                    '<td>' + duesBadge + '</td>' +
+                    '<td>' + tcBadge + '</td>' +
+                    '<td class="text-end"><a href="/AdmissionApplication/Readmission?studentId=' + encodeURIComponent(c.studentId) + '" class="ims-btn ims-btn-sm ims-btn-primary">Proceed</a></td>' +
+                    '</tr>';
+                $tbody.append(rowHtml);
+            });
+        }).fail(function (xhr) {
+            $btn.prop('disabled', false).text('Find student');
+            IMSAlert.handleAjaxError(xhr);
+        });
+    }
+
+    $('#btnReadmitSearch').on('click', runSearch);
+    $('#readmitSearchInput').on('keypress', function (e) {
+        if (e.which === 13) { e.preventDefault(); runSearch(); }
+    });
+});
+</script>
+}

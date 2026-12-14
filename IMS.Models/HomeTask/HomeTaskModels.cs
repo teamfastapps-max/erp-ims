@@ -20,8 +20,11 @@ namespace IMS.Models.HomeTask
         public DateTime HT_DueDate { get; set; } = DateTime.Today.AddDays(1);
         public string? HT_AttachmentUrl { get; set; }
         public decimal? HT_MaxMarks { get; set; }
-        public string HT_Status { get; set; } = "Active"; // Active, Closed
+        public string HT_Status { get; set; } = "Published"; // Draft, Published, Closed
         public bool HT_IsActive { get; set; } = true;
+        public bool HT_IsLateAllowed { get; set; } = true;
+        public bool HT_AllowResubmit { get; set; } = true;
+        public Guid? HT_AcademicYearId { get; set; }
         public DateTime HT_CreatedAt { get; set; }
         public DateTime HT_UpdatedAt { get; set; }
         public int SubmissionCount { get; set; }
@@ -37,7 +40,10 @@ namespace IMS.Models.HomeTask
         public DateTime HT_AssignedDate { get; set; }
         public DateTime HT_DueDate { get; set; }
         public decimal? HT_MaxMarks { get; set; }
-        public string HT_Status { get; set; } = "Active";
+        public string HT_Status { get; set; } = "Published";
+        public bool HT_IsLateAllowed { get; set; } = true;
+        public bool HT_AllowResubmit { get; set; } = true;
+        public Guid? HT_AcademicYearId { get; set; }
         public bool HT_IsActive { get; set; }
         public int SubmissionCount { get; set; }
     }
@@ -73,7 +79,10 @@ namespace IMS.Models.HomeTask
         public DateTime HT_DueDate { get; set; } = DateTime.Today.AddDays(2);
         public string? HT_AttachmentUrl { get; set; }
         public decimal? HT_MaxMarks { get; set; }
-        public string HT_Status { get; set; } = "Active";
+        public string HT_Status { get; set; } = "Published";
+        public bool HT_IsLateAllowed { get; set; } = true;
+        public bool HT_AllowResubmit { get; set; } = true;
+        public Guid? HT_AcademicYearId { get; set; }
 
         public List<SelectListItem> BatchOptions { get; set; } = new();
         public List<SelectListItem> SubjectOptions { get; set; } = new();
@@ -94,6 +103,15 @@ namespace IMS.Models.HomeTask
         public decimal? MarksObtained { get; set; }
         public string? TeacherRemarks { get; set; }
         public string Status { get; set; } = string.Empty;
+        public bool IsLate { get; set; }
+    }
+
+    public class GradeHomeTaskSubmissionRequest
+    {
+        public Guid HTS_Id { get; set; }
+        public Guid HomeTaskId { get; set; }
+        public decimal? MarksObtained { get; set; }
+        public string? TeacherRemarks { get; set; }
     }
 
     public class HomeTaskDetailsViewModel

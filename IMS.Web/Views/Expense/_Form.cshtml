@@ -22,7 +22,7 @@
     </div>
     <div class="col-md-4">
         <label for="EXP_ExpenseDate" class="form-label">Expense Date <span class="text-danger">*</span></label>
-        @Html.TextBoxFor(m => m.EXP_ExpenseDate, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", placeholder = "DD/MM/YYYY", @id = "EXP_ExpenseDate" })
+        @Html.TextBoxFor(m => m.EXP_ExpenseDate, "{0:yyyy-MM-dd}", new { @class = "form-control ims-datepicker-input", @id = "EXP_ExpenseDate" })
         <div class="text-danger small field-error" data-for="EXP_ExpenseDate"></div>
     </div>
     <div class="col-md-4">
@@ -36,13 +36,11 @@
     </div>
     <div class="col-md-6">
         <label for="EXP_Description" class="form-label">Description</label>
-        @Html.TextAreaFor(m => m.EXP_Description, new { @class = "form-control", rows = "2", placeholder = "Expense details" })
+        @Html.TextAreaFor(m => m.EXP_Description, new { @class = "form-control", rows = "2" })
     </div>
 </div>
 
-<div class="d-flex justify-content-end gap-2 mt-4">
-    <a asp-controller="Expense" asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
-    <button type="submit" class="btn btn-primary">
-        <i class="fa-solid fa-check me-1"></i> Save Expense
-    </button>
+<div class="ims-form-actions">
+    <a asp-controller="Expense" asp-action="Index" class="ims-btn">Cancel</a>
+    <button type="submit" class="ims-btn ims-btn-primary">Save Expense</button>
 </div>
