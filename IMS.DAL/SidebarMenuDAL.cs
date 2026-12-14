@@ -96,7 +96,40 @@ namespace IMS.DAL
                     ('System Setup', 8, 'Data Backup & Export', 'DataBackup', 'Index', '', 'fa-cloud-arrow-down', 'ViewDataBackup', 3, NULL, NULL, NULL, 0, NULL, 0, 1),
                     ('System Setup', 8, 'Users & Roles', '', '', '', 'fa-user-shield', 'ViewUserRoles', 4, 'Soon', 'IMS-soon-badge', 'javascript:void(0);', 0, NULL, 0, 1),
                     ('Insights', 9, 'Reports', '', '', '', 'fa-chart-line', 'ViewReports', 1, 'Soon', 'IMS-soon-badge', 'javascript:void(0);', 0, NULL, 0, 1);
-                END;";
+                END;
+
+                -- Ensure newly added module menus are seeded on both fresh and existing databases without overriding admin toggles
+                INSERT INTO [dbo].[SidebarMenuItems_SBM]
+                ([SectionTitle], [SectionOrder], [Title], [Controller], [Action], [Area], [Icon], [PermissionCode], [MenuOrder], [BadgeText], [BadgeClass], [CustomUrl], [IsCollapsible], [CollapseTargetId], [IsMasterManagement], [IsActive])
+                SELECT v.SectionTitle, v.SectionOrder, v.Title, v.Controller, v.[Action], v.Area, v.Icon, v.PermissionCode, v.MenuOrder, NULL, NULL, NULL, 0, NULL, 0, v.IsActive
+                FROM (VALUES
+                    (N'Students & Admissions', 1, N'Admission Activity',        N'AdmissionWindow', N'Index',              N'', N'fa-calendar-check',     N'ManageAdmissionWindow',      6, 1),
+                    (N'Students & Admissions', 1, N'Override Admissions',       N'AdmissionWindow', N'OverridesReport',    N'', N'fa-shield-halved',      N'ManageAdmissionWindow',      7, 1),
+                    (N'Students & Admissions', 1, N'Bulk ID Card Print',        N'IdCard',          N'Index',              N'', N'fa-id-card',            N'idcard.print',               8, 1),
+                    (N'Students & Admissions', 1, N'ID Card Templates',         N'IdCard',          N'Templates',          N'', N'fa-layer-group',        N'idcard.template.manage',     9, 1),
+                    (N'Students & Admissions', 1, N'ID Card Print History',     N'IdCard',          N'History',            N'', N'fa-clock-rotate-left',  N'idcard.history.view',       10, 1),
+                    (N'HR & Faculty',          4, N'Apply Leave',               N'TeacherLeave',    N'MyLeave',            N'', N'fa-calendar-plus',      N'ApplyTeacherLeave',          4, 1),
+                    (N'Finance',               6, N'Expense Control & Approvals', N'ExpenseOps',    N'Index',              N'', N'fa-file-invoice-dollar',N'expense.create',             3, 1),
+                    (N'Finance',               6, N'Budgets & Petty Cash',      N'ExpenseOps',      N'BudgetsAndPettyCash',N'', N'fa-wallet',             N'pettycash.manage',           4, 1),
+                    (N'Finance',               6, N'Inventory & Store Ops',     N'Inventory',       N'Index',              N'', N'fa-boxes-stacked',      N'inventory.requisition',      5, 1),
+                    (N'Finance',               6, N'Assets & Student Store',    N'Inventory',       N'AssetsAndSales',     N'', N'fa-laptop-file',        N'asset.manage',               6, 1),
+                    (N'System Setup',          8, N'School Website',            N'WebsiteSettings', N'Index',              N'', N'fa-globe',              N'website.manage',             5, 1),
+                    (N'Insights',              9, N'Expense & Stock Reports',   N'ExpenseOps',      N'Reports',            N'', N'fa-chart-pie',          N'expenseinventory.report.view',2, 1),
+                    (N'Hostel Management',    10, N'Hostel Dashboard',          N'HostelPage',      N'Dashboard',          N'', N'fa-hotel',              N'hostel.view',                1, 1),
+                    (N'Hostel Management',    10, N'Hostel Applications',       N'HostelPage',      N'Applications',       N'', N'fa-file-signature',     N'hostel.admin',               2, 1),
+                    (N'Hostel Management',    10, N'Hostel Residents',          N'HostelPage',      N'Students',           N'', N'fa-user-graduate',      N'hostel.view',                3, 1),
+                    (N'Hostel Management',    10, N'Blocks, Rooms & Beds',      N'HostelPage',      N'Rooms',              N'', N'fa-bed',                N'hostel.admin',               4, 1),
+                    (N'Hostel Management',    10, N'Hostel Invoices',           N'HostelPage',      N'Invoices',           N'', N'fa-file-invoice',       N'hostel.accountant',          5, 1),
+                    (N'Hostel Management',    10, N'Student Expenses',          N'HostelPage',      N'Expenses',           N'', N'fa-utensils',           N'hostel.accountant',          6, 1),
+                    (N'Hostel Management',    10, N'Hostel Reports',            N'HostelPage',      N'Reports',            N'', N'fa-chart-bar',          N'hostel.accountant',          7, 1),
+                    (N'Hostel Management',    10, N'Hostel Settings',           N'HostelPage',      N'Settings',           N'', N'fa-sliders',            N'hostel.admin',               8, 1)
+                ) AS v(SectionTitle, SectionOrder, Title, Controller, [Action], Area, Icon, PermissionCode, MenuOrder, IsActive)
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM [dbo].[SidebarMenuItems_SBM] s
+                    WHERE s.[Controller] = v.Controller
+                      AND ISNULL(s.[Action], N'Index') = v.[Action]
+                );";
 
             try
             {
