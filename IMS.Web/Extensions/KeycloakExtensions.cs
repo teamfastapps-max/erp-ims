@@ -2,8 +2,11 @@ using IMS.Services.Interfaces;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.Tokens;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 
@@ -23,6 +26,8 @@ namespace IMS.Web.Extensions
             .AddCookie(options =>
             {
                 options.AccessDeniedPath = "/Home/AccessDenied";
+                options.ExpireTimeSpan = TimeSpan.FromHours(8);
+                options.SlidingExpiration = true;
                 options.Events = new CookieAuthenticationEvents
                 {
                     OnValidatePrincipal = async context => await TryRefreshTokenAsync(context, keycloak),
@@ -61,6 +66,7 @@ namespace IMS.Web.Extensions
 
                 options.ResponseType = "code";
                 options.SaveTokens = true;
+                options.UseTokenLifetime = false;
                 options.RequireHttpsMetadata = false;
 
                 //  LOGIN CALLBACK
@@ -150,12 +156,18 @@ namespace IMS.Web.Extensions
             services.AddAuthorization();
             return services;
         }
+        private static readonly SemaphoreSlim[] RefreshLocks =
+            Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+
+        private sealed record CachedRefreshedTokens(string AccessToken, string RefreshToken, string ExpiresAt);
+
         private static async Task TryRefreshTokenAsync(CookieValidatePrincipalContext context, IConfigurationSection keycloak)
         {
             var expiresAtValue = context.Properties.GetTokenValue("expires_at");
-            if (string.IsNullOrEmpty(expiresAtValue)) return; 
+            if (string.IsNullOrEmpty(expiresAtValue)) return;
 
-            var expiresAt = DateTimeOffset.Parse(expiresAtValue, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+            if (!DateTimeOffset.TryParse(expiresAtValue, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var expiresAt))
+                return;
 
             // Refresh a little early (60s buffer) rather than racing the exact expiry moment.
             if (expiresAt > DateTimeOffset.UtcNow.AddSeconds(60)) return;
@@ -168,47 +180,94 @@ namespace IMS.Web.Extensions
                 return;
             }
 
-            var httpClientFactory = context.HttpContext.RequestServices.GetRequiredService<IHttpClientFactory>();
-            var client = httpClientFactory.CreateClient();
-            var tokenEndpoint = $"{keycloak["Authority"]}/protocol/openid-connect/token";
+            var services = context.HttpContext.RequestServices;
+            var cache = services.GetService<IMemoryCache>();
+            var logger = services.GetService<ILoggerFactory>()?.CreateLogger("IMS.Web.KeycloakTokenRefresh");
 
-            HttpResponseMessage response;
+            var tokenHashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken));
+            var cacheKey = "oidc_refresh_" + Convert.ToHexString(tokenHashBytes);
+            var lockObj = RefreshLocks[tokenHashBytes[0] & 63];
+
+            await lockObj.WaitAsync();
             try
             {
-                response = await client.PostAsync(tokenEndpoint, new FormUrlEncodedContent(new Dictionary<string, string>
+                // Deduplicate concurrent requests arriving with the same pre-refresh cookie
+                if (cache != null && cache.TryGetValue(cacheKey, out CachedRefreshedTokens? cached) && cached != null)
                 {
-                    ["grant_type"] = "refresh_token",
-                    ["client_id"] = keycloak["ClientId"],
-                    ["client_secret"] = keycloak["ClientSecret"],
-                    ["refresh_token"] = refreshToken
-                }));
+                    context.Properties.UpdateTokenValue("access_token", cached.AccessToken);
+                    context.Properties.UpdateTokenValue("refresh_token", cached.RefreshToken);
+                    context.Properties.UpdateTokenValue("expires_at", cached.ExpiresAt);
+                    context.ShouldRenew = true;
+                    return;
+                }
+
+                var httpClientFactory = services.GetRequiredService<IHttpClientFactory>();
+                var client = httpClientFactory.CreateClient();
+                var tokenEndpoint = $"{keycloak["Authority"]}/protocol/openid-connect/token";
+
+                HttpResponseMessage response;
+                try
+                {
+                    response = await client.PostAsync(tokenEndpoint, new FormUrlEncodedContent(new Dictionary<string, string>
+                    {
+                        ["grant_type"] = "refresh_token",
+                        ["client_id"] = keycloak["ClientId"] ?? string.Empty,
+                        ["client_secret"] = keycloak["ClientSecret"] ?? string.Empty,
+                        ["refresh_token"] = refreshToken
+                    }));
+                }
+                catch (Exception ex)
+                {
+                    // Network/Keycloak unreachable - don't kill the session over a transient
+                    // blip; let the request proceed with the (possibly stale) existing token.
+                    logger?.LogWarning(ex, "Keycloak token refresh network error — keeping existing session");
+                    return;
+                }
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    var errorBody = await response.Content.ReadAsStringAsync();
+                    logger?.LogWarning(
+                        "Keycloak token refresh rejected with {StatusCode}: {Body}",
+                        (int)response.StatusCode,
+                        errorBody);
+
+                    // Refresh token itself is expired/revoked - force a real re-login.
+                    context.RejectPrincipal();
+                    await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                    return;
+                }
+
+                var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+                var newAccessToken = payload.TryGetProperty("access_token", out var atProp)
+                    ? atProp.GetString()
+                    : null;
+                if (string.IsNullOrEmpty(newAccessToken))
+                {
+                    logger?.LogWarning("Keycloak token refresh response missing access_token");
+                    return;
+                }
+
+                var newRefreshToken = payload.TryGetProperty("refresh_token", out var rtProp) && !string.IsNullOrEmpty(rtProp.GetString())
+                    ? rtProp.GetString()!
+                    : refreshToken;
+                var expiresIn = payload.TryGetProperty("expires_in", out var expProp) && expProp.TryGetInt32(out var expSec)
+                    ? expSec
+                    : 300;
+                var newExpiresAt = DateTimeOffset.UtcNow.AddSeconds(expiresIn).ToString("o", CultureInfo.InvariantCulture);
+
+                cache?.Set(cacheKey, new CachedRefreshedTokens(newAccessToken, newRefreshToken, newExpiresAt), TimeSpan.FromSeconds(60));
+
+                context.Properties.UpdateTokenValue("access_token", newAccessToken);
+                context.Properties.UpdateTokenValue("refresh_token", newRefreshToken);
+                context.Properties.UpdateTokenValue("expires_at", newExpiresAt);
+
+                context.ShouldRenew = true; // re-issues the cookie with the updated tokens
             }
-            catch
+            finally
             {
-                // Network/Keycloak unreachable - don't kill the session over a transient
-                // blip; let the request proceed with the (possibly stale) existing token.
-                return;
+                lockObj.Release();
             }
-
-            if (!response.IsSuccessStatusCode)
-            {
-                // Refresh token itself is expired/revoked - force a real re-login.
-                context.RejectPrincipal();
-                await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-                return;
-            }
-
-            var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
-            var newAccessToken = payload.GetProperty("access_token").GetString();
-            var newRefreshToken = payload.GetProperty("refresh_token").GetString();
-            var expiresIn = payload.GetProperty("expires_in").GetInt32();
-            var newExpiresAt = DateTimeOffset.UtcNow.AddSeconds(expiresIn).ToString("o", CultureInfo.InvariantCulture);
-
-            context.Properties.UpdateTokenValue("access_token", newAccessToken);
-            context.Properties.UpdateTokenValue("refresh_token", newRefreshToken);
-            context.Properties.UpdateTokenValue("expires_at", newExpiresAt);
-
-            context.ShouldRenew = true; // re-issues the cookie with the updated tokens
         }
     }
 }
