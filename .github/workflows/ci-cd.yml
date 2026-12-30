@@ -1,10 +1,11 @@
-﻿name: CI/CD Pipeline
+name: CI/CD Pipeline
 
 on:
   push:
     branches: [prod]
   pull_request:
     branches: [prod]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -89,4 +90,3 @@ jobs:
           envs: ECR_REGISTRY
           script: |
             sudo k3s kubectl set image deployment/${{ github.event.repository.name }} ${{ github.event.repository.name }}=$ECR_REGISTRY/erp/${{ github.event.repository.name }}:prod-${{ github.sha }} -n erp
-
