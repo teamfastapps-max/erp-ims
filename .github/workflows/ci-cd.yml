@@ -1,10 +1,10 @@
-name: CI/CD Pipeline
+﻿name: CI/CD Pipeline
 
 on:
   push:
-    branches: [staging]
+    branches: [prod]
   pull_request:
-    branches: [staging]
+    branches: [prod]
 
 jobs:
   build:
@@ -21,13 +21,13 @@ jobs:
       - name: Import Secrets from Vault
         uses: hashicorp/vault-action@v3
         with:
-          url: http://16.179.65.79:8200
+          url: http://13.201.41.56:8200
           token: ${{ secrets.VAULT_TOKEN }}
           secrets: |
-            secret/data/staging/erp-api-gateway/cicd AWS_ACCESS_KEY_ID | AWS_ACCESS_KEY_ID ;
-            secret/data/staging/erp-api-gateway/cicd AWS_SECRET_ACCESS_KEY | AWS_SECRET_ACCESS_KEY ;
-            secret/data/staging/erp-api-gateway/cicd AWS_REGION | AWS_REGION ;
-            secret/data/staging/erp-api-gateway/cicd AWS_ECR_REGISTRY | AWS_ECR_REGISTRY
+            secret/data/prod/erp-api-gateway/cicd AWS_ACCESS_KEY_ID | AWS_ACCESS_KEY_ID ;
+            secret/data/prod/erp-api-gateway/cicd AWS_SECRET_ACCESS_KEY | AWS_SECRET_ACCESS_KEY ;
+            secret/data/prod/erp-api-gateway/cicd AWS_REGION | AWS_REGION ;
+            secret/data/prod/erp-api-gateway/cicd AWS_ECR_REGISTRY | AWS_ECR_REGISTRY
 
       - name: Set up Docker Buildx
         if: github.event_name != 'pull_request'
@@ -53,8 +53,8 @@ jobs:
           context: .
           push: true
           tags: |
-            ${{ steps.login-ecr.outputs.registry }}/erp/${{ github.event.repository.name }}:staging
-            ${{ steps.login-ecr.outputs.registry }}/erp/${{ github.event.repository.name }}:staging-${{ github.sha }}
+            ${{ steps.login-ecr.outputs.registry }}/erp/${{ github.event.repository.name }}:prod
+            ${{ steps.login-ecr.outputs.registry }}/erp/${{ github.event.repository.name }}:prod-${{ github.sha }}
 
   deploy:
     needs: build
@@ -70,13 +70,13 @@ jobs:
       - name: Import Secrets from Vault
         uses: hashicorp/vault-action@v3
         with:
-          url: http://16.179.65.79:8200
+          url: http://13.201.41.56:8200
           token: ${{ secrets.VAULT_TOKEN }}
           secrets: |
-            secret/data/staging/erp-api-gateway/cicd AWS_ECR_REGISTRY | AWS_ECR_REGISTRY ;
-            secret/data/staging/erp-api-gateway/cicd EC2_HOST | EC2_HOST ;
-            secret/data/staging/erp-api-gateway/cicd EC2_USERNAME | EC2_USERNAME ;
-            secret/data/staging/erp-api-gateway/cicd EC2_SSH_KEY | EC2_SSH_KEY
+            secret/data/prod/erp-api-gateway/cicd AWS_ECR_REGISTRY | AWS_ECR_REGISTRY ;
+            secret/data/prod/erp-api-gateway/cicd EC2_HOST | EC2_HOST ;
+            secret/data/prod/erp-api-gateway/cicd EC2_USERNAME | EC2_USERNAME ;
+            secret/data/prod/erp-api-gateway/cicd EC2_SSH_KEY | EC2_SSH_KEY
 
       - name: Deploy to K3s via SSH
         uses: appleboy/ssh-action@v1.0.3
@@ -88,4 +88,5 @@ jobs:
           key: ${{ env.EC2_SSH_KEY }}
           envs: ECR_REGISTRY
           script: |
-            sudo k3s kubectl set image deployment/${{ github.event.repository.name }} ${{ github.event.repository.name }}=$ECR_REGISTRY/erp/${{ github.event.repository.name }}:staging-${{ github.sha }} -n erp
+            sudo k3s kubectl set image deployment/${{ github.event.repository.name }} ${{ github.event.repository.name }}=$ECR_REGISTRY/erp/${{ github.event.repository.name }}:prod-${{ github.sha }} -n erp
+
